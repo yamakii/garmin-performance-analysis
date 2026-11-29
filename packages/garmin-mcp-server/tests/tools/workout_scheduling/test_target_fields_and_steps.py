@@ -34,6 +34,47 @@ def test_target_fields_both_bounds_unchanged() -> None:
 
 
 @pytest.mark.unit
+def test_target_fields_pace_only_builds_pace_zone() -> None:
+    """A pace-only step gets a pace target in m/s, slower pace as the lower
+    limit (#1641)."""
+    fields = _target_fields({"pace_low_s_per_km": 340, "pace_high_s_per_km": 345})
+
+    assert fields["targetType"]["workoutTargetTypeId"] == 6
+    assert fields["targetType"]["workoutTargetTypeKey"] == "pace.zone"
+    assert fields["targetValueOne"] == pytest.approx(2.8986, abs=1e-4)
+    assert fields["targetValueTwo"] == pytest.approx(2.9412, abs=1e-4)
+
+
+@pytest.mark.unit
+def test_target_fields_pace_wins_over_hr() -> None:
+    """A step carrying both pace bounds and an HR ceiling is paced on the watch."""
+    fields = _target_fields(
+        {"pace_low_s_per_km": 380, "pace_high_s_per_km": 384, "hr_high": 158}
+    )
+
+    assert fields["targetType"]["workoutTargetTypeKey"] == "pace.zone"
+    assert fields["targetValueOne"] == pytest.approx(1000 / 384, abs=1e-4)
+    assert fields["targetValueTwo"] == pytest.approx(1000 / 380, abs=1e-4)
+
+
+@pytest.mark.unit
+def test_target_fields_hr_only_unchanged() -> None:
+    fields = _target_fields({"hr_high": 150})
+
+    assert fields["targetType"]["workoutTargetTypeKey"] == "heart.rate.zone"
+    assert (fields["targetValueOne"], fields["targetValueTwo"]) == (80, 150)
+
+
+@pytest.mark.unit
+def test_target_fields_single_pace_bound_falls_back() -> None:
+    """One pace bound is not a range: the HR target governs."""
+    fields = _target_fields({"pace_low_s_per_km": 340, "hr_high": 150})
+
+    assert fields["targetType"]["workoutTargetTypeKey"] == "heart.rate.zone"
+    assert (fields["targetValueOne"], fields["targetValueTwo"]) == (80, 150)
+
+
+@pytest.mark.unit
 def test_target_fields_hr_low_only_is_no_target() -> None:
     """A floor without a ceiling carries no target (unchanged behaviour)."""
     fields = _target_fields({"hr_low": 130})

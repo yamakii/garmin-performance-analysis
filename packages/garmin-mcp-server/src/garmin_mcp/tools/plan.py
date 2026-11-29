@@ -476,7 +476,7 @@ PLAN_TOOLS: list[ToolDef] = [
             "watch as the superseded batch's registered row on that date (same "
             "title and registrable steps): the row is saved registered with the "
             "old workout/schedule ids. Judge-only edits (rationale, rating, "
-            "allowances, purpose, pace bounds) keep it; changed targets, HR "
+            "allowances, purpose) keep it; changed targets, HR or pace "
             "bounds, strides, structure or title do not. "
             "Returns {status, week_start_date, batch_id, count, "
             "prescription_ids, carried_registrations [{prescription_id, date, "
