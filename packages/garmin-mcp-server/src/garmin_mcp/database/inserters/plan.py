@@ -725,9 +725,10 @@ def insert_weekly_prescriptions(
     minutes of the superseded batch's registered row on the same date when both
     rows would put the same workout on the watch
     (:func:`~garmin_mcp.analysis.workout_structure.registration_fingerprint`).
-    Judge-only edits (rationale, rating, allowances, purpose, pace bounds) keep
-    the registration; a change to the targets, HR bounds, strides, structure or
-    title does not, and the row is listed for re-registration instead.
+    Judge-only edits (rationale, rating, allowances, purpose) keep the
+    registration; a change to the targets, HR or pace bounds, strides,
+    structure or title does not, and the row is listed for re-registration
+    instead.
 
     Args:
         week_start_date: Week start (``YYYY-MM-DD``); every row's ``date`` must

@@ -15,10 +15,13 @@ Format:
   ``hr_low`` / ``hr_high`` in bpm.
 - A repeat group is ``{"repeat_count": n, "steps": [...]}``; groups nest at
   most two levels deep (a superset: ``2 x (3 x (run, rest), recovery)``).
-- Judge-only keys never reach the watch: ``pace_low_s_per_km`` /
-  ``pace_high_s_per_km`` (the watch stays HR-led), ``label`` and
-  ``optional``. An ``optional`` step (a fast-finish branch) is allowed only on
-  a top-level ``run`` step and is dropped from the registered workout.
+- ``pace_low_s_per_km`` / ``pace_high_s_per_km`` are judged and also reach
+  the watch: a step carrying both bounds is registered with a pace target,
+  which wins over an HR bound on the same step (#1641). An HR-led step simply
+  carries no pace bounds.
+- Judge-only keys never reach the watch: ``label`` and ``optional``. An
+  ``optional`` step (a fast-finish branch) is allowed only on a top-level
+  ``run`` step and is dropped from the registered workout.
 
 Heart rate is stored in **bpm only**, never as a zone label: the athlete's
 Garmin zone boundaries drift (114 distinct boundary sets in the history, and
@@ -111,10 +114,10 @@ _STEP_TYPES: frozenset[str] = frozenset(
 _DURATION_KEYS: tuple[str, ...] = ("duration_minutes", "duration_seconds", "distance_m")
 _HR_KEYS: tuple[str, str] = ("hr_low", "hr_high")
 _PACE_KEYS: tuple[str, str] = ("pace_low_s_per_km", "pace_high_s_per_km")
-#: Keys that are judged (or only annotate) and never reach the watch.
-_JUDGE_ONLY_KEYS: frozenset[str] = frozenset({*_PACE_KEYS, "label", "optional"})
+#: Keys that only annotate a step and never reach the watch.
+_JUDGE_ONLY_KEYS: frozenset[str] = frozenset({"label", "optional"})
 _STEP_KEYS: frozenset[str] = frozenset(
-    {"step_type", *_DURATION_KEYS, *_HR_KEYS, *_JUDGE_ONLY_KEYS}
+    {"step_type", *_DURATION_KEYS, *_HR_KEYS, *_PACE_KEYS, *_JUDGE_ONLY_KEYS}
 )
 _GROUP_KEYS: frozenset[str] = frozenset({"repeat_count", "steps"})
 
@@ -421,9 +424,10 @@ def _registrable_items(items: Sequence[Mapping[str, Any]]) -> list[dict[str, Any
 def registrable_steps(structure: Structure) -> list[dict[str, Any]]:
     """Return the steps to send to the watch.
 
-    Optional steps are dropped and the judge-only keys (pace bounds, ``label``,
-    ``optional``) are stripped, so the result is exactly the generic steps
-    format ``build_workout_json`` / ``schedule_custom_workout`` accept.
+    Optional steps are dropped and the judge-only keys (``label``,
+    ``optional``) are stripped; HR and pace bounds are kept, so the result is
+    exactly the generic steps format ``build_workout_json`` /
+    ``schedule_custom_workout`` accept.
     """
     return _registrable_items(structure)  # type: ignore[arg-type]
 
@@ -435,8 +439,8 @@ def registration_fingerprint(row: Mapping[str, Any]) -> str | None:
     :func:`synthesize_structure` → :func:`registrable_steps` path registration
     uses (``tools.workout_scheduling.build_steps_from_prescription``), so no
     field list is kept by hand: judge-only fields (``rationale``, ``rating``,
-    ``allowances``, ``purpose``, pace bounds) never change it, while targets,
-    HR bounds, strides, a stored structure or the title do. Two rows with equal
+    ``allowances``, ``purpose``) never change it, while targets, HR or pace
+    bounds, strides, a stored structure or the title do. Two rows with equal
     fingerprints put the same workout on the watch (#1447).
 
     Returns:

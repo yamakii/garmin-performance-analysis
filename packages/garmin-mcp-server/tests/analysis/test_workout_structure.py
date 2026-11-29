@@ -115,7 +115,7 @@ def test_synthesize_prefers_structure_column() -> None:
 
 
 @pytest.mark.unit
-def test_registrable_drops_optional_and_pace() -> None:
+def test_registrable_drops_optional_steps() -> None:
     structure = [
         {"step_type": "run", "distance_m": 15000, "hr_high": 150},
         {
@@ -130,8 +130,31 @@ def test_registrable_drops_optional_and_pace() -> None:
     steps = registrable_steps(validate_structure(structure, title="long + finish"))
 
     assert steps == [{"step_type": "run", "distance_m": 15000, "hr_high": 150}]
-    assert all("pace_low_s_per_km" not in s for s in steps)
-    assert all("pace_high_s_per_km" not in s for s in steps)
+
+
+@pytest.mark.unit
+def test_registrable_steps_keeps_pace_bounds() -> None:
+    """Pace bounds reach the watch; only label / optional are stripped (#1641)."""
+    structure = [
+        {
+            "step_type": "run",
+            "distance_m": 3000,
+            "pace_low_s_per_km": 360,
+            "pace_high_s_per_km": 370,
+            "label": "ビルドアップ1",
+        },
+    ]
+
+    steps = registrable_steps(validate_structure(structure, title="build-up"))
+
+    assert steps == [
+        {
+            "step_type": "run",
+            "distance_m": 3000,
+            "pace_low_s_per_km": 360,
+            "pace_high_s_per_km": 370,
+        }
+    ]
 
 
 @pytest.mark.unit
@@ -294,3 +317,30 @@ def test_registration_fingerprint_ignores_judge_only_fields() -> None:
     assert registration_fingerprint({**long_run, "hr_high": 145}) != fingerprint
     assert registration_fingerprint({**long_run, "title": "ロング26km"}) != fingerprint
     assert registration_fingerprint({"session_type": "rest", "title": "休養"}) is None
+
+
+@pytest.mark.unit
+def test_registration_fingerprint_changes_on_pace_edit() -> None:
+    """A step's pace bounds now reach the watch, so editing them re-registers."""
+
+    def row(pace_low: int, rationale: str) -> dict[str, Any]:
+        return {
+            "session_type": "tempo",
+            "title": "集団走 ビルドアップ 10km",
+            "target_km": 10.0,
+            "rationale": rationale,
+            "structure": [
+                {"step_type": "warmup", "distance_m": 7000},
+                {
+                    "step_type": "run",
+                    "distance_m": 3000,
+                    "pace_low_s_per_km": pace_low,
+                    "pace_high_s_per_km": 450,
+                },
+            ],
+        }
+
+    fingerprint = registration_fingerprint(row(365, "a"))
+    assert fingerprint is not None
+    assert registration_fingerprint(row(420, "a")) != fingerprint
+    assert registration_fingerprint(row(365, "b")) == fingerprint

@@ -180,8 +180,27 @@ def _target_fields(step: dict[str, Any]) -> dict[str, Any]:
     pushed by a low-HR alert) previously fell through to ``no.target``, so the
     ceiling never reached the watch (#979).
 
+    ``pace_low_s_per_km`` + ``pace_high_s_per_km`` -> a pace range target
+    (``pace.zone``). Garmin stores pace limits as speeds in m/s with the slower
+    pace as the lower limit, so ``targetValueOne`` is ``1000 / pace_high`` and
+    ``targetValueTwo`` is ``1000 / pace_low``. A step carrying both pace bounds
+    and an HR bound is registered with the pace target (#1641); HR-led steps
+    carry no pace bounds.
+
     ``hr_low`` alone or neither bound -> no target.
     """
+    pace_low = step.get("pace_low_s_per_km")
+    pace_high = step.get("pace_high_s_per_km")
+    if pace_low is not None and pace_high is not None:
+        return {
+            "targetType": {
+                "workoutTargetTypeId": 6,
+                "workoutTargetTypeKey": "pace.zone",
+                "displayOrder": 6,
+            },
+            "targetValueOne": round(1000 / float(pace_high), 4),
+            "targetValueTwo": round(1000 / float(pace_low), 4),
+        }
     hr_low = step.get("hr_low")
     hr_high = step.get("hr_high")
     if hr_high is not None:
@@ -281,9 +300,11 @@ def build_workout_json(title: str, steps: list[dict[str, Any]]) -> dict[str, Any
     Pure function (the core unit-tested surface). ``title`` is force-prefixed
     with ``[MCP] ``; ``steps`` is an ordered list where each entry is either an
     executable step (``step_type`` + one of ``duration_minutes`` /
-    ``duration_seconds`` / ``distance_m``, optional ``hr_low`` / ``hr_high``) or
-    a repeat group (``repeat_count`` + nested ``steps``). Giving ``hr_high``
-    alone yields a ceiling-governed HR target (see ``_target_fields``).
+    ``duration_seconds`` / ``distance_m``, optional ``hr_low`` / ``hr_high`` and
+    ``pace_low_s_per_km`` / ``pace_high_s_per_km``) or a repeat group
+    (``repeat_count`` + nested ``steps``). Giving ``hr_high`` alone yields a
+    ceiling-governed HR target; both pace bounds yield a pace target (see
+    ``_target_fields``).
     """
     workout_steps: list[dict[str, Any]] = []
     order = 1
@@ -876,8 +897,9 @@ class ScheduleCustomWorkoutParams(BaseModel):
             "Ordered workout steps. Each entry is either an executable step "
             "(step_type of warmup/run/recovery/cooldown, one of duration_minutes, "
             "duration_seconds or distance_m, and optional hr_low/hr_high for a "
-            "custom HR-range target) or a repeat group (repeat_count + nested "
-            "steps)."
+            "custom HR-range target or pace_low_s_per_km/pace_high_s_per_km for "
+            "a pace-range target, which wins when both are given) or a repeat "
+            "group (repeat_count + nested steps)."
         )
     )
 
