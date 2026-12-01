@@ -189,18 +189,20 @@ def insert_time_series_metrics(
 
             value_tuples.append(tuple(row_values))
 
-        # Batch insert
+        # Bulk insert in ONE statement: one list per column, unnest-ed in
+        # parallel. DuckDB's executemany runs a statement per row (~0.4 ms
+        # each, seconds for a long run's per-second series, #1655).
         if value_tuples:
-            # Build INSERT statement
             columns = ["activity_id", "seq_no", "timestamp_s"] + [
                 col_name for _, col_name in column_spec
             ]
-            placeholders = ", ".join(["?" for _ in columns])
+            column_values = [list(values) for values in zip(*value_tuples, strict=True)]
+            selects = ", ".join("unnest(?)" for _ in columns)
             column_names = ", ".join(columns)
-            insert_sql = f"INSERT INTO time_series_metrics ({column_names}) VALUES ({placeholders})"
-
-            # Execute batch insert
-            conn.executemany(insert_sql, value_tuples)
+            conn.execute(
+                f"INSERT INTO time_series_metrics ({column_names}) SELECT {selects}",
+                column_values,
+            )
 
         logger.info(
             f"Successfully inserted {len(value_tuples)} time series metrics for activity {activity_id}"
