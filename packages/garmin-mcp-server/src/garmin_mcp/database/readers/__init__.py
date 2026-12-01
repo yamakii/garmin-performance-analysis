@@ -15,7 +15,6 @@ This package provides specialized reader classes for accessing DuckDB data:
 - FitnessCurveReader: Objective fitness curve + Garmin VO2max optimism gap
 - StrengthSessionsReader: Strength-training (補強) summaries
 - HikingSessionsReader: Hiking (山行) summaries
-- UtilityReader: Profiling and histogram operations
 - TimeSeriesReader: Time series data and anomaly detection
 - ExportReader: Query result export functionality
 - QueryReader: Ad-hoc SELECTs returned inline + the table catalog
@@ -38,7 +37,6 @@ from garmin_mcp.database.readers.strength_sessions import StrengthSessionsReader
 from garmin_mcp.database.readers.time_series import TimeSeriesReader
 from garmin_mcp.database.readers.training_load import TrainingLoadReader
 from garmin_mcp.database.readers.trends_narration import TrendNarrationReader
-from garmin_mcp.database.readers.utility import UtilityReader
 
 __all__ = [
     "BaseDBReader",
@@ -55,7 +53,6 @@ __all__ = [
     "StrengthSessionsReader",
     "HikingSessionsReader",
     "TrendNarrationReader",
-    "UtilityReader",
     "TimeSeriesReader",
     "ExportReader",
     "QueryReader",
