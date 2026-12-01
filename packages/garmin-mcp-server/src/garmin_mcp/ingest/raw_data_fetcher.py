@@ -73,56 +73,6 @@ def _marker_is_authoritative(
     return mtime >= target + timedelta(days=grace_days)
 
 
-class RawDataExtractor:
-    """Extract data from raw_data formats.
-
-    Based on Phase 1 investigation:
-    - Both old and new formats have activity.summaryDTO.trainingEffect
-    - Format detection and legacy support are unnecessary
-    """
-
-    def extract_training_effect(self, activity_data: dict) -> dict:
-        """Extract training effect from activity data.
-
-        Args:
-            activity_data: Activity data dict with summaryDTO
-
-        Returns:
-            Dict with aerobicTrainingEffect and anaerobicTrainingEffect
-            Empty dict if not found
-        """
-        summary = activity_data.get("summaryDTO", {})
-        if summary:
-            result = {}
-            if "trainingEffect" in summary:
-                result["aerobicTrainingEffect"] = summary["trainingEffect"]
-            if "anaerobicTrainingEffect" in summary:
-                result["anaerobicTrainingEffect"] = summary["anaerobicTrainingEffect"]
-            return result
-
-        return {}
-
-    def extract_from_raw_data(self, raw_data: dict) -> dict:
-        """Extract all data from raw_data dict.
-
-        Args:
-            raw_data: Raw data with activity key
-
-        Returns:
-            Dict with extracted data sections
-        """
-        result = {}
-
-        # Extract from activity key
-        activity = raw_data.get("activity", {})
-        if activity:
-            te = self.extract_training_effect(activity)
-            if te:
-                result["training_effect"] = te
-
-        return result
-
-
 SUPPORTED_API_FILES = {
     "activity_details",
     "splits",

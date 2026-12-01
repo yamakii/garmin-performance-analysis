@@ -520,23 +520,3 @@ def validate_split(data: dict) -> SplitRecord:
         pydantic.ValidationError: If any field violates physical constraints.
     """
     return SplitRecord.model_validate(data)
-
-
-def validate_splits(activity_id: int, splits: list[dict]) -> list[SplitRecord]:
-    """Validate all split data dicts for an activity.
-
-    Args:
-        activity_id: Activity ID (injected into each split dict).
-        splits: List of split data dicts.
-
-    Returns:
-        List of validated SplitRecord instances.
-
-    Raises:
-        pydantic.ValidationError: On first invalid record.
-    """
-    records = []
-    for split in splits:
-        split_data = {**split, "activity_id": activity_id}
-        records.append(SplitRecord.model_validate(split_data))
-    return records

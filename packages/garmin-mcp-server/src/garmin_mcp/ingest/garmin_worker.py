@@ -342,55 +342,6 @@ class GarminIngestWorker:
             "sample_count": len(weights),
         }
 
-    def process_body_composition(self, date: str) -> dict[str, Any]:
-        """Process body composition data - save direct measurements only.
-
-        Args:
-            date: Date in YYYY-MM-DD format
-
-        Returns:
-            Result dict with status
-        """
-        logger.info(f"Processing body composition data for {date}")
-
-        raw_data = self.collect_body_composition_data(date)
-
-        if not raw_data or not raw_data.get("dateWeightList"):
-            logger.warning(f"No body composition data found for {date}")
-            return {
-                "date": date,
-                "status": "no_data",
-                "message": f"No body composition data found for {date}",
-            }
-
-        from garmin_mcp.database.db_writer import GarminDBWriter
-
-        writer = (
-            GarminDBWriter(db_path=self._db_path) if self._db_path else GarminDBWriter()
-        )
-        success = writer.insert_body_composition(date=date, weight_data=raw_data)
-
-        if success:
-            weight_kg = raw_data["dateWeightList"][0].get("weight", 0) / 1000.0
-            logger.info(
-                f"Successfully processed body composition data for {date}: "
-                f"{weight_kg:.3f} kg"
-            )
-            return {
-                "date": date,
-                "status": "success",
-                "message": f"Body composition data inserted for {date} (direct measurement)",
-                "weight_kg": weight_kg,
-                "source": "direct_measurement",
-            }
-        else:
-            logger.error(f"Failed to insert body composition data for {date}")
-            return {
-                "date": date,
-                "status": "error",
-                "message": f"Failed to insert body composition data for {date}",
-            }
-
     def process_activity(
         self,
         activity_id: int,

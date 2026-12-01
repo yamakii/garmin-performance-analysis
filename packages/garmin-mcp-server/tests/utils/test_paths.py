@@ -13,8 +13,6 @@ import pytest
 from garmin_mcp.utils.paths import (
     get_data_base_dir,
     get_database_dir,
-    get_performance_dir,
-    get_precheck_dir,
     get_raw_dir,
     get_result_dir,
     get_weight_raw_dir,
@@ -111,22 +109,6 @@ class TestHelperFunctions:
             expected = Path("/tmp/test_data/raw")
             assert raw_dir == expected
 
-    def test_get_performance_dir(self) -> None:
-        """Test that get_performance_dir() returns data_base_dir/performance."""
-        with patch.dict(os.environ, {"GARMIN_DATA_DIR": "/tmp/test_data"}):
-            performance_dir = get_performance_dir()
-
-            expected = Path("/tmp/test_data/performance")
-            assert performance_dir == expected
-
-    def test_get_precheck_dir(self) -> None:
-        """Test that get_precheck_dir() returns data_base_dir/precheck."""
-        with patch.dict(os.environ, {"GARMIN_DATA_DIR": "/tmp/test_data"}):
-            precheck_dir = get_precheck_dir()
-
-            expected = Path("/tmp/test_data/precheck")
-            assert precheck_dir == expected
-
     def test_get_database_dir(self) -> None:
         """Test that get_database_dir() returns data_base_dir/database."""
         with patch.dict(os.environ, {"GARMIN_DATA_DIR": "/tmp/test_data"}):
@@ -151,21 +133,15 @@ class TestHelperFunctions:
                 del os.environ["GARMIN_DATA_DIR"]
 
             raw_dir = get_raw_dir()
-            performance_dir = get_performance_dir()
-            precheck_dir = get_precheck_dir()
             database_dir = get_database_dir()
             weight_raw_dir = get_weight_raw_dir()
 
             # All should be under project_root/data
             assert raw_dir.parent.name == "data"
-            assert performance_dir.parent.name == "data"
-            assert precheck_dir.parent.name == "data"
             assert database_dir.parent.name == "data"
             assert weight_raw_dir.parent.parent.name == "data"
 
             # Check subdirectory names
             assert raw_dir.name == "raw"
-            assert performance_dir.name == "performance"
-            assert precheck_dir.name == "precheck"
             assert database_dir.name == "database"
             assert weight_raw_dir.name == "weight"

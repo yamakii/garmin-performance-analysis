@@ -52,54 +52,6 @@ class TestExportManager:
             assert file_path.suffix == ".csv"
             assert file_path.name.startswith("export_")
 
-    def test_get_export_info_valid(self):
-        """Test getting info for valid export."""
-        with tempfile.TemporaryDirectory() as tmpdir:
-            manager = ExportManager(export_dir=tmpdir)
-
-            # Create export and write file
-            file_path, handle, expires_at = manager.create_export_handle(
-                export_format="parquet"
-            )
-            file_path.write_text("test data")
-
-            # Get info
-            info = manager.get_export_info(handle)
-
-            assert info is not None
-            assert info["handle"] == handle
-            assert "expires_at" in info
-            assert info["size_mb"] > 0
-
-    def test_get_export_info_not_found(self):
-        """Test getting info for non-existent export."""
-        with tempfile.TemporaryDirectory() as tmpdir:
-            manager = ExportManager(export_dir=tmpdir)
-
-            info = manager.get_export_info("/nonexistent/file.parquet")
-
-            assert info is None
-
-    def test_get_export_info_expired(self):
-        """Test getting info for expired export."""
-        with tempfile.TemporaryDirectory() as tmpdir:
-            manager = ExportManager(export_dir=tmpdir)
-
-            # Create export with 0s TTL (already expired)
-            file_path, handle, _ = manager.create_export_handle(
-                export_format="parquet", ttl_seconds=0
-            )
-            file_path.write_text("test data")
-
-            # Wait a bit to ensure expiry
-            time.sleep(0.1)
-
-            # Get info should return None (expired)
-            info = manager.get_export_info(handle)
-
-            assert info is None
-            assert not file_path.exists()  # File should be deleted
-
     def test_cleanup_expired(self):
         """Test automatic cleanup of expired exports."""
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -132,9 +84,7 @@ class TestExportManager:
             assert not file2.exists()  # Expired
             assert file3.exists()
 
-            assert manager.get_export_info(handle1) is not None
-            assert manager.get_export_info(handle2) is None
-            assert manager.get_export_info(handle3) is not None
+            assert set(manager._exports) == {handle1, handle3}
 
     def test_cleanup_all(self):
         """Test cleanup_all() removes all exports."""

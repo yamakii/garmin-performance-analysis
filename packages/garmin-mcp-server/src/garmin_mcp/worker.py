@@ -180,12 +180,6 @@ def _install_sigterm_handler() -> None:
             get_export_manager().cleanup_all()
         except Exception:
             pass
-        try:
-            from garmin_mcp.mcp_server.view_manager import get_view_manager
-
-            get_view_manager().cleanup_all()
-        except Exception:
-            pass
         sys.exit(0)
 
     signal.signal(signal.SIGTERM, _on_term)

@@ -5,67 +5,9 @@ This module provides consistent error messages and retry guidance for
 size limit violations and data processing errors.
 """
 
-import json
 import logging
-from collections.abc import Callable, Coroutine
-from functools import wraps
-from typing import Any
-
-from mcp.types import TextContent
 
 logger = logging.getLogger(__name__)
-
-
-def safe_tool_handler(
-    func: Callable[..., Coroutine[Any, Any, list[TextContent]]],
-) -> Callable[..., Coroutine[Any, Any, list[TextContent]]]:
-    """Wrap async handler methods to return structured errors instead of raising."""
-
-    @wraps(func)
-    async def wrapper(*args: Any, **kwargs: Any) -> list[TextContent]:
-        try:
-            return await func(*args, **kwargs)
-        except LLMSafeError as e:
-            logger.warning("LLMSafeError in %s: %s", func.__name__, e.message)
-            return [
-                TextContent(
-                    type="text",
-                    text=json.dumps(
-                        {"error": e.message, "suggestion": e.suggestion},
-                        ensure_ascii=False,
-                    ),
-                )
-            ]
-        except (KeyError, ValueError, TypeError) as e:
-            logger.warning("Parameter error in %s: %s", func.__name__, e)
-            return [
-                TextContent(
-                    type="text",
-                    text=json.dumps(
-                        {
-                            "error": f"Invalid parameter: {e}",
-                            "suggestion": "Check parameter names and types",
-                        },
-                        ensure_ascii=False,
-                    ),
-                )
-            ]
-        except Exception:
-            logger.exception("Unhandled error in %s", func.__name__)
-            return [
-                TextContent(
-                    type="text",
-                    text=json.dumps(
-                        {
-                            "error": "Internal error occurred",
-                            "suggestion": "Try again or check server logs",
-                        },
-                        ensure_ascii=False,
-                    ),
-                )
-            ]
-
-    return wrapper
 
 
 class LLMSafeError(Exception):
@@ -241,56 +183,3 @@ def raise_json_size_error(current_size: int, max_size: int) -> None:
 
     logger.error(f"{message}\n{suggestion}\n{retry_guidance}")
     raise error
-
-
-def raise_table_size_error(current_rows: int, max_rows: int) -> None:
-    """
-    Raise standardized table size error.
-
-    Args:
-        current_rows: Actual row count
-        max_rows: Maximum allowed rows
-
-    Raises:
-        OutputSizeError: With standardized message and guidance
-    """
-    message = format_row_count_error(current_rows, max_rows)
-    suggestion = get_aggregation_suggestion("table")
-    retry_guidance = get_retry_guidance("table")
-
-    error = OutputSizeError(message)
-    error.suggestion = suggestion
-    error.retry_guidance = retry_guidance
-
-    logger.error(f"{message}\n{suggestion}\n{retry_guidance}")
-    raise error
-
-
-def log_size_warning(current_size: int, max_size: int, data_type: str = "data") -> None:
-    """
-    Log size limit warning without raising error.
-
-    Args:
-        current_size: Actual size
-        max_size: Maximum allowed size
-        data_type: Type of data
-    """
-    message = format_size_error(current_size, max_size, data_type)
-    logger.warning(f"⚠️ {message} - Auto-trimming applied")
-
-
-def log_retry_suggestion(error: Exception, context: str | None = None) -> None:
-    """
-    Log retry suggestion for error.
-
-    Args:
-        error: Exception that occurred
-        context: Optional context information
-    """
-    if hasattr(error, "suggestion") and hasattr(error, "retry_guidance"):
-        logger.info(f"💡 {error.suggestion}\n" f"🔄 {error.retry_guidance}")
-    else:
-        logger.info(f"Error: {error}")
-
-    if context:
-        logger.info(f"Context: {context}")

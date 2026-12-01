@@ -331,36 +331,6 @@ class PlanReader(BaseDBReader):
             if row.get("date") == on_date
         ]
 
-    def get_prescriptions_for_review(
-        self, review_id: int, user_id: str = "default"
-    ) -> list[dict[str, Any]]:
-        """Get the prescription rows a review version owns.
-
-        A review version normally owns exactly one batch (the revision guard in
-        ``insert_weekly_prescriptions`` enforces it), but weeks saved before
-        that guard may have several, so the highest ``batch_id`` wins here too.
-
-        Args:
-            review_id: ``weekly_reviews.review_id`` the batch points at.
-            user_id: Ledger owner identifier (defaults to ``"default"``).
-
-        Returns:
-            Rows of the highest ``batch_id`` pointing at ``review_id``, ordered
-            by ``date``. Empty when no batch is linked to the review.
-        """
-        with self._get_connection() as conn:
-            rows = conn.execute(
-                f"SELECT {_PRESCRIPTION_COLUMNS} FROM weekly_prescriptions "
-                "WHERE user_id = ? AND review_id = ? "
-                "AND batch_id = ("
-                "  SELECT MAX(batch_id) FROM weekly_prescriptions "
-                "  WHERE user_id = ? AND review_id = ?"
-                ") ORDER BY date, prescription_id",
-                [user_id, review_id, user_id, review_id],
-            ).fetchall()
-            columns = [desc[0] for desc in conn.description]
-            return [prescription_row_to_dict(columns, row) for row in rows]
-
     def list_prescriptions(
         self, start_date: str, end_date: str, user_id: str = "default"
     ) -> list[dict[str, Any]]:
