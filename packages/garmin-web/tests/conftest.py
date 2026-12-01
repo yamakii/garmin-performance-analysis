@@ -358,6 +358,8 @@ _CREATE_SPLITS = """
         normalized_power DOUBLE,
         average_speed DOUBLE,
         grade_adjusted_speed DOUBLE,
+        workout_step_index INTEGER,
+        dynamics_suspect BOOLEAN DEFAULT FALSE,
         PRIMARY KEY (activity_id, split_index)
     )
 """
@@ -1274,6 +1276,9 @@ def _build_training_load_db(db_path: Path, *, spike: bool) -> Path:
     conn = duckdb.connect(str(db_path))
     try:
         conn.execute(_CREATE_ACTIVITIES)
+        # get_acwr reads the block ledger for its phase-aware build baseline
+        # (#1649); an empty ledger means "no registered block".
+        conn.execute(_CREATE_TRAINING_BLOCKS)
         conn.executemany(
             "INSERT INTO activities (activity_id, activity_date, activity_name, "
             "total_distance_km, total_time_seconds, avg_pace_seconds_per_km, "
