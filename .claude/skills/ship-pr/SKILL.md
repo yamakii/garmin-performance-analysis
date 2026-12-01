@@ -1,11 +1,11 @@
 ---
-name: ship
+name: ship-pr
 description: Run the full ship workflow — commit, push, create or merge the PR, and close issues. Use when the user asks to ship / commit / push the current changes or to merge a specific PR. Optional argument is a commit message, or flags like --pr N / --close M.
 argument-hint: [commit message | --pr N --close M]
 allowed-tools: Bash, Read, Glob, Grep, mcp__github__list_pull_requests, mcp__github__pull_request_read, mcp__github__merge_pull_request, mcp__github__create_pull_request, mcp__github__issue_read, mcp__github__issue_write
 ---
 
-# /ship — Commit & Push Workflow
+# /ship-pr — Commit & Push Workflow
 
 Run the full ship workflow for the current changes.
 
@@ -128,7 +128,7 @@ there is nothing to close: report the merge and stop.
       - If Change Log does NOT exist → append a minimal entry as fallback using `mcp__github__issue_write(method="update", ...)` with updated body containing:
         ```
         ## Change Log
-        - YYYY-MM-DD (Ship): Closed via /ship
+        - YYYY-MM-DD (Ship): Closed via /ship-pr
         ```
       - If update fails → warn and proceed (best-effort)
 
@@ -144,11 +144,11 @@ there is nothing to close: report the merge and stop.
 $ARGUMENTS — Optional commit message and/or `--close <issue-number>` and/or `--pr <pr-number>` and/or `--validated`.
 
 Examples:
-- `/ship` — auto-diagnose state and execute appropriate step
-- `/ship fix: correct form evaluation` — use provided message, push
-- `/ship --close 51` — auto-generate message, push → PR → CI → merge, close #51
-- `/ship feat: extract ApiClient --close 51` — use message, push, close #51
-- `/ship --pr 42` — merge PR #42 via merge commit, sync local, cleanup worktree
-- `/ship --pr 42 --close 51` — merge PR #42 + close Issue #51
-- `/ship --pr 42 --validated` — merge PR #42 (Validation Agent PASS 済み。ci-guard success を待ってマージ)
-- `/ship --pr 42 --validated --close 51` — merge + close (validated)
+- `/ship-pr` — auto-diagnose state and execute appropriate step
+- `/ship-pr fix: correct form evaluation` — use provided message, push
+- `/ship-pr --close 51` — auto-generate message, push → PR → CI → merge, close #51
+- `/ship-pr feat: extract ApiClient --close 51` — use message, push, close #51
+- `/ship-pr --pr 42` — merge PR #42 via merge commit, sync local, cleanup worktree
+- `/ship-pr --pr 42 --close 51` — merge PR #42 + close Issue #51
+- `/ship-pr --pr 42 --validated` — merge PR #42 (Validation Agent PASS 済み。ci-guard success を待ってマージ)
+- `/ship-pr --pr 42 --validated --close 51` — merge + close (validated)
