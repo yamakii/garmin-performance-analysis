@@ -134,6 +134,9 @@ _RUN_REPORT_KEYS = {
     "conditions",
     "athlete_context",
     "vs_previous",
+    # Sensor sources and per-metric measured/derived provenance (#1649).
+    "sensors",
+    "provenance",
     "next_run_target",
     "next_session",
 }
