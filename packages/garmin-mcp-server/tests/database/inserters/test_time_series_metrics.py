@@ -505,3 +505,89 @@ class TestTimeSeriesMetricsInserter:
         assert seq_rows[3] == (3, 1)  # seq_no=3, timestamp_s=1
         assert seq_rows[4] == (4, 1)  # seq_no=4, timestamp_s=1
         assert seq_rows[5] == (5, 1)  # seq_no=5, timestamp_s=1
+
+    @staticmethod
+    def _write_long_series(tmp_path, n_rows):
+        """A per-second series of ``n_rows`` points (#1655).
+
+        ``directPower`` is described but always None (an all-NULL column) and
+        ``directSpeed`` is None on the first point only (a leading NULL), so
+        the single-statement insert must keep both as SQL NULLs.
+        """
+        descriptors = [
+            ("sumDuration", 0),
+            ("directHeartRate", 1),
+            ("directSpeed", 2),
+            ("directPower", 3),
+        ]
+        data = {
+            "metricDescriptors": [
+                {"metricsIndex": index, "key": key, "unit": {"factor": 1.0}}
+                for key, index in descriptors
+            ],
+            "activityDetailMetrics": [
+                {
+                    "metrics": [
+                        t,
+                        120 + t % 40,
+                        None if t == 0 else 2.5 + (t % 10) / 10,
+                        None,
+                    ]
+                }
+                for t in range(n_rows)
+            ],
+        }
+        path = tmp_path / "long_activity_details.json"
+        path.write_text(json.dumps(data), encoding="utf-8")
+        return path
+
+    @pytest.mark.unit
+    def test_insert_time_series_metrics_row_count_unchanged(
+        self, tmp_path, initialized_db_path
+    ):
+        """A 3600-point series lands whole, with every value in its own row."""
+        n_rows = 3600
+        path = self._write_long_series(tmp_path, n_rows)
+        conn = duckdb.connect(str(initialized_db_path))
+
+        assert insert_time_series_metrics(str(path), 77777, conn) is True
+
+        totals = conn.execute(
+            "SELECT COUNT(*), SUM(heart_rate), MAX(seq_no), SUM(timestamp_s) "
+            "FROM time_series_metrics WHERE activity_id = 77777"
+        ).fetchone()
+        conn.close()
+
+        assert totals is not None
+        count, hr_sum, seq_max, ts_sum = totals
+        assert count == n_rows
+        assert hr_sum == sum(120 + t % 40 for t in range(n_rows))
+        assert seq_max == n_rows - 1
+        assert ts_sum == sum(range(n_rows))
+
+    @pytest.mark.unit
+    def test_insert_time_series_metrics_keeps_nulls(
+        self, tmp_path, initialized_db_path
+    ):
+        """A leading NULL and an all-NULL column stay NULL; values stay aligned."""
+        path = self._write_long_series(tmp_path, 50)
+        conn = duckdb.connect(str(initialized_db_path))
+
+        assert insert_time_series_metrics(str(path), 77778, conn) is True
+
+        first = conn.execute(
+            "SELECT speed, power, heart_rate FROM time_series_metrics "
+            "WHERE activity_id = 77778 AND seq_no = 0"
+        ).fetchone()
+        row_13 = conn.execute(
+            "SELECT speed, heart_rate FROM time_series_metrics "
+            "WHERE activity_id = 77778 AND seq_no = 13"
+        ).fetchone()
+        non_null_power = conn.execute(
+            "SELECT COUNT(power) FROM time_series_metrics WHERE activity_id = 77778"
+        ).fetchone()
+        conn.close()
+
+        assert first == (None, None, 120.0)
+        assert row_13 == (pytest.approx(2.8), 133.0)
+        assert non_null_power == (0,)
