@@ -7,7 +7,7 @@ import logging
 import threading
 import time
 import uuid
-from datetime import UTC, datetime
+from datetime import datetime
 from pathlib import Path
 from typing import Literal
 
@@ -61,36 +61,6 @@ class ExportManager:
             self._exports[handle] = expires_at
 
         return file_path, handle, expires_at
-
-    def get_export_info(self, handle: str) -> dict | None:
-        """Get export information.
-
-        Args:
-            handle: Export file path
-
-        Returns:
-            Export info dict or None if expired/not found
-        """
-        with self._lock:
-            expires_at = self._exports.get(handle)
-
-        if expires_at is None:
-            return None
-
-        if time.time() > expires_at:
-            self._remove_export(handle)
-            return None
-
-        file_path = Path(handle)
-        if not file_path.exists():
-            self._remove_export(handle)
-            return None
-
-        return {
-            "handle": handle,
-            "expires_at": datetime.fromtimestamp(expires_at, tz=UTC).isoformat(),
-            "size_mb": file_path.stat().st_size / (1024 * 1024),
-        }
 
     def discard_export_handle(self, handle: str) -> None:
         """Forget a handle whose export produced no file (e.g. an empty result).

@@ -57,60 +57,6 @@ class TrendNarrationReader(BaseDBReader):
             columns = [desc[0] for desc in conn.description]
             return self._trend_row_to_dict(columns, row)
 
-    def list_trend_analyses(
-        self, granularity: str, limit: int = 12, user_id: str = "default"
-    ) -> list[dict[str, Any]]:
-        """List recent trend analyses (latest version per period) in period order.
-
-        Trend analyses are versioned (multiple rows per period). This
-        deduplicates to the latest version per period before applying the limit.
-
-        Args:
-            granularity: Trend granularity (``'week'`` | ``'month'``).
-            limit: Maximum number of records to return (default 12).
-            user_id: Owner identifier (defaults to ``"default"``).
-
-        Returns:
-            A list of trend dicts (newest period first, latest version per
-            period). Each ``analysis_data`` is JSON-decoded back into a dict.
-        """
-        with self._get_connection() as conn:
-            rows = conn.execute(
-                f"SELECT {_SELECT_COLS} "
-                "WHERE user_id = ? AND granularity = ? "
-                "QUALIFY ROW_NUMBER() OVER ("
-                "PARTITION BY period_start ORDER BY created_at DESC) = 1 "
-                "ORDER BY period_start DESC LIMIT ?",
-                [user_id, granularity, limit],
-            ).fetchall()
-            columns = [desc[0] for desc in conn.description]
-            return [self._trend_row_to_dict(columns, row) for row in rows]
-
-    def list_trend_analysis_versions(
-        self, granularity: str, period_start: str, user_id: str = "default"
-    ) -> list[dict[str, Any]]:
-        """List all versions of a trend analysis for a given period.
-
-        Args:
-            granularity: Trend granularity (``'week'`` | ``'month'``).
-            period_start: Period start (``YYYY-MM-DD``).
-            user_id: Owner identifier (defaults to ``"default"``).
-
-        Returns:
-            A list of every version saved for the period, newest first
-            (``created_at`` DESC). Each ``analysis_data`` is JSON-decoded back
-            into a dict. Empty when no record exists for the period.
-        """
-        with self._get_connection() as conn:
-            rows = conn.execute(
-                f"SELECT {_SELECT_COLS} "
-                "WHERE user_id = ? AND granularity = ? AND period_start = ? "
-                "ORDER BY created_at DESC",
-                [user_id, granularity, period_start],
-            ).fetchall()
-            columns = [desc[0] for desc in conn.description]
-            return [self._trend_row_to_dict(columns, row) for row in rows]
-
     @classmethod
     def _trend_row_to_dict(cls, columns: list[str], row: tuple) -> dict[str, Any]:
         """Convert a trend_analyses row, JSON-decoding ``analysis_data``."""

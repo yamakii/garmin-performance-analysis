@@ -10,11 +10,8 @@ from garmin_mcp.utils.error_handling import (
     format_size_error,
     get_aggregation_suggestion,
     get_retry_guidance,
-    log_retry_suggestion,
-    log_size_warning,
     raise_export_size_error,
     raise_json_size_error,
-    raise_table_size_error,
 )
 
 
@@ -172,74 +169,6 @@ class TestRaiseErrors:
         assert hasattr(error, "suggestion")
         assert hasattr(error, "retry_guidance")
 
-    def test_raise_table_size_error(self):
-        """Test raising table size error."""
-        with pytest.raises(OutputSizeError) as exc_info:
-            raise_table_size_error(100, 10)
-
-        error = exc_info.value
-        assert "100" in str(error)
-        assert "10" in str(error)
-        assert hasattr(error, "suggestion")
-        assert hasattr(error, "retry_guidance")
-
-
-@pytest.mark.unit
-class TestLogging:
-    """Test logging functions."""
-
-    def test_log_size_warning(self, caplog):
-        """Test size warning logging."""
-        log_size_warning(2048, 1024, "JSON")
-
-        assert "size limit exceeded" in caplog.text.lower()
-        assert "json" in caplog.text.lower()
-        assert "2,048" in caplog.text
-        assert "1,024" in caplog.text
-        assert "Auto-trimming" in caplog.text
-
-    def test_log_retry_suggestion_with_attrs(self, caplog):
-        """Test retry suggestion logging with error attributes."""
-        import logging
-
-        caplog.set_level(logging.INFO)
-
-        error = LLMSafeError(
-            "Test error", suggestion="Try this", retry_guidance="Retry like this"
-        )
-
-        log_retry_suggestion(error)
-
-        assert "Try this" in caplog.text
-        assert "Retry like this" in caplog.text
-        assert "🔄 Retry like this" in caplog.text
-
-    def test_log_retry_suggestion_without_attrs(self, caplog):
-        """Test retry suggestion logging without error attributes."""
-        import logging
-
-        caplog.set_level(logging.INFO)
-
-        error = ValueError("Standard error")
-
-        log_retry_suggestion(error)
-
-        assert "Standard error" in caplog.text
-
-    def test_log_retry_suggestion_with_context(self, caplog):
-        """Test retry suggestion logging with context."""
-        import logging
-
-        caplog.set_level(logging.INFO)
-
-        error = ValueError("Test error")
-
-        log_retry_suggestion(error, context="Processing activity 12345")
-
-        assert "Test error" in caplog.text
-        assert "Processing activity 12345" in caplog.text
-        assert "Context: Processing activity 12345" in caplog.text
-
 
 @pytest.mark.unit
 class TestErrorAttributes:
@@ -264,13 +193,3 @@ class TestErrorAttributes:
             assert e.retry_guidance is not None
             assert "keys" in e.suggestion
             assert "safe_json_output" in e.retry_guidance
-
-    def test_table_error_attributes(self):
-        """Test table error has suggestion and retry guidance."""
-        try:
-            raise_table_size_error(100, 10)
-        except OutputSizeError as e:
-            assert e.suggestion is not None
-            assert e.retry_guidance is not None
-            assert "safe_summary_table" in e.suggestion
-            assert "max_rows" in e.retry_guidance
