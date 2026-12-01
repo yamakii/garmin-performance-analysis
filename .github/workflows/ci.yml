@@ -54,6 +54,10 @@ jobs:
               - 'uv.lock'
             web:
               - 'packages/garmin-web/**'
+              # The web backend serves garmin-mcp-server readers/analysis, so a
+              # server-only change can break web-backend (#1649: 4 drifts sat
+              # on main unseen until an unrelated npm bump ran the job).
+              - 'packages/garmin-mcp-server/src/**'
               - '.github/workflows/**'
             meta:
               - '.claude/workflows/**'
