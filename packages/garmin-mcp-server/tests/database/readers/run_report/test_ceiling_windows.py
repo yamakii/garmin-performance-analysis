@@ -26,6 +26,7 @@ from tests.database.readers.run_report._helpers import (
     _seed_splits,
     _seed_zones,
 )
+from tests.support.bulk import bulk_insert
 
 _EASY_SPEED = 2.8
 _BURST_SPEED = 4.0
@@ -40,13 +41,11 @@ def _seed_series(
     """One sample per second: ``hr(t)`` and ``speed(t)``, cadence 176."""
     conn = duckdb.connect(str(db_path))
     try:
-        conn.executemany(
-            """
-            INSERT INTO time_series_metrics (
-                activity_id, seq_no, timestamp_s, heart_rate, speed, cadence
-            ) VALUES (?, ?, ?, ?, ?, 176.0)
-            """,
-            [(ACTIVITY_ID, t, t, hr(t), speed(t)) for t in range(seconds)],
+        bulk_insert(
+            conn,
+            "time_series_metrics",
+            ("activity_id", "seq_no", "timestamp_s", "heart_rate", "speed", "cadence"),
+            [(ACTIVITY_ID, t, t, hr(t), speed(t), 176.0) for t in range(seconds)],
         )
     finally:
         conn.close()
