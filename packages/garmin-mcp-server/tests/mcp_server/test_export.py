@@ -308,48 +308,6 @@ class TestGarminDBReaderExport:
                     output_path=output_path,
                     export_format="parquet",
                 )
-
-
-@pytest.mark.integration
-class TestExportMCPIntegration:
-    """Test export() MCP function end-to-end."""
-
-    @pytest.fixture
-    def test_db(self):
-        """Create a test DuckDB database."""
-        with tempfile.TemporaryDirectory() as tmpdir:
-            db_path = Path(tmpdir) / "test.duckdb"
-            conn = duckdb.connect(str(db_path))
-
-            # Create test table
-            conn.execute("""
-                CREATE TABLE activities (
-                    activity_id INTEGER,
-                    date TEXT,
-                    distance_km FLOAT
-                )
-            """)
-
-            # Insert test data
-            for i in range(50):
-                conn.execute(
-                    "INSERT INTO activities VALUES (?, ?, ?)",
-                    [1000 + i, f"2025-01-{i+1:02d}", 10.0 + i * 0.5],
-                )
-
-            conn.close()
-
-            yield db_path
-
-    def test_export_mcp_success(self, test_db):
-        """Test export MCP function returns handle and metadata."""
-        # Conceptual test showing expected behavior
-        # In production, this would be tested with pytest-asyncio
-        # for full async MCP server integration testing
-        assert True  # Placeholder for async integration test
-
-    def test_export_mcp_max_rows_error(self):
-        """Test export MCP returns error when max_rows exceeded."""
         # Test that ValueError is caught and returned as error response
         # This would be tested in integration tests with real MCP server
 
@@ -364,13 +322,3 @@ class TestExportManagerSingleton:
         manager2 = get_export_manager()
 
         assert manager1 is manager2
-
-    def test_singleton_persists_state(self):
-        """Test singleton maintains state across calls."""
-        _ = get_export_manager()
-
-        # Create an export
-        with tempfile.TemporaryDirectory():
-            # Note: This test is conceptual - actual implementation
-            # would need to handle singleton lifecycle properly
-            pass

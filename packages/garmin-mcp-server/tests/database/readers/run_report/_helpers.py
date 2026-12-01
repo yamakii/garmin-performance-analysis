@@ -23,6 +23,7 @@ import duckdb
 
 from garmin_mcp.analysis.normal_range import MAD_SCALE
 from garmin_mcp.database.db_reader import GarminDBReader
+from tests.support.bulk import bulk_insert
 
 TODAY = "2025-10-09"
 ACTIVITY_ID = 9100000001
@@ -55,8 +56,8 @@ def _day(offset: int) -> str:
     return (date.fromisoformat(TODAY) + timedelta(days=offset)).isoformat()
 
 
-def _seed_run(
-    db_path: Path,
+def _insert_run(
+    conn: duckdb.DuckDBPyConnection,
     *,
     activity_id: int,
     activity_date: str,
@@ -75,107 +76,130 @@ def _seed_run(
     split_hr: int = 140,
     zone_pcts: tuple[float, float, float, float, float] = (15.0, 80.0, 5.0, 0.0, 0.0),
 ) -> None:
-    """Insert one complete run: activity, form, trends, zones split rows.
+    """Insert one complete run on an open connection: activity, form, trends,
+    zones and split rows.
 
     The splits carry the form columns the extrapolation guard averages, so the
     run's evaluation speed is ``1000 / pace`` -- the speed a baseline's trained
     range is compared against (#1273).
     """
+    conn.execute(
+        """
+        INSERT INTO activities (
+            activity_id, activity_date, total_distance_km,
+            total_time_seconds, avg_pace_seconds_per_km, avg_heart_rate,
+            temp_celsius, relative_humidity_percent, wind_speed_kmh
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """,
+        [
+            activity_id,
+            activity_date,
+            distance_km,
+            duration_s,
+            pace,
+            avg_hr,
+            temp_c,
+            62.0,
+            7.2,
+        ],
+    )
+    conn.execute(
+        """
+        INSERT INTO hr_efficiency (
+            activity_id, primary_zone, training_type,
+            zone1_percentage, zone2_percentage, zone3_percentage,
+            zone4_percentage, zone5_percentage
+        ) VALUES (?, 'Zone 2', ?, ?, ?, ?, ?, ?)
+        """,
+        [activity_id, training_type, *zone_pcts],
+    )
+    conn.execute(
+        """
+        INSERT INTO form_evaluations (
+            eval_id, activity_id,
+            gct_ms_expected, gct_ms_actual, gct_delta_pct,
+            vo_cm_expected, vo_cm_actual, vo_delta_cm,
+            vr_pct_expected, vr_pct_actual, vr_delta_pct,
+            cadence_expected, cadence_actual, cadence_delta_pct,
+            power_efficiency_score
+        ) VALUES (?, ?, 250.0, ?, ?, 7.8, 7.8, 0.0, 8.0, ?, ?,
+                  176.0, ?, 0.0, ?)
+        """,
+        [
+            activity_id % 1000000,
+            activity_id,
+            250.0 * (1 + gct_delta_pct / 100),
+            gct_delta_pct,
+            8.0 * (1 + vr_delta_pct / 100),
+            vr_delta_pct,
+            cadence_actual,
+            power_score,
+        ],
+    )
+    conn.execute(
+        """
+        INSERT INTO performance_trends (
+            activity_id, hr_drift_percentage,
+            warmup_avg_pace_seconds_per_km, warmup_avg_hr,
+            run_avg_pace_seconds_per_km, run_avg_hr,
+            cooldown_avg_pace_seconds_per_km, cooldown_avg_hr
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        """,
+        [
+            activity_id,
+            hr_drift,
+            pace + 20,
+            None if avg_hr is None else avg_hr - 8,
+            pace,
+            avg_hr,
+            pace + 30,
+            None if avg_hr is None else avg_hr - 14,
+        ],
+    )
+    bulk_insert(
+        conn,
+        "splits",
+        (
+            "activity_id",
+            "split_index",
+            "distance",
+            "duration_seconds",
+            "pace_seconds_per_km",
+            "heart_rate",
+            "max_heart_rate",
+            "cadence",
+            "elevation_gain",
+            "elevation_loss",
+            "ground_contact_time",
+            "vertical_oscillation",
+            "vertical_ratio",
+        ),
+        [
+            (
+                activity_id,
+                index,
+                1.0,
+                pace,
+                pace,
+                split_hr,
+                split_hr + 5,
+                176.0,
+                3.0,
+                3.0,
+                250.0,
+                7.8,
+                8.0,
+            )
+            for index in range(1, n_splits + 1)
+        ],
+    )
+
+
+def _seed_run(db_path: Path, **run: Any) -> None:
+    """Insert one complete run (see :func:`_insert_run`) on its own connection."""
     conn = duckdb.connect(str(db_path))
     try:
-        conn.execute(
-            """
-            INSERT INTO activities (
-                activity_id, activity_date, total_distance_km,
-                total_time_seconds, avg_pace_seconds_per_km, avg_heart_rate,
-                temp_celsius, relative_humidity_percent, wind_speed_kmh
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """,
-            [
-                activity_id,
-                activity_date,
-                distance_km,
-                duration_s,
-                pace,
-                avg_hr,
-                temp_c,
-                62.0,
-                7.2,
-            ],
-        )
-        conn.execute(
-            """
-            INSERT INTO hr_efficiency (
-                activity_id, primary_zone, training_type,
-                zone1_percentage, zone2_percentage, zone3_percentage,
-                zone4_percentage, zone5_percentage
-            ) VALUES (?, 'Zone 2', ?, ?, ?, ?, ?, ?)
-            """,
-            [activity_id, training_type, *zone_pcts],
-        )
-        conn.execute(
-            """
-            INSERT INTO form_evaluations (
-                eval_id, activity_id,
-                gct_ms_expected, gct_ms_actual, gct_delta_pct,
-                vo_cm_expected, vo_cm_actual, vo_delta_cm,
-                vr_pct_expected, vr_pct_actual, vr_delta_pct,
-                cadence_expected, cadence_actual, cadence_delta_pct,
-                power_efficiency_score
-            ) VALUES (?, ?, 250.0, ?, ?, 7.8, 7.8, 0.0, 8.0, ?, ?,
-                      176.0, ?, 0.0, ?)
-            """,
-            [
-                activity_id % 1000000,
-                activity_id,
-                250.0 * (1 + gct_delta_pct / 100),
-                gct_delta_pct,
-                8.0 * (1 + vr_delta_pct / 100),
-                vr_delta_pct,
-                cadence_actual,
-                power_score,
-            ],
-        )
-        conn.execute(
-            """
-            INSERT INTO performance_trends (
-                activity_id, hr_drift_percentage,
-                warmup_avg_pace_seconds_per_km, warmup_avg_hr,
-                run_avg_pace_seconds_per_km, run_avg_hr,
-                cooldown_avg_pace_seconds_per_km, cooldown_avg_hr
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-            """,
-            [
-                activity_id,
-                hr_drift,
-                pace + 20,
-                None if avg_hr is None else avg_hr - 8,
-                pace,
-                avg_hr,
-                pace + 30,
-                None if avg_hr is None else avg_hr - 14,
-            ],
-        )
-        for index in range(1, n_splits + 1):
-            conn.execute(
-                """
-                INSERT INTO splits (
-                    activity_id, split_index, distance, duration_seconds,
-                    pace_seconds_per_km, heart_rate, max_heart_rate, cadence,
-                    elevation_gain, elevation_loss,
-                    ground_contact_time, vertical_oscillation, vertical_ratio
-                ) VALUES (?, ?, 1.0, ?, ?, ?, ?, 176.0, 3.0, 3.0,
-                          250.0, 7.8, 8.0)
-                """,
-                [
-                    activity_id,
-                    index,
-                    pace,
-                    pace,
-                    split_hr,
-                    split_hr + 5,
-                ],
-            )
+        _insert_run(conn, **run)
     finally:
         conn.close()
 
@@ -313,22 +337,26 @@ def _seed_history(db_path: Path, count: int = 12, pace_base: float = 340.0) -> N
     ``pace_base`` moves the whole block: the extrapolation tests need a history
     that sits *inside* a trained speed range, the rest do not care.
     """
-    for index in range(count):
-        pace = pace_base + 10 * ((index * 5) % 7)
-        temp_c = 10.0 + ((index * 3) % 11)
-        modelled = 120 + 0.06 * pace + 0.7 * max(temp_c - 15.0, 0.0)
-        even = index % 2 == 0
-        _seed_run(
-            db_path,
-            activity_id=ACTIVITY_ID + 100 + index,
-            activity_date=_day(-3 * (count - index)),
-            pace=pace,
-            temp_c=temp_c,
-            avg_hr=int(round(modelled)) + (1 if even else -1),
-            gct_delta_pct=_BASELINE_LOW if even else _BASELINE_HIGH,
-            vr_delta_pct=-0.5 if even else 0.5,
-            power_score=0.94 if even else 0.96,
-        )
+    conn = duckdb.connect(str(db_path))
+    try:
+        for index in range(count):
+            pace = pace_base + 10 * ((index * 5) % 7)
+            temp_c = 10.0 + ((index * 3) % 11)
+            modelled = 120 + 0.06 * pace + 0.7 * max(temp_c - 15.0, 0.0)
+            even = index % 2 == 0
+            _insert_run(
+                conn,
+                activity_id=ACTIVITY_ID + 100 + index,
+                activity_date=_day(-3 * (count - index)),
+                pace=pace,
+                temp_c=temp_c,
+                avg_hr=int(round(modelled)) + (1 if even else -1),
+                gct_delta_pct=_BASELINE_LOW if even else _BASELINE_HIGH,
+                vr_delta_pct=-0.5 if even else 0.5,
+                power_score=0.94 if even else 0.96,
+            )
+    finally:
+        conn.close()
 
 
 def _seed_baseline(

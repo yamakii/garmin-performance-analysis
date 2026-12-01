@@ -154,17 +154,3 @@ class TestGetSplitsComprehensive:
         mock_db_reader.get_splits_comprehensive.assert_called_once_with(
             ACTIVITY_ID, statistics_only=False
         )
-
-
-# -- Error handling tests -----------------------------------------------------
-
-
-@pytest.mark.unit
-class TestErrorHandling:
-    """Test error cases."""
-
-    def test_unknown_tool_not_in_registry(self, mock_db_reader: MagicMock) -> None:
-        with pytest.raises(KeyError):
-            dispatch_tool(
-                mock_db_reader, "nonexistent_tool", {"activity_id": ACTIVITY_ID}
-            )

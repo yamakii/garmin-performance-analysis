@@ -119,6 +119,9 @@ tmp_path_retention_count = 1
 tmp_path_retention_policy = "failed"
 
 [tool.coverage.run]
+# sys.monitoring-based measurement (PEP 669, Python 3.12+): cheaper than the C
+# tracer and supported because branch coverage is off.
+core = "sysmon"
 source = ["src/garmin_mcp"]
 omit = ["tests/*", ".venv/*", "*/scripts/*", "*/benchmarks/*"]
 

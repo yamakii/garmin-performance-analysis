@@ -65,6 +65,24 @@ def isolate_data_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("GARMIN_DATA_DIR", str(tmp_path / "data"))
 
 
+@pytest.fixture(autouse=True)
+def block_garmin_login(
+    request: pytest.FixtureRequest, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Make an unmocked Garmin client fail fast instead of reaching the API.
+
+    The host loads real credentials via direnv, so a test that forgets to mock
+    a fetcher would log in and call Garmin (and the ingest throttles sleep 1 s
+    per day between calls). Without credentials ``get_garmin_client`` raises
+    ``ValueError`` immediately. ``garmin_api`` tests keep the real environment.
+    """
+    if request.node.get_closest_marker("garmin_api"):
+        return
+    monkeypatch.delenv("GARMIN_EMAIL", raising=False)
+    monkeypatch.delenv("GARMIN_PASSWORD", raising=False)
+    monkeypatch.setenv("GARMINTOKENS", str(tmp_path / "no-garth"))
+
+
 # ---------------------------------------------------------------------------
 # DuckDB fixtures (#1062). One schema template per process, copied per test;
 # schema-verification tests use a named in-memory database instead.

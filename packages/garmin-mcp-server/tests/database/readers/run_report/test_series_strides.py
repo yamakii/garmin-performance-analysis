@@ -22,6 +22,7 @@ from tests.database.readers.run_report._helpers import (
     _seed_prescription,
     _seed_run,
 )
+from tests.support.bulk import bulk_insert
 
 # ``(seconds, speed m/s, cadence, hr)`` stretches of the time series.
 _Segment = tuple[int, float, float, float]
@@ -46,12 +47,10 @@ def _seed_series(db_path: Path, activity_id: int, segments: list[_Segment]) -> N
             for _ in range(seconds):
                 rows.append((activity_id, t, t, hr, speed, cadence))
                 t += 1
-        conn.executemany(
-            """
-            INSERT INTO time_series_metrics (
-                activity_id, seq_no, timestamp_s, heart_rate, speed, cadence
-            ) VALUES (?, ?, ?, ?, ?, ?)
-            """,
+        bulk_insert(
+            conn,
+            "time_series_metrics",
+            ("activity_id", "seq_no", "timestamp_s", "heart_rate", "speed", "cadence"),
             rows,
         )
     finally:

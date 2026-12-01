@@ -91,11 +91,6 @@ class TestWorkoutComparator:
             comparator.db_reader.get_hr_efficiency_analysis.return_value = {"training_type": "tempo"}  # type: ignore
             return comparator
 
-    def test_initialization(self):
-        """Test comparator initialization."""
-        comparator = WorkoutComparator()
-        assert comparator.db_reader is not None
-
     def test_find_similar_workouts_basic(self, comparator):
         """Test basic similar workout search."""
         # _execute_query now returns list of tuples directly

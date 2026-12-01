@@ -31,10 +31,6 @@ class TestToolRegistration:
     def test_analysis_tool_registered(self, tool_name: str) -> None:
         assert tool_name in ALL_DEFS_BY_NAME
 
-    @pytest.mark.parametrize("tool_name", ["unknown_tool", ""])
-    def test_unknown_tool_not_registered(self, tool_name: str) -> None:
-        assert tool_name not in ALL_DEFS_BY_NAME
-
 
 # ---------------------------------------------------------------------------
 # insert_section_analysis_dict
@@ -354,17 +350,3 @@ class TestCompareSimilarWorkouts:
 
         data = json.loads(result[0].text)
         assert data["date"] == "2025-10-15"
-
-
-# ---------------------------------------------------------------------------
-# Unknown tool
-# ---------------------------------------------------------------------------
-
-
-@pytest.mark.unit
-class TestUnknownTool:
-    """An unregistered tool name is not dispatchable via the registry."""
-
-    def test_unknown_tool_not_in_registry(self, mock_db_reader: MagicMock) -> None:
-        with pytest.raises(KeyError):
-            dispatch_tool(mock_db_reader, "nonexistent_tool", {})

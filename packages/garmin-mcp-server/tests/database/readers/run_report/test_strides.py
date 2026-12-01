@@ -24,6 +24,7 @@ from tests.database.readers.run_report._helpers import (
     _seed_run,
     _seed_zones,
 )
+from tests.support.bulk import bulk_insert
 
 # ``(distance_km, duration_s, role_phase, avg_hr)`` laps.
 _Lap = tuple[float, float, str, float]
@@ -85,12 +86,10 @@ def _seed_hr_series(db_path: Path, activity_id: int, laps: list[_Lap]) -> None:
             for _ in range(int(duration)):
                 rows.append((activity_id, second, second, avg_hr))
                 second += 1
-        conn.executemany(
-            """
-            INSERT INTO time_series_metrics (
-                activity_id, seq_no, timestamp_s, heart_rate
-            ) VALUES (?, ?, ?, ?)
-            """,
+        bulk_insert(
+            conn,
+            "time_series_metrics",
+            ("activity_id", "seq_no", "timestamp_s", "heart_rate"),
             rows,
         )
     finally:

@@ -3,14 +3,13 @@
 Detection was moved from ``scripts/scheduled_sync`` into ``catch_up_ingest`` so
 that any caller (the scheduled-sync cron and the weekly-review skill, both of
 which go through the ``catch_up_ingest`` MCP tool) receives ``trend_pending``
-for the last completed week still lacking a narration. The four per-domain
-ingest primitives are mocked (no Garmin / no real ingest); detection runs
+for the last completed week still lacking a narration. Every domain
+runner is stubbed (no Garmin / no real ingest); detection runs
 against a seeded DuckDB keyed on ``date.fromisoformat(resolved_end)``.
 """
 
 from __future__ import annotations
 
-from contextlib import ExitStack
 from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
@@ -31,13 +30,25 @@ _BASE = "2026-06-24"
 _COMPLETED_WEEK_STARTS = ("2026-05-25", "2026-06-01", "2026-06-08", "2026-06-15")
 _EXPECTED_PENDING_START = _COMPLETED_WEEK_STARTS[0]
 
-_ALL_DOMAIN_MOCKS = {
-    "garmin_mcp.ingest.running_ingest.ingest_running_activities": {"ingested": 0},
-    "garmin_mcp.ingest.weight_ingest.ingest_weight_range": {"ingested_days": 0},
-    "garmin_mcp.ingest.strength_ingest.ingest_strength_sessions": {"ingested": 0},
-    "garmin_mcp.ingest.hiking_ingest.ingest_hiking_sessions": {"ingested": 0},
-    "garmin_mcp.ingest.wellness_ingest.ingest_wellness_range": {"ingested_days": 0},
-}
+
+def _ok_runner(window_start: str, window_end: str, db_path: str) -> dict:
+    return {"ingested": 0}
+
+
+def _boom_runner(window_start: str, window_end: str, db_path: str) -> dict:
+    raise RuntimeError("boom")
+
+
+def _stub_runners(**overrides: Any) -> Any:
+    """Stub every domain runner, so a newly added domain can never run for real.
+
+    Listing the ingest primitives by hand let the ``energy`` domain slip through
+    unmocked: it hit the Garmin client for 31 days with a 1 s throttle each,
+    ~40 s per test.
+    """
+    runners = dict.fromkeys(catch_up.DEFAULT_DOMAINS, _ok_runner)
+    runners.update(overrides)
+    return patch.dict(catch_up._DOMAIN_RUNNERS, runners)
 
 
 @pytest.mark.integration
@@ -45,9 +56,7 @@ def test_catch_up_appends_trend_pending_on_clean_run(temp_db_path: Path) -> None
     """All domains succeed + empty trend_analyses -> trend_pending is attached."""
     init_schema(temp_db_path)
 
-    with ExitStack() as stack:
-        for target, value in _ALL_DOMAIN_MOCKS.items():
-            stack.enter_context(patch(target, return_value=value))
+    with _stub_runners():
         result = catch_up_ingest(end_date=_BASE, db_path=str(temp_db_path))
 
     assert "trend_pending" in result
@@ -61,28 +70,7 @@ def test_catch_up_omits_trend_pending_on_domain_error(temp_db_path: Path) -> Non
     """A raising domain runner -> status is not clean, so no trend_pending."""
     init_schema(temp_db_path)
 
-    with (
-        patch(
-            "garmin_mcp.ingest.running_ingest.ingest_running_activities",
-            side_effect=RuntimeError("boom"),
-        ),
-        patch(
-            "garmin_mcp.ingest.weight_ingest.ingest_weight_range",
-            return_value={"ingested_days": 0},
-        ),
-        patch(
-            "garmin_mcp.ingest.strength_ingest.ingest_strength_sessions",
-            return_value={"ingested": 0},
-        ),
-        patch(
-            "garmin_mcp.ingest.hiking_ingest.ingest_hiking_sessions",
-            return_value={"ingested": 0},
-        ),
-        patch(
-            "garmin_mcp.ingest.wellness_ingest.ingest_wellness_range",
-            return_value={"ingested_days": 0},
-        ),
-    ):
+    with _stub_runners(running=_boom_runner):
         result = catch_up_ingest(end_date=_BASE, db_path=str(temp_db_path))
 
     assert "error" in result["running"]
@@ -105,9 +93,7 @@ def test_catch_up_omits_trend_pending_when_narrated(temp_db_path: Path) -> None:
             db_path=str(temp_db_path),
         )
 
-    with ExitStack() as stack:
-        for target, value in _ALL_DOMAIN_MOCKS.items():
-            stack.enter_context(patch(target, return_value=value))
+    with _stub_runners():
         result = catch_up_ingest(end_date=_BASE, db_path=str(temp_db_path))
 
     assert "trend_pending" not in result
@@ -117,13 +103,8 @@ def test_catch_up_omits_trend_pending_when_narrated(temp_db_path: Path) -> None:
 def test_detection_failure_does_not_fail_ingest() -> None:
     """A raising detector is swallowed: domain results return, no trend_pending."""
 
-    def _ok_runner(window_start: str, window_end: str, db_path: str) -> dict:
-        return {"ingested": 0}
-
-    runners = dict.fromkeys(catch_up.DEFAULT_DOMAINS, _ok_runner)
-
     with (
-        patch.object(catch_up, "_DOMAIN_RUNNERS", runners),
+        _stub_runners(),
         patch.object(
             catch_up,
             "find_pending_trend_period",
