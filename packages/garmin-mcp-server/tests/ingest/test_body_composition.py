@@ -203,55 +203,6 @@ class TestCalculateMedianWeight:
 
 
 @pytest.mark.unit
-class TestProcessBodyComposition:
-    """Tests for process_body_composition method."""
-
-    def test_process_saves_direct_measurement(
-        self, worker, sample_weight_data, test_date
-    ):
-        """Test that process_body_composition saves direct measurements only."""
-        target_date = test_date
-
-        # Create raw cache file with direct measurement
-        create_weight_cache_file(worker.weight_raw_dir, target_date, sample_weight_data)
-
-        # Mock db_writer to avoid actual database operations
-        with patch("garmin_mcp.database.db_writer.GarminDBWriter") as mock_writer_class:
-            mock_writer = Mock()
-            mock_writer.insert_body_composition.return_value = True
-            mock_writer_class.return_value = mock_writer
-
-            # Process body composition
-            result = worker.process_body_composition(target_date)
-
-        # Verify results
-        assert result["status"] == "success"
-        assert result["date"] == target_date
-        assert "direct measurement" in result["message"]
-        assert abs(result["weight_kg"] - 65.0) < 0.01  # 65000g → 65.0kg
-
-        # Verify db_writer was called with raw data (not median)
-        mock_writer.insert_body_composition.assert_called_once()
-        call_args = mock_writer.insert_body_composition.call_args
-        assert call_args[1]["date"] == target_date
-        assert call_args[1]["weight_data"] == sample_weight_data
-
-    def test_process_handles_no_data(self, worker, test_date):
-        """Test error handling when no data is available."""
-        target_date = test_date
-
-        # No cache files created
-
-        # Process body composition
-        result = worker.process_body_composition(target_date)
-
-        # Verify error status
-        assert result["status"] == "no_data"
-        assert result["date"] == target_date
-        assert "No body composition data" in result["message"]
-
-
-@pytest.mark.unit
 class TestCollectBodyCompositionData:
     """Tests for collect_body_composition_data method."""
 

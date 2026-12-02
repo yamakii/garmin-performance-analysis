@@ -7,7 +7,6 @@ from garmin_mcp.validation.models import ActivityRecord, SplitRecord
 from garmin_mcp.validation.validators import (
     validate_activity,
     validate_split,
-    validate_splits,
 )
 
 
@@ -118,25 +117,3 @@ class TestSplitRecord:
         valid_split_data["split_index"] = -1
         with pytest.raises(ValidationError, match="split_index"):
             validate_split(valid_split_data)
-
-
-@pytest.mark.unit
-class TestValidateSplits:
-    """Tests for validate_splits batch function."""
-
-    def test_batch_valid(self) -> None:
-        splits: list[dict] = [
-            {"split_index": 0, "distance": 1.0, "heart_rate": 140},
-            {"split_index": 1, "distance": 1.0, "heart_rate": 150},
-        ]
-        records = validate_splits(12345, splits)
-        assert len(records) == 2
-        assert all(r.activity_id == 12345 for r in records)
-
-    def test_batch_fails_on_invalid(self) -> None:
-        splits: list[dict] = [
-            {"split_index": 0, "distance": 1.0},
-            {"split_index": 1, "heart_rate": 999},  # invalid
-        ]
-        with pytest.raises(ValidationError, match="heart_rate"):
-            validate_splits(12345, splits)

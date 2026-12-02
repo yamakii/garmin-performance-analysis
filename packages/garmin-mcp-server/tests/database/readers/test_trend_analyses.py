@@ -12,6 +12,7 @@ from __future__ import annotations
 import time
 from pathlib import Path
 
+import duckdb
 import pytest
 
 from garmin_mcp.database.inserters.trend_analyses import insert_trend_analysis
@@ -42,12 +43,17 @@ def test_insert_appends_new_version(reader_db_path: Path) -> None:
     _insert(db_path, "2026-06-22", "v1")
     _insert(db_path, "2026-06-22", "v2")
 
-    reader = TrendNarrationReader(db_path=db_path)
-    versions = reader.list_trend_analysis_versions("week", "2026-06-22")
+    conn = duckdb.connect(db_path, read_only=True)
+    try:
+        ids = conn.execute(
+            "SELECT analysis_id FROM trend_analyses "
+            "WHERE granularity = 'week' AND period_start = '2026-06-22'"
+        ).fetchall()
+    finally:
+        conn.close()
 
-    assert len(versions) == 2
-    ids = {v["analysis_id"] for v in versions}
     assert len(ids) == 2
+    assert len(set(ids)) == 2
 
 
 @pytest.mark.integration
@@ -92,38 +98,3 @@ def test_get_returns_none_when_missing(reader_db_path: Path) -> None:
     """get_trend_analysis returns None for an empty table."""
     reader = TrendNarrationReader(db_path=str(reader_db_path))
     assert reader.get_trend_analysis("week", "2026-06-22") is None
-
-
-@pytest.mark.integration
-def test_list_dedupes_to_latest_per_period(reader_db_path: Path) -> None:
-    """list_trend_analyses yields one row per period (latest), period DESC."""
-    db_path = str(reader_db_path)
-    _insert(db_path, "2026-06-15", "A-v1", period_end="2026-06-21")
-    _insert(db_path, "2026-06-15", "A-v2", period_end="2026-06-21")
-    _insert(db_path, "2026-06-22", "B-v1")
-
-    reader = TrendNarrationReader(db_path=db_path)
-    rows = reader.list_trend_analyses("week")
-
-    assert len(rows) == 2
-    # period_start DESC: the newer week (2026-06-22) comes first.
-    assert rows[0]["period_start"] == "2026-06-22"
-    assert rows[1]["period_start"] == "2026-06-15"
-    # Week A dedupes to its latest version.
-    assert rows[1]["analysis_data"]["narrative"] == "A-v2"
-
-
-@pytest.mark.integration
-def test_list_versions_returns_all(reader_db_path: Path) -> None:
-    """list_trend_analysis_versions returns every version, created_at DESC."""
-    db_path = str(reader_db_path)
-    _insert(db_path, "2026-06-22", "v1")
-    _insert(db_path, "2026-06-22", "v2")
-    _insert(db_path, "2026-06-22", "v3")
-
-    reader = TrendNarrationReader(db_path=db_path)
-    versions = reader.list_trend_analysis_versions("week", "2026-06-22")
-
-    assert len(versions) == 3
-    narratives = [v["analysis_data"]["narrative"] for v in versions]
-    assert narratives == ["v3", "v2", "v1"]

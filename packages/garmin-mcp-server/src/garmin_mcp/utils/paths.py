@@ -59,16 +59,6 @@ def get_raw_dir() -> Path:
     return get_data_base_dir() / "raw"
 
 
-def get_performance_dir() -> Path:
-    """Get the performance data directory."""
-    return get_data_base_dir() / "performance"
-
-
-def get_precheck_dir() -> Path:
-    """Get the precheck data directory."""
-    return get_data_base_dir() / "precheck"
-
-
 def get_database_dir() -> Path:
     """Get the database directory."""
     return get_data_base_dir() / "database"

@@ -7,7 +7,7 @@ scale from period to period. The models are now trained and applied per
 ``activities.dynamics_source``.
 
 DuckDB cannot alter a UNIQUE constraint, so the table is rebuilt with the CTAS
-backup-and-recreate pattern from ``remove_fk_constraints.py``:
+backup-and-recreate pattern:
 backup -> drop -> create (new UNIQUE key) -> restore -> verify -> cleanup.
 Existing rows are kept as ``'all'`` (the legacy mixed-sensor models).
 """

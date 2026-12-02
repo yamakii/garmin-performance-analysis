@@ -32,10 +32,6 @@ class TestToolRegistration:
     def test_physiology_tool_registered(self, tool_name: str) -> None:
         assert tool_name in ALL_DEFS_BY_NAME
 
-    @pytest.mark.parametrize("tool_name", ["unknown_tool", ""])
-    def test_unknown_tool_not_registered(self, tool_name: str) -> None:
-        assert tool_name not in ALL_DEFS_BY_NAME
-
 
 # ---------------------------------------------------------------------------
 # Simple method tests (6 methods, all same db_reader delegation pattern)
@@ -141,15 +137,6 @@ class TestSimpleMethods:
         assert len(result) == 1
         parsed = json.loads(result[0].text)
         assert parsed == {}
-
-
-@pytest.mark.unit
-class TestUnknownTool:
-    """An unregistered tool name is not dispatchable via the registry."""
-
-    def test_unknown_tool_not_in_registry(self, mock_db_reader: MagicMock) -> None:
-        with pytest.raises(KeyError):
-            dispatch_tool(mock_db_reader, "nonexistent_tool", {"activity_id": 1})
 
 
 # ---------------------------------------------------------------------------

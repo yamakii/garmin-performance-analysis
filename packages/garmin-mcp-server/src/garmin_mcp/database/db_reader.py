@@ -29,7 +29,6 @@ from garmin_mcp.database.readers import (
     TimeSeriesReader,
     TrainingLoadReader,
     TrendNarrationReader,
-    UtilityReader,
 )
 
 # Module-level import (not local) so tests can stub the detector at the
@@ -119,7 +118,6 @@ class GarminDBReader:
         self.strength_sessions = StrengthSessionsReader(db_path)
         self.hiking_sessions = HikingSessionsReader(db_path)
         self.trends_narration = TrendNarrationReader(db_path)
-        self.utility = UtilityReader(db_path)
 
         # Expose db_path for handlers and scripts
         self.db_path = self.metadata.db_path

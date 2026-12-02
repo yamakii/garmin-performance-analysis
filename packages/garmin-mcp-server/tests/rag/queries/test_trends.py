@@ -31,11 +31,6 @@ class TestPerformanceTrendAnalyzer:
             return analyzer
 
     @pytest.mark.unit
-    def test_initialization(self, analyzer):
-        """Test analyzer initialization."""
-        assert analyzer.db_reader is not None
-
-    @pytest.mark.unit
     def test_analyze_metric_trend_improving(self, analyzer):
         """Test improving pace trend detection."""
         # Mock bulk query: improving (decreasing) pace

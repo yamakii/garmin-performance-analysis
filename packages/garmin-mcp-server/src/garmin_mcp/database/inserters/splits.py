@@ -7,9 +7,6 @@ for efficient querying and report generation.
 Helper logic has been extracted to splits_helpers/ package:
 - TerrainClassifier: Terrain classification
 - PhaseMapper: Intensity type mapping and estimation
-- HRCalculator: Heart rate zone calculation
-- CadencePowerCalculator: Cadence and power metrics
-- EnvironmentalCalculator: Environmental conditions
 - SplitsExtractor: Raw data extraction
 """
 

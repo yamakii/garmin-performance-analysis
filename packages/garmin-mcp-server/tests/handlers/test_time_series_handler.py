@@ -191,15 +191,6 @@ class TestGetTimeRangeDetail:
         assert result[0].type == "text"
 
 
-@pytest.mark.unit
-class TestUnknownTool:
-    """An unregistered tool name is not dispatchable via the registry."""
-
-    def test_unknown_tool_not_in_registry(self, mock_db_reader: MagicMock) -> None:
-        with pytest.raises(KeyError):
-            dispatch_tool(mock_db_reader, "nonexistent_tool", {"activity_id": 12345})
-
-
 # ---------------------------------------------------------------------------
 # detect_form_anomalies_summary (relocated from AnalysisHandler in #329)
 # ---------------------------------------------------------------------------
