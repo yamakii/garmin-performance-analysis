@@ -353,6 +353,56 @@ def test_flow_draws_one_segment_per_short_step() -> None:
     assert flow["total_km"] == pytest.approx(5.0, abs=0.01)
 
 
+def _easy_run_with_lap_strides() -> list[dict]:
+    """12/12: one-step easy run, three strides pressed as manual laps (#1664)."""
+    laps = [
+        (1, 377, 134, 156, 1.0),
+        (2, 373, 148, 152, 0.91644),
+        (3, 187, 151, 153, 0.06078),
+        (4, 423, 154, 158, 0.22448),
+        (5, 203, 152, 154, 0.10326),
+        (6, 425, 153, 156, 0.21614),
+        (7, 205, 160, 168, 0.10381),
+        (8, 395, 151, 173, 0.64911),
+    ]
+    return [
+        _split(index, pace, avg_hr, max_hr, distance_km=km)
+        for index, pace, avg_hr, max_hr, km in laps
+    ]
+
+
+@pytest.mark.unit
+def test_build_flow_draws_stride_laps_below_min_split() -> None:
+    """Laps a strides scene covers are drawn, not told as 端数."""
+    flow = build_flow(_easy_run_with_lap_strides(), stride_splits=set(range(3, 9)))
+
+    assert [s["split_from"] for s in flow["segments"]] == [1, 2, 3, 4, 5, 6, 7, 8]
+    assert flow["fragments"] == {"count": 0, "distance_km": 0}
+
+
+@pytest.mark.unit
+def test_build_flow_still_drops_gps_fragments_outside_strides() -> None:
+    """A lap-press artifact outside the strides stays a fragment."""
+    splits = [
+        *_easy_run_with_lap_strides(),
+        _split(9, 240, 150, 152, distance_km=0.008),
+    ]
+
+    flow = build_flow(splits, stride_splits=set(range(3, 9)))
+
+    assert flow["fragments"] == {"count": 1, "distance_km": 0.008}
+    assert 9 not in [s["split_from"] for s in flow["segments"]]
+
+
+@pytest.mark.unit
+def test_build_flow_without_stride_splits_unchanged() -> None:
+    """Without scenes the fragment rule is the one it always was."""
+    flow = build_flow(_easy_run_with_lap_strides())
+
+    assert [s["split_from"] for s in flow["segments"]] == [1, 2, 8]
+    assert flow["fragments"]["count"] == 5
+
+
 @pytest.mark.unit
 def test_flow_is_json_serialisable() -> None:
     """The page reads the flow straight out of the payload."""

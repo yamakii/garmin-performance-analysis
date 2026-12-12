@@ -577,7 +577,9 @@ class RunReportReader(BaseDBReader):
             "signals": signals,
             "zones": _zones(zone_rows),
             "moments": judged_moments,
-            "flow": build_flow(told_splits),
+            "flow": build_flow(
+                told_splits, stride_splits=_stride_splits(judged_moments)
+            ),
             "recurrence": recurrence,
             "phases": _phases(today),
             "conditions": _conditions(today, elevation),
@@ -2455,6 +2457,18 @@ def _hr_ceiling(
         "seconds_over": round(over, 1),
         "pct_over": round(over / total * 100.0, 1) if total else 0.0,
     }
+
+
+def _stride_splits(moments: list[dict[str, Any]]) -> frozenset[int]:
+    """The laps a strides scene covers, drawn in the flow however short (#1664)."""
+    laps: set[int] = set()
+    for moment in moments:
+        if moment.get("kind") != "strides":
+            continue
+        first, last = moment.get("split_from"), moment.get("split_to")
+        if isinstance(first, int) and isinstance(last, int):
+            laps.update(range(first, last + 1))
+    return frozenset(laps)
 
 
 def _zones(zone_rows: list[tuple[Any, ...]]) -> list[dict[str, Any]]:
