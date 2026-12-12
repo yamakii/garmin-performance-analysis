@@ -75,7 +75,7 @@ correction the earlier cuts needed once they met real activities (#1261, #1268):
 from __future__ import annotations
 
 import math
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from statistics import median
 from typing import Any
 
@@ -267,15 +267,26 @@ def build_steps(splits: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
     return [_public_step(step) for step in _steps(_positioned_splits(splits))]
 
 
-def build_flow(splits: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
+def build_flow(
+    splits: Sequence[Mapping[str, Any]],
+    *,
+    stride_splits: Collection[int] = frozenset(),
+) -> dict[str, Any]:
     """The series the chart draws, and the axis it is drawn on.
 
     The report ships what the chart draws so pace and heart rate cannot apply
     different fragment rules -- the shipped page dropped the sub-0.4 km splits
     from the pace line while still plotting them on the HR line (#1268).
 
+    Strides pressed as manual laps inside one step are 60-100 m laps with
+    200-250 m jogs between them: short like a lap-press fragment, but real
+    running the athlete was prescribed. The laps a strides scene covers are
+    drawn whenever they have a pace, so they are not told as 端数 (#1664).
+
     Args:
         splits: The run's split rows, in order.
+        stride_splits: ``split_index`` values a strides scene covers; these
+            laps are drawn even below ``MIN_SPLIT_KM``.
 
     Returns:
         ``{"axis": "distance" | "time", "total_km", "total_s", "segments",
@@ -296,7 +307,9 @@ def build_flow(splits: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
             segments.append(_segment(step, rows))
             continue
         for row in rows:
-            if _is_drawable(row):
+            if _is_drawable(row) or (
+                _split_index(row) in stride_splits and _has_pace(row)
+            ):
                 segments.append(_segment(step, [row]))
             else:
                 fragment_rows.append(row)
@@ -757,10 +770,15 @@ def _role(split: Mapping[str, Any]) -> str:
     return _INTENSITY_ROLES.get(intensity, "run")
 
 
+def _has_pace(row: Mapping[str, Any]) -> bool:
+    """Whether a split carries a usable pace."""
+    pace = _as_float(row.get("pace_s_per_km"))
+    return pace is not None and pace > 0
+
+
 def _is_drawable(row: Mapping[str, Any]) -> bool:
     """Whether a split is a measurement, not a manual-lap artifact."""
-    pace = _as_float(row.get("pace_s_per_km"))
-    return (row["distance_km"] or 0.0) >= MIN_SPLIT_KM and pace is not None and pace > 0
+    return (row["distance_km"] or 0.0) >= MIN_SPLIT_KM and _has_pace(row)
 
 
 # --- Steps ------------------------------------------------------------------
