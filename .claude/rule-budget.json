@@ -4,7 +4,7 @@
   "layers": {
     "always_loaded": {
       "kind": "unscoped_rules",
-      "reference_bytes": 15923
+      "reference_bytes": 17202
     },
     "run_note_contract": {
       "kind": "contract",
@@ -31,7 +31,7 @@
         ".claude/skills/schedule-workout/SKILL.md",
         ".claude/skills/set-goal/SKILL.md"
       ],
-      "reference_bytes": 65585
+      "reference_bytes": 65712
     }
   }
 }
