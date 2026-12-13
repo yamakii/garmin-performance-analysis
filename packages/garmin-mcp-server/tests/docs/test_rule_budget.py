@@ -1,8 +1,8 @@
-"""Byte budget for the coach-shaping text (Epic #1544, #1556).
+"""Size signal for the coach-shaping text (Epic #1544, #1556, #1666).
 
 The repo check lives in tests/docs so it runs both for docs-only PRs (rules,
 skills, agents: the docs-guard job) and for code PRs (the contract: the full
-suite). The rest exercises the ratchet on a throwaway root.
+suite). The rest exercises the review notice on a throwaway root.
 """
 
 from __future__ import annotations
@@ -43,24 +43,23 @@ def _make_root(tmp_path: Path) -> Path:
         p.write_text(text, encoding="utf-8")
     budget = {
         "slack_bytes": 1024,
-        "max_headroom_bytes": 2048,
         "layers": {
-            "always_loaded": {"kind": "unscoped_rules", "ceiling_bytes": 0},
+            "always_loaded": {"kind": "unscoped_rules", "reference_bytes": 0},
             "run_note_contract": {
                 "kind": "contract",
                 "path": "contracts.py",
                 "section": "run_note",
-                "ceiling_bytes": 0,
+                "reference_bytes": 0,
             },
             "run_note_agent": {
                 "kind": "files",
                 "paths": [".claude/agents/run-note-analyst.md"],
-                "ceiling_bytes": 0,
+                "reference_bytes": 0,
             },
             "coach_skills": {
                 "kind": "files",
                 "paths": [".claude/skills/coach/SKILL.md"],
-                "ceiling_bytes": 0,
+                "reference_bytes": 0,
             },
         },
     }
@@ -71,13 +70,13 @@ def _make_root(tmp_path: Path) -> Path:
     return tmp_path
 
 
-def _ceiling(root: Path, layer: str) -> int:
-    return int(rule_budget.load_budget(root)["layers"][layer]["ceiling_bytes"])
+def _reference(root: Path, layer: str) -> int:
+    return int(rule_budget.load_budget(root)["layers"][layer]["reference_bytes"])
 
 
 @pytest.mark.unit
-def test_check_passes_on_repo() -> None:
-    """The repository's coach layers sit within their ceilings, with no stale headroom."""
+def test_check_on_repo_measures_every_layer() -> None:
+    """Every coach layer of the repository can be measured; growth is not a failure."""
     failures = rule_budget.check(_REPO_ROOT, out=lambda _: None)
     assert failures == [], "\n".join(failures)
 
@@ -90,52 +89,51 @@ def test_default_root_is_repo_root() -> None:
 
 
 @pytest.mark.unit
-def test_check_fails_over_ceiling(tmp_path: Path) -> None:
-    """Adding 2 KB to a skill without removing anything fails coach_skills."""
+def test_check_flags_growth_without_failing(tmp_path: Path) -> None:
+    """Adding 2 KB to a skill prints a REVIEW notice but is not a failure."""
     root = _make_root(tmp_path)
-    assert rule_budget.check(root, out=lambda _: None) == []
     skill = root / ".claude/skills/coach/SKILL.md"
     skill.write_text(skill.read_text() + "n" * 2048, encoding="utf-8")
-    failures = rule_budget.check(root, out=lambda _: None)
-    assert len(failures) == 1
-    assert failures[0].startswith("coach_skills:")
-    assert "Add only by removing" in failures[0]
+    lines: list[str] = []
+    assert rule_budget.check(root, out=lines.append) == []
+    review = [line for line in lines if "REVIEW:" in line]
+    assert len(review) == 1
+    assert "REVIEW: coach_skills grew by 2048 bytes" in review[0]
+    assert "do not reword to fit" in review[0]
 
 
 @pytest.mark.unit
-def test_check_fails_on_stale_headroom(tmp_path: Path) -> None:
-    """A ceiling 3,000 B above the layer fails and names the ceiling to lower to."""
+def test_check_fails_when_unmeasurable(tmp_path: Path) -> None:
+    """A layer whose source is missing is the only failure."""
     root = _make_root(tmp_path)
-    budget = rule_budget.load_budget(root)
-    budget["layers"]["run_note_agent"]["ceiling_bytes"] = 500 + 3000
-    (root / rule_budget.BUDGET_FILE).write_text(json.dumps(budget), encoding="utf-8")
+    (root / "contracts.py").unlink()
     failures = rule_budget.check(root, out=lambda _: None)
-    assert len(failures) == 1
-    assert failures[0].startswith("run_note_agent:")
-    assert "Lower it to 1524" in failures[0]
+    assert failures == ["run_note_contract: could not be measured"]
 
 
 @pytest.mark.unit
-def test_write_sets_ceiling_to_current_plus_slack(tmp_path: Path) -> None:
-    """--write sets every ceiling to the measured size plus slack_bytes."""
+def test_write_sets_reference_to_current_size(tmp_path: Path) -> None:
+    """--write sets every reference to the measured size."""
     root = _make_root(tmp_path)
-    assert _ceiling(root, "run_note_agent") == 500 + 1024
-    assert _ceiling(root, "coach_skills") == 1000 + 1024
+    assert _reference(root, "run_note_agent") == 500
+    assert _reference(root, "coach_skills") == 1000
     # CLAUDE.md + the unscoped rule; the dev rule with paths: is not counted.
-    assert (
-        _ceiling(root, "always_loaded")
-        == len("# overview\n") + len("always loaded\n") + 1024
+    assert _reference(root, "always_loaded") == len("# overview\n") + len(
+        "always loaded\n"
     )
 
 
 @pytest.mark.unit
-def test_write_never_raises_a_ceiling(tmp_path: Path) -> None:
-    """--write only lowers: a layer that grew keeps its ceiling (owner decision)."""
+def test_write_resets_reference_both_ways(tmp_path: Path) -> None:
+    """After a review, --write moves a reference up or down to the current size."""
     root = _make_root(tmp_path)
     skill = root / ".claude/skills/coach/SKILL.md"
     skill.write_text(skill.read_text() + "n" * 500, encoding="utf-8")
     rule_budget.write(root, out=lambda _: None)
-    assert _ceiling(root, "coach_skills") == 1000 + 1024
+    assert _reference(root, "coach_skills") == 1500
+    skill.write_text("s" * 200, encoding="utf-8")
+    rule_budget.write(root, out=lambda _: None)
+    assert _reference(root, "coach_skills") == 200
 
 
 @pytest.mark.unit

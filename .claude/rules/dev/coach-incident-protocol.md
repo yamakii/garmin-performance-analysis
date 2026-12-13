@@ -34,11 +34,11 @@ REPORT の事実と食い違う散文も例外ではない。
    - 種類全体の前に、対の事例と前回落ちたケースで当たりを見る。段階や大きな整理の終わりに全件 1 回
    - 1 回の実行の差を効果とみなさない（部分評価 1 回で O2 +0.4 に見えた改善が全件では再現しなかった）。
      採否を決める比較は差の出たケースを `--reps 2` で確かめる
-4. **総量の予算を守り、指標を残す**:
-   - 契約・run-note-analyst・コーチ系 skills・常時読み込みのルールは層ごとにバイト上限がある
-     （`.claude/rule-budget.json`、`tests/docs/test_rule_budget.py` が CI で検査）。超えたら足した分だけ統合か
-     削除する。削って余裕が 2 KB を超えたら `rule_budget --write` で上限も下げる（上限は下がる方向にしか動かない）
-   - 上限を上げてよいのは分類が「原則の欠落」で、評価で測り、PR でオーナーが承認したときだけ
+4. **総量は兆候として見て、指標を残す**:
+   - 契約・run-note-analyst・コーチ系 skills・常時読み込みのルールの大きさは、前回見直したときの値と比べて
+     `rule_budget` が表示する（`.claude/rule-budget.json`）。増えたという表示は、禁止や場面別の指示が積み重なって
+     いないかを読み直す合図で、ゲートではない。不要になったものは統合か削除し、見直したら `rule_budget --write`
+     で基準を今の大きさに合わせる。**数字に収めるために文言を削ったり言い換えたりしない**（それは中身を直さない）
    - 1 件処理したら `node .claude/hillclimb/coach-review/indicators.mjs` と
      `uv run --directory packages/garmin-mcp-server python -m garmin_mcp.scripts.rule_budget --history` の
      出力を Issue / PR に貼る。これが訂正頻度・再発率・総量推移の記録になる（別の保存先は作らない）
