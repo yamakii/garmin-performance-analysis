@@ -1,16 +1,13 @@
-"""Byte budget for the text that shapes the coach (Epic #1544, Phase 3).
+"""Size of the text that shapes the coach, watched as a signal (Epic #1544, #1666).
 
 Coaching rules grew by one loop: an incident, a sentence appended to the text
-the LLM reads, nothing removed. ``.claude/rule-budget.json`` caps each layer of
-that text so "add only by removing" is checked mechanically:
-
-- a layer over its ceiling fails (adding needs a matching removal);
-- a ceiling more than ``max_headroom_bytes`` above the layer fails too, so a
-  removal also lowers the ceiling (a downward-only ratchet; ``--write`` resets
-  every ceiling to the current size plus ``slack_bytes``).
-
-Raising a ceiling is an owner decision recorded in the PR
-(``.claude/rules/dev/coach-incident-protocol.md``).
+the LLM reads, nothing removed. ``.claude/rule-budget.json`` records each
+layer's size at the last review (``reference_bytes``). A layer that has grown
+more than ``slack_bytes`` past its reference is printed as a REVIEW notice: a
+sign that rules may have piled up, to be read and merged or deleted where they
+are no longer needed. It is not a gate, and wording is never trimmed just to
+fit the number (``.claude/rules/dev/coach-incident-protocol.md``). ``--write``
+resets every reference to the current size after such a review.
 
 Layer kinds:
 
@@ -138,50 +135,44 @@ def load_budget(root: Path) -> dict[str, Any]:
 
 
 def check(root: Path, out: Callable[[str], None] = print) -> list[str]:
-    """Check every layer against its ceiling. Returns the failure messages."""
+    """Measure every layer against its reference.
+
+    Growth past the reference is printed as a REVIEW notice, not returned:
+    only a layer that cannot be measured is a failure.
+    """
     budget = load_budget(root)
     slack = budget["slack_bytes"]
-    headroom = budget["max_headroom_bytes"]
     src = Source(root)
     failures: list[str] = []
     for name, layer in budget["layers"].items():
         size = measure_layer(src, layer)
-        ceiling = layer["ceiling_bytes"]
+        reference = layer["reference_bytes"]
         if size is None:
             failures.append(f"{name}: could not be measured")
-        elif size > ceiling:
-            failures.append(
-                f"{name}: {size} bytes > ceiling {ceiling}. Add only by removing: "
-                "merge or delete as much as you add (coach-incident-protocol.md)."
-            )
-        elif ceiling - size > headroom:
-            failures.append(
-                f"{name}: ceiling {ceiling} is {ceiling - size} bytes above the layer ({size}). "
-                f"Lower it to {size + slack} (run rule_budget --write) so the removal sticks."
+        elif size - reference > slack:
+            out(
+                f"  REVIEW: {name} grew by {size - reference} bytes since the last "
+                f"review ({reference} -> {size}). Look for rules that have piled up "
+                "and merge or delete what is no longer needed; do not reword to fit. "
+                "Then run rule_budget --write."
             )
         else:
-            out(f"  ok: {name}: {size} / {ceiling} bytes")
+            out(f"  ok: {name}: {size} bytes (reference {reference})")
     for f in failures:
         out(f"  FAIL: {f}")
     return failures
 
 
 def write(root: Path, out: Callable[[str], None] = print) -> None:
-    """Lower every ceiling to the layer's current size plus ``slack_bytes``.
-
-    Never raises a ceiling: raising one is an owner decision made by editing the
-    budget file in a PR. A first write (ceiling 0) sets it from the measurement.
-    """
+    """Reset every layer's reference to its current size, after a review."""
     budget = load_budget(root)
     src = Source(root)
     for name, layer in budget["layers"].items():
         size = measure_layer(src, layer)
         if size is None:
             raise SystemExit(f"{name}: could not be measured")
-        target = size + budget["slack_bytes"]
-        current = layer.get("ceiling_bytes") or 0
-        layer["ceiling_bytes"] = min(current, target) if current else target
-        out(f"  {name}: ceiling -> {layer['ceiling_bytes']}")
+        layer["reference_bytes"] = size
+        out(f"  {name}: reference -> {size}")
     (root / BUDGET_FILE).write_text(
         json.dumps(budget, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
     )
@@ -224,7 +215,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument(
-        "--write", action="store_true", help="reset ceilings to current + slack"
+        "--write", action="store_true", help="reset references to the current sizes"
     )
     mode.add_argument(
         "--history", action="store_true", help="weekly layer sizes from git history"

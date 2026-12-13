@@ -1,24 +1,23 @@
 {
-  "_doc": "Byte budget for the text that shapes the coach (Epic #1544). Checked by packages/garmin-mcp-server/tests/docs/test_rule_budget.py; reset with `uv run python -m garmin_mcp.scripts.rule_budget --write`. Raising a ceiling is an owner decision (.claude/rules/dev/coach-incident-protocol.md).",
+  "_doc": "Size of the text that shapes the coach, watched as a signal (Epic #1544, #1666). `uv run python -m garmin_mcp.scripts.rule_budget` prints each layer against the size at the last review; growth past slack_bytes is a REVIEW notice to look for rules that have piled up, not a gate. Never reword to fit the number. Reset after a review with `--write` (.claude/rules/dev/coach-incident-protocol.md).",
   "slack_bytes": 1024,
-  "max_headroom_bytes": 2048,
   "layers": {
     "always_loaded": {
       "kind": "unscoped_rules",
-      "ceiling_bytes": 17185
+      "reference_bytes": 15923
     },
     "run_note_contract": {
       "kind": "contract",
       "path": "packages/garmin-mcp-server/src/garmin_mcp/validation/contracts.py",
       "section": "run_note",
-      "ceiling_bytes": 9179
+      "reference_bytes": 8375
     },
     "run_note_agent": {
       "kind": "files",
       "paths": [
         ".claude/agents/run-note-analyst.md"
       ],
-      "ceiling_bytes": 12985
+      "reference_bytes": 11961
     },
     "coach_skills": {
       "kind": "files",
@@ -32,7 +31,7 @@
         ".claude/skills/schedule-workout/SKILL.md",
         ".claude/skills/set-goal/SKILL.md"
       ],
-      "ceiling_bytes": 67597
+      "reference_bytes": 65585
     }
   }
 }
