@@ -1,4 +1,4 @@
-# systemd --user unit for the remote (claude.ai) MCP server.
+# systemd --user unit for the remote MCP server (Claude Code on the web via a claude.ai connector).
 #
 # Install (values stay outside git):
 #   mkdir -p ~/.config/systemd/user
@@ -11,13 +11,14 @@
 # The server binds to 127.0.0.1 only; cloudflared (a separate system service)
 # is the only way in. Restart this unit after merging handler or ingest-path
 # code, otherwise remote calls run the old worker code:
-#   systemctl --user restart garmin-mcp-remote
+#   scripts/remote-mcp.sh restart
+# Kill switch (no sudo): scripts/remote-mcp.sh down
 #
 # Audit lines (tool, argument keys, outcome) go to the journal:
 #   journalctl --user -u garmin-mcp-remote | grep garmin_mcp.remote.audit
 
 [Unit]
-Description=Garmin DB remote MCP server (claude.ai)
+Description=Garmin DB remote MCP server (Claude Code on the web)
 After=network-online.target
 
 [Service]
@@ -26,7 +27,8 @@ WorkingDirectory=%h/workspace/garmin-performance-analysis
 EnvironmentFile=%h/.config/garmin-remote/env
 # Optional Garmin credentials for ingest / calendar tools ("-" = may be absent).
 EnvironmentFile=-%h/.config/garmin-remote/garmin.env
-ExecStart=/usr/bin/env uv run --directory packages/garmin-mcp-server garmin-mcp-remote
+# systemd --user does not read your shell PATH: give uv by absolute path.
+ExecStart=%h/.local/bin/uv run --directory packages/garmin-mcp-server garmin-mcp-remote
 Restart=on-failure
 RestartSec=5
 NoNewPrivileges=true

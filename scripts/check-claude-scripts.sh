@@ -128,6 +128,17 @@ if [ -e scripts/tests/test-wait-for-ci.sh ]; then
   fi
 fi
 
+# Behavioral self-test for remote-mcp.sh (kill switch): PATH-shimmed systemctl
+# and curl; asserts down stops the user unit and never touches the tunnel.
+if [ -e scripts/tests/test-remote-mcp.sh ]; then
+  if bash scripts/tests/test-remote-mcp.sh; then
+    echo "ok (script test): remote-mcp"
+  else
+    echo "FAIL (script test): remote-mcp" >&2
+    status=1
+  fi
+fi
+
 # Behavioral self-test for ci-check.sh change detection: throwaway git repos
 # assert that an uncommitted or untracked web change is seen (it was not — the
 # run reported success with the web tree untested) and that a stale local `main`

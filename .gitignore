@@ -105,3 +105,8 @@ build/
 .claude/hillclimb/*/stored/
 # Real eval cases (activity ids, the athlete's wording, incident-derived expectations); the repo is public
 .claude/hillclimb/*/cases.local.json
+
+# Remote MCP deployment: only *.example files belong in the repo (public); real
+# values live in ~/.config/garmin-remote/
+deploy/remote/*
+!deploy/remote/*.example
