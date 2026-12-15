@@ -139,6 +139,16 @@ if [ -e scripts/tests/test-remote-mcp.sh ]; then
   fi
 fi
 
+# Same self-test for remote-web.sh (the remote garmin-web kill switch, #1685).
+if [ -e scripts/tests/test-remote-web.sh ]; then
+  if bash scripts/tests/test-remote-web.sh; then
+    echo "ok (script test): remote-web"
+  else
+    echo "FAIL (script test): remote-web" >&2
+    status=1
+  fi
+fi
+
 # Behavioral self-test for ci-check.sh change detection: throwaway git repos
 # assert that an uncommitted or untracked web change is seen (it was not — the
 # run reported success with the web tree untested) and that a stale local `main`

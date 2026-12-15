@@ -31,6 +31,13 @@ uv run garmin-web --host 0.0.0.0 --port 8888   # custom bind
 If `frontend/dist` does not exist, the server logs a warning and serves
 the API only.
 
+### From a phone outside home
+
+Do not bind the local server to a public address. A separate instance,
+`garmin-web-remote` (loopback port 8767), serves the same app behind Cloudflare
+Tunnel + Access with the Access JWT verified at the origin; the local server above
+is unchanged. Setup and operation: [remote-web.md](remote-web.md).
+
 ### Development (two processes)
 
 Run uvicorn with auto-reload and the Vite dev server side by side.
