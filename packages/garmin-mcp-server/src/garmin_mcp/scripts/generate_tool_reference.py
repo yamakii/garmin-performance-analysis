@@ -27,7 +27,7 @@ from pathlib import Path
 from typing import Any
 
 from garmin_mcp.tool_schemas import _SERVER_TOOLS
-from garmin_mcp.tools import ALL_DEFS
+from garmin_mcp.tools import ALL_DEFS, REMOTE_DEFS
 from garmin_mcp.tools.registry import ToolDef, to_mcp_input_schema
 
 # scripts -> garmin_mcp -> src -> garmin-mcp-server -> packages -> repo root
@@ -102,12 +102,18 @@ def _render_params(schema: dict[str, Any]) -> list[str]:
 
 
 def _render_tool(
-    name: str, description: str, schema: dict[str, Any], cli: str | None
+    name: str,
+    description: str,
+    schema: dict[str, Any],
+    cli: str | None,
+    remote: bool = False,
 ) -> list[str]:
-    """Render one tool entry (heading + CLI + description + params)."""
+    """Render one tool entry (heading + CLI + remote + description + params)."""
     lines = [f"### `{name}`", ""]
     if cli is not None:
         lines += [f"CLI: `{cli}`", ""]
+    if remote:
+        lines += ["Remote: yes (served to cloud sessions, see remote-mcp.md)", ""]
     lines += [description.replace("\n", " ").strip(), ""]
     lines += _render_params(schema)
     return lines
@@ -142,6 +148,10 @@ def render_reference() -> str:
         "captured by the registry — call a tool (or read its handler) for the "
         "response structure.",
         "",
+        f"{len(REMOTE_DEFS)} domain tools are also served to Claude Code on the "
+        "web cloud sessions through the remote connector; they are marked "
+        "`Remote: yes` ([remote-mcp.md](remote-mcp.md)).",
+        "",
         "## Contents",
         "",
     ]
@@ -157,7 +167,9 @@ def render_reference() -> str:
         lines += [f"## {title}", ""]
         for d in defs:
             cli = f"garmin-db {d.cli_group} {d.cli_name}"
-            lines += _render_tool(d.name, d.description, _tool_input_schema(d), cli)
+            lines += _render_tool(
+                d.name, d.description, _tool_input_schema(d), cli, remote=d.remote
+            )
 
     # Server tools (handled in server.py, not part of the registry).
     lines += ["## Server", ""]

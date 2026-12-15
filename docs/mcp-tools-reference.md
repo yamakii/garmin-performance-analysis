@@ -11,6 +11,8 @@ uv run --directory packages/garmin-mcp-server \
 
 Tools are callable as MCP tools (`mcp__garmin-db__<name>`) and, for domain tools, via the reloadless `garmin-db` CLI. Return shapes are not captured by the registry — call a tool (or read its handler) for the response structure.
 
+36 domain tools are also served to Claude Code on the web cloud sessions through the remote connector; they are marked `Remote: yes` ([remote-mcp.md](remote-mcp.md)).
+
 ## Contents
 
 - [Export](#export) (1)
@@ -54,6 +56,8 @@ Run a read-only DuckDB SELECT and write the result to a local parquet or CSV fil
 
 CLI: `garmin-db metadata activity-by-date`
 
+Remote: yes (served to cloud sessions, see remote-mcp.md)
+
 Resolve a local date to the ingested run(s) on that day. With exactly one run, returns success=true plus activity_id, activity_name, start_time (local), distance_km, duration_seconds and gear (gear_type, gear_model, gear_nickname, gear_label). With none or several, returns success=false, an error and an activities list with the same fields to pick from. Only runs already ingested into DuckDB are found; ingest_activity fetches a new day.
 
 | Parameter | Type | Required | Description |
@@ -73,6 +77,8 @@ Look up the local activity date of an ingested activity. Returns {activity_id, d
 ### `ingest_activity`
 
 CLI: `garmin-db metadata ingest`
+
+Remote: yes (served to cloud sessions, see remote-mcp.md)
 
 Ingest the one run on date from Garmin Connect (raw files are cache-first), write it to DuckDB and run the pace-corrected form evaluation. Returns {success: true, activity_id, date, form_evaluation_status} where form_evaluation_status is success, model_not_found, failed or error; returns {success: false, error} when the day has no run or several. Use catch_up_ingest for a date range and get_activity_by_date to read a run that is already ingested.
 
@@ -96,6 +102,8 @@ Per-lap elevation for one activity from the splits table (Garmin laps: auto 1 km
 ### `get_splits_comprehensive`
 
 CLI: `garmin-db splits comprehensive`
+
+Remote: yes (served to cloud sessions, see remote-mcp.md)
 
 Per-lap data for one activity from the splits table (Garmin laps: auto 1 km, or workout/manual laps). Full mode returns splits[]: split_number, distance_km, pace (s/km), HR and max HR, GCT (ms), VO (cm), VR (%), power (W), stride (cm), cadence and max cadence (spm), elevation gain/loss (m), intensity_type and role_phase; _warnings flags laps without form metrics. To judge a single run, start from get_run_report; use this for lap-level detail it does not carry.
 
@@ -199,6 +207,8 @@ Find earlier activities whose whole-run average pace and total distance are with
 ### `get_run_report`
 
 CLI: `garmin-db analysis run-report`
+
+Remote: yes (served to cloud sessions, see remote-mcp.md)
 
 Get the deterministic report for one run: everything the single-run page and the run note are built from, in one call. Returns activity_id, activity_date, intensity_category, purpose ({id, label_ja, source}: what the run was for -- declared on the prescription, the session_type default, inferred from the run's own data, or unknown; hedge an inferred one), headline (plan_label, flag_count, flag_labels -- adverse signals plus the label_ja of concern moments), plan (verdict ✅/🟡/🔴 against the day's prescription -- the worst of every check -- its title, checks and hr_ceiling {bpm, seconds_over, pct_over}. Each check is {axis, label_ja, target, actual, status, on_plan, verdict, segments}: intensity and volume, then the axes derived from what the prescription's steps asked for, judged on the laps matched to each step -- hr_ceiling, stages, hr_band/hr_band_2..., pace_band, reps/reps_2..., strides, continuity (a legacy easy/long/recovery row keeps hr_ceiling, continuity and strides as before); status is on_plan/off_plan/short/missing or insufficient (the laps could not be matched to the steps: not judged, verdict '-'), segments the per-step detail; with a time series the ceiling row, seconds_over and pct_over cover steady running only -- stops, auto-pause resumes, bursts and stride/recovery laps are left out together with the HR recovery after each, detected from the HR trace (back to the pre-event baseline, a new plateau, or 180 s at most); without one the zone totals stand; null when the day had no prescription), judged_share ({hr, form}: the share of the run's time the ceiling and the form signals were judged on, null without a time series), signals (per metric: today, expected, the athlete's own normal_low/normal_high, z, status within/edge/outside/insufficient, adverse, streak, n, reason; form signals are insufficient with reason low_judged_share when less than half of the run was steady running), zones (HR zone percentages), moments (2-5 deterministic turning points, each with a label_ja and a unit of km or step, real positions km_from/km_to + t_from_s/t_to_s, facts, and policy {verdict, reason} judging the scene against the purpose: concern (a deviation from what the run was for -- the only moments a growth point may rest on), acceptable (expected or allowed, e.g. a walk break on an aerobic long run) or neutral (descriptive; step scenes are always neutral); a block of strides and their jogs is one strides moment with facts reps, fastest_pace_s_per_km, median_pace_s_per_km, median_cadence_spm, peak_hr and hr_at_next_start per rep), flow (the series the chart draws: axis distance/time, total_km, total_s, segments -- each with pace, avg/max HR and elevation_gain_m / elevation_loss_m -- steps and the fragment count), recurrence (moment kinds that keep happening at the same point of the run), phases (warmup/run/recovery/cooldown pace and HR), conditions (temp_c, humidity_pct, wind_mps, terrain, elevation_gain_m), athlete_context (what the athlete said about the run: items [{kind, value, load_kg, source, note}], load_kg, and inferred {commute} -- a read-time guess from a weekday start at or after 17:00 whose start and end points are over 1.5 km apart, null when a commute row is stated; never written back), vs_previous (delta chips against the previous run of the same kind -- a tempo / threshold / interval prescription the run reached (>= 25 % of its time in zone 3+) counts as that session, otherwise the intensity family; previous_session_title names what it was prescribed as; conditions {temp_c, hr_source, z3_plus_pct} sets the pair side by side; comparability {excluded_metrics, reasons} names the deltas dropped because the dynamics sensor, the HR sensor or the stated load differs), sensors {dynamics_source, hr_source}, provenance (each metric measured / device_derived / computed: GCT and VO are measured only by a pod, stride length is device-derived), next_run_target (what the next run of this kind should look like) and next_session (what the athlete actually does next: date, days_ahead, session_type, title, target_km/target_minutes, hr_low/hr_high and whether it came from the plan, the long-run ladder or a projection). Returns null when the activity does not exist.
 
@@ -316,6 +326,8 @@ Couple easy runs (default training_type=aerobic_base) with body weight and fit a
 
 CLI: `garmin-db physiology recovery-trend`
 
+Remote: yes (served to cloud sessions, see remote-mcp.md)
+
 Get the RHR / HRV recovery trend over the trailing window (default 8 weeks) from daily_wellness. Returns weeks, an rhr block (median_7d, median_30d, rhr_trend -- 'improving' when the 7-day median is >=2 bpm below the 30-day median, 'fatigued' when >=3 bpm above, else 'stable'), an hrv block (latest_ms, status, hrv_below_baseline_days, under_recovery -- true when >=2 consecutive nights are below HRV baseline; AND this with a high get_acwr to flag over-training), and a date-ascending series ([{date, resting_hr, hrv_overnight_ms}]). Medians / HRV fields are null when data is missing (device-off days are skipped).
 
 | Parameter | Type | Required | Description |
@@ -326,6 +338,8 @@ Get the RHR / HRV recovery trend over the trailing window (default 8 weeks) from
 
 CLI: `garmin-db physiology recovery-status`
 
+Remote: yes (served to cloud sessions, see remote-mcp.md)
+
 Get today's morning go/no-go recovery status from daily_wellness (defaults to the latest day; pass date=YYYY-MM-DD for a specific day). Synthesizes Training Readiness, Body Battery and sleep score with the HRV under_recovery flag into a recommendation: 'rest' / 'easy' when readiness<50 or sleep<50 or HRV is under-recovered (>=2 nights below baseline), 'quality' (tempo allowed) when readiness>=75 and HRV is normal, else 'moderate'. Device-off days (no readiness and no sleep) return recommendation='unknown' with a 'go by feel' reason. Returns date, recommendation, score (mean of available markers), reasons, and the raw training_readiness, body_battery_high, sleep_score, sleep_seconds (how long the night lasted, as opposed to how good it was; all null-safe).
 
 | Parameter | Type | Required | Description |
@@ -335,6 +349,8 @@ Get today's morning go/no-go recovery status from daily_wellness (defaults to th
 ### `get_wellness_baseline_deviation`
 
 CLI: `garmin-db physiology wellness-baseline`
+
+Remote: yes (served to cloud sessions, see remote-mcp.md)
 
 Judge today's HRV / Training Readiness / resting HR against the athlete's own rolling personal baseline band (mean +/- SD over the trailing window, default 30 days) from daily_wellness -- a per-individual early warning, not an absolute threshold (defaults to the latest day; pass date=YYYY-MM-DD for a specific day). Returns date, an hrv / readiness / rhr block each with mean, std, today, z=(today-mean)/std, flag ('low' when z<-1, 'high' when z>+1, else 'within'; 'insufficient' with null stats when <7 non-null samples), adverse (true in the unfavorable direction -- low HRV/readiness or high RHR), and n, plus overall_flag (true when any metric is in an adverse deviation). All fields are null-safe (device-off days are skipped).
 
@@ -356,6 +372,8 @@ Judge what one run cost over the following two mornings: joins the activity to t
 ### `get_energy_balance`
 
 CLI: `garmin-db physiology energy-balance`
+
+Remote: yes (served to cloud sessions, see remote-mcp.md)
 
 Get the logged energy balance (food intake from MyFitnessPal via Garmin minus Garmin total expenditure) over a window (default the 7 days ending yesterday) and judge it against the current training block's weight_mode. Every day carries intake_status (no_data / in_progress / pending / not_logged / athlete_reported_incomplete / suspect_low / provisional / settled) and expenditure_status (no_data / in_progress / unsynced / low_wear / ok); only settled/provisional intake with ok expenditure is averaged and missing days are never imputed. Returns end_date, as_of, window_days, days [{date, intake_kcal, expenditure_kcal, balance_kcal, intake_status, expenditure_status, used, in_window, confirmation}], window {status ok/insufficient/no_logging, paired_days, required_days (5 of every 7), mean_intake_kcal, mean_expenditure_kcal, mean_balance_kcal, provisional_days, excluded [{date, reason}]}, logging {first_logged_date, last_logged_date, days_since_last_log, lapsed (3+ closed days unlogged)}, target {weight_mode, block_id, crosses_block_boundary, band_kcal (維持 0 / 絞る -350..-250, widened by 150), verdict deeper_than_target / within_target / shallower_than_target, reason, basis='logged', calibration_status}, calibration over calibration_days (needs 21 paired days and 10 weigh-ins; Theil-Sen weight slope x 7700 kcal/kg with a 90% CI: consistent / logged_deficit_exceeds_weight / logged_deficit_below_weight / insufficient, plus notes -- values are never corrected), and weight {recent_median_kg, n_weighins, slope_kg_per_week}.
 
@@ -380,6 +398,8 @@ Within-run pacing summary for one activity: pace_consistency (coefficient of var
 ### `get_weather_data`
 
 CLI: `garmin-db performance weather`
+
+Remote: yes (served to cloud sessions, see remote-mcp.md)
 
 Weather for one activity from Garmin's activity weather record (an external weather station's observation near the start time), not the watch's body-warmed temperature sensor. Returns temperature_c, temperature_f, humidity (%), wind_speed_ms and wind_direction (compass point). One snapshot per run; fields are null when Garmin had no weather, and the result is null for an unknown activity.
 
@@ -483,6 +503,8 @@ Fitness snapshot over the last lookback_weeks up to today: vdot (latest Garmin V
 
 CLI: `garmin-db training-plan scheduled-workouts`
 
+Remote: yes (served to cloud sessions, see remote-mcp.md)
+
 Fetch scheduled workouts (including adaptive plan workouts) live from the Garmin Connect calendar-service for a date range; nothing is read from DuckDB. Returns {start_date, end_date, count, workouts} where each workout is {date, title, item_type, schedule_id, training_plan_id, training_plan_name, workout_uuid} (missing keys null), ascending by date and de-duplicated. Items titled [MCP] are copies of saved prescriptions, whose canonical form is get_weekly_prescriptions; adaptive-plan items are reference only. Returns {error} when the Garmin call fails.
 
 | Parameter | Type | Required | Description |
@@ -518,6 +540,8 @@ Append text to athlete_profile.focus_notes without resending the whole notes. On
 
 CLI: `garmin-db athlete get-profile`
 
+Remote: yes (served to cloud sessions, see remote-mcp.md)
+
 Get the athlete profile (current focus, goals, and retrospectives) merged into a single object. Returns an empty structure (current_focus=None, goals=[], retrospectives=[]) when no profile is registered.
 
 | Parameter | Type | Required | Description |
@@ -550,6 +574,8 @@ Get one athlete profile snapshot in full: version_id, user_id, created_at, and p
 
 CLI: `garmin-db athlete save-review`
 
+Remote: yes (served to cloud sessions, see remote-mcp.md)
+
 Save a weekly training review to DuckDB. Each save appends a new version for (user_id, week_start_date) instead of overwriting, so re-running the same week keeps prior versions as history; the latest version is treated as canonical. The free-form review_data payload is stored as JSON, minus the per-day plan: a non-empty review_data.verdict is rejected because those rows live in save_weekly_prescriptions (rating/rationale) and the verdict is derived from them on read. Returns {status, user_id, week_start_date, review_id}; pass review_id to save_weekly_prescriptions to link the week's prescribed sessions to this review version.
 
 | Parameter | Type | Required | Description |
@@ -559,6 +585,8 @@ Save a weekly training review to DuckDB. Each save appends a new version for (us
 ### `get_weekly_review`
 
 CLI: `garmin-db athlete get-review`
+
+Remote: yes (served to cloud sessions, see remote-mcp.md)
 
 Get a single weekly review (the latest version of its week). When week_start_date is omitted, the latest version of the most recent week is returned. review_data is JSON-decoded back into an object; its verdict is derived from the week's canonical weekly_prescriptions batch (verdict_source='prescriptions' with prescription_batch_id, or 'stored' for reviews written before the split). Returns null when no matching review exists.
 
@@ -570,6 +598,8 @@ Get a single weekly review (the latest version of its week). When week_start_dat
 ### `save_symptom`
 
 CLI: `garmin-db athlete save-symptom`
+
+Remote: yes (served to cloud sessions, see remote-mcp.md)
 
 Log one pain / tightness report to DuckDB: what was felt, where (one body region per call), how bad (severity 0-10), and when (during_run / after_run / morning / rest_day). Rows are append-only, so two sore spots on one day are two calls and a later report never overwrites an earlier one. Log severity 0 when the athlete was asked and reported nothing: that row is what lets a later read tell 'no pain' from 'never asked'. Returns {status, symptom_id}.
 
@@ -601,6 +631,8 @@ Get the athlete's symptom (pain / niggle) reports in a date range, oldest first,
 
 CLI: `garmin-db athlete symptom-status`
 
+Remote: yes (served to cloud sessions, see remote-mcp.md)
+
 Get the deterministic symptom verdict for a day: reads the last 14 days of symptom reports and flags a body region when its two most recent reports are both severity 3+ (pain that comes and goes) or when any report within 7 days hit severity 5+. Returns {date, flag, flagged_regions (body_region, side, rule='consecutive'|'acute', latest_severity, latest_date, reports), asked_today, clear_today, recently_cleared, days_since_last_report, reason_ja}. Use this for gates ('run only if no leg tightness'): clear_today distinguishes an explicit all-clear from a question that was never asked, and days_since_last_report is null when nothing was logged at all.
 
 | Parameter | Type | Required | Description |
@@ -611,6 +643,8 @@ Get the deterministic symptom verdict for a day: reads the last 14 days of sympt
 ### `save_intake_confirmation`
 
 CLI: `garmin-db athlete save-intake-confirmation`
+
+Remote: yes (served to cloud sessions, see remote-mcp.md)
 
 Record the athlete's own word on one day's food log (MyFitnessPal via Garmin): status 'complete' (everything eaten is logged -- lifts a suspect_low flag so the day counts) or 'incomplete' (food is missing -- the day is excluded from get_energy_balance). One row per date: a later call replaces the earlier one. The confirmation is ignored once the day's intake changes after it was given. Returns {saved, date, status, note, user_id, confirmed_at}.
 
@@ -623,6 +657,8 @@ Record the athlete's own word on one day's food log (MyFitnessPal via Garmin): s
 ### `save_activity_context`
 
 CLI: `garmin-db athlete save-activity-context`
+
+Remote: yes (served to cloud sessions, see remote-mcp.md)
 
 Record one fact the athlete stated about an activity: a commute run, the load carried (load_kg), strides carried over from the previous day, why they walked, apparel or sensor mounting. Write it silently when the athlete states the fact in conversation; never ask them to keep a log. Rows are append-only and stay in the local DB only. commute, load and strides_carried have one answer per run, so a later save of the same kind replaces the earlier one; walk_reason, apparel, sensor_mount and other add a fact beside the earlier ones. To correct or merge earlier rows, pass their context_ids in replaces. Returns {status, context_id, activity_id, kind}.
 
@@ -640,6 +676,8 @@ Record one fact the athlete stated about an activity: a commute run, the load ca
 ### `get_activity_context`
 
 CLI: `garmin-db athlete get-activity-context`
+
+Remote: yes (served to cloud sessions, see remote-mcp.md)
 
 Get the athlete-stated facts about activities (commute, load, strides_carried, walk_reason, apparel, sensor_mount, other), filtered by activity_ids and/or an activity_date range: the newest row per (activity_id, kind) for commute / load / strides_carried, every row for the other kinds, minus rows a later save listed in replaces. Each row carries context_id, activity_date, kind, value, load_kg, source (athlete_stated / inferred) and note. Returns an empty list when nothing was recorded.
 
@@ -666,6 +704,8 @@ Store a standing coaching rule that applies only to this athlete in the local DB
 
 CLI: `garmin-db athlete get-coaching-rules`
 
+Remote: yes (served to cloud sessions, see remote-mcp.md)
+
 Get the athlete-specific coaching rules stored in the local DB (coaching_rules: rules that must not be written into the repository). With scopes, rules of those scopes plus every scope='all' rule are returned; deactivated rules are hidden unless include_inactive. Each row carries rule_id, scope, rule_text, rationale, origin_date, active, created_at and deactivated_at. Returns an empty list when none are stored.
 
 | Parameter | Type | Required | Description |
@@ -687,6 +727,8 @@ Retire an athlete-specific coaching rule: sets active=false and deactivated_at, 
 
 CLI: `garmin-db athlete prefetch-weekly-review-context`
 
+Remote: yes (served to cloud sessions, see remote-mcp.md)
+
 Pre-fetch the shared weekly-review CONTEXT bundle in a single call: resolves the target week W (and prior week W-1) and returns both weeks' activities (with performance_trends + weather), the fitness summary (Garmin native hr_zones), multi-week load_trend/acwr, recovery (trend/status/baseline_deviation), strength sessions, the training_block backbone (W's block + long-run ladder step + weeks to the block's end + quality budget), prescriptions_prev_week (W-1 rows + adherence counts), prescriptions_current_week (W's canonical batch with its batch_id / review_id), the Garmin scheduled_workouts for W with the garmin_conflicts they raise against the block, the athlete_profile, goals with weeks_to_race, and the last past_review. Every collector is null-on-error (additive). Excludes catch_up_ingest (a write); run that separately before this.
 
 | Parameter | Type | Required | Description |
@@ -697,6 +739,8 @@ Pre-fetch the shared weekly-review CONTEXT bundle in a single call: resolves the
 ### `get_current_standing`
 
 CLI: `garmin-db athlete current-standing`
+
+Remote: yes (served to cloud sessions, see remote-mcp.md)
 
 Get one deterministic view of where the athlete stands against the goal on a day (computed, never stored): goals (active goals with goal_pace_sec_per_km = target_time_seconds / distance_km, None without a target, and weeks_to_race), block (title, phase, purpose, week_position, current_step, next_step of the block covering the day, or null; the two steps carry the plan's note -- what each session of that week is for and what decides what, the place to read a gate or a pace-setting run from, not the one-line purpose), remaining_steps (long-run ladder steps after this week up to the A goal, without notes; every step carries its planned hr_ceiling -- the race step's is the goal's race-day HR guide), proven (longest_run of the last 182 days, build_baseline_km), recent_near_goal_pace (runs >= 5 km of the last 28 days within +/-15 s/km of a goal pace) and missing (absent inputs, e.g. 'no active goal'). Read this first before judging a run or a plan against the goal.
 
@@ -709,6 +753,8 @@ Get one deterministic view of where the athlete stands against the goal on a day
 ### `get_race_readiness`
 
 CLI: `garmin-db race readiness`
+
+Remote: yes (served to cloud sessions, see remote-mcp.md)
 
 Get race readiness: the athlete's current VDOT (the objective fitness curve's latest point when it is at most 90 days old, else Garmin's optimistic VO2max conversion; vdot_source names which of 'objective' / 'garmin_vo2max' was used), VDOT-based race-time predictions (5k/10k/half/full in seconds), the active race goal (priority A / active preferred, else the nearest future race), and a progress block with the predicted goal-distance time, gap to target (seconds; positive = behind target), pace gap (sec/km), weeks remaining, and a status (ahead/on_track/behind). Returns empty predictions when no VDOT can be derived and a null goal/progress when no goal is registered.
 
@@ -723,6 +769,8 @@ Get race readiness: the athlete's current VDOT (the objective fitness curve's la
 
 CLI: `garmin-db load acwr`
 
+Remote: yes (served to cloud sessions, see remote-mcp.md)
+
 Get the distance-based Acute:Chronic Workload Ratio (ACWR), an injury-risk proxy. Daily load is the sum of total_distance_km; acute = the last-7-day load sum and chronic = the last-28-day load sum divided by 4 (weekly average). Returns acute_load_7d, chronic_load_28d_weekly, acwr (null when there is no chronic baseline), and a status (undertraining <0.8 / optimal 0.8-1.3 / caution 1.3-1.5 / high_risk >1.5 / insufficient_data). Beside the raw ACWR (never folded into acwr or status) it reports build_baseline {status ok/insufficient/no_blocks, weekly_km = mean of the most recent (at most 8) registered build weeks in the last 26 completed weeks, weeks_used, ratio = acute_load_7d / weekly_km, note_ja} and window_composition, the 4 calendar weeks inside the chronic window as {week_start, load_km, kind} where kind comes from the training blocks (build / cutback / taper / race / recovery / ... / unregistered), so a deload inside the window is visible. HR-independent: works even when avg_heart_rate is null.
 
 | Parameter | Type | Required | Description |
@@ -732,6 +780,8 @@ Get the distance-based Acute:Chronic Workload Ratio (ACWR), an injury-risk proxy
 ### `get_load_trend`
 
 CLI: `garmin-db load trend`
+
+Remote: yes (served to cloud sessions, see remote-mcp.md)
 
 Get the weekly training-load and ACWR trend over the trailing lookback_weeks (default 12). Returns a weeks array (oldest to newest) with week_start, load_km (that week's total distance), acwr (null when there is no chronic baseline), and status. Distance-based and HR-independent.
 
@@ -776,6 +826,8 @@ Get one activity's cardiac decoupling: the second-half vs first-half HR/speed ef
 
 CLI: `garmin-db durability trend`
 
+Remote: yes (served to cloud sessions, see remote-mcp.md)
+
 Get the longitudinal cardiac-decoupling trend across long runs in a date window. Only activities with total_distance_km >= min_distance_km (default 10) are included. Returns an activities array (per-activity durability, date ascending) and a trend block with decoupling_slope_per_day (regressed on elapsed days), data_points, direction (improving when decoupling falls / worsening / stable / insufficient_data), plus second-half form decay: gct_fade_slope_per_day (GCT fade regressed over runs with form data; null when <2 such runs) and form_direction (same classification applied to GCT fade).
 
 | Parameter | Type | Required | Description |
@@ -787,6 +839,8 @@ Get the longitudinal cardiac-decoupling trend across long runs in a date window.
 ### `get_long_run_progression_gate`
 
 CLI: `garmin-db durability progression-gate`
+
+Remote: yes (served to cloud sessions, see remote-mcp.md)
 
 Judge whether the next long run may be extended. Compares this long run's second-half decay against a comparable earlier practice long run (similar distance, within 8 weeks, similar temperature, races excluded) and returns verdict (green/yellow/red/insufficient_data), recommendation (extend/repeat/shorten), the triggers that fired (gct_fade_ms >= 10, cadence_fade_spm <= -5 (running samples only, so prescribed walk/fuel breaks never read as a cadence collapse), pace_fade_pct >= 8, each with the reference value and whether it is clearly worse, plus a fourth trigger 'recovery_cost' from get_long_run_recovery_cost -- what the run cost over the next two mornings vs the athlete's own 14-day baseline; it fires with reference=null since no earlier run can exonerate it), reference_activity_id, a recovery_cost block (cost_flag, criteria_fired, insufficient_data, reason_ja; null when unavailable), decoupling_contaminated (current run at >= 30C, where decoupling is thermal drift) and a Japanese reason_ja, alongside the current and reference durability blocks. A morning cost that fires ALONE is yellow/repeat (the legs held, so hold the distance); together with any in-run trigger it is red/shorten. An unevaluated cost never changes the verdict.
 
@@ -824,6 +878,8 @@ Get persisted strength_training (補強) summaries with activity_date in [start_
 
 CLI: `garmin-db ingest catch-up`
 
+Remote: yes (served to cloud sessions, see remote-mcp.md)
+
 Differential catch-up ingest across the running, weight, strength, hiking, wellness and energy domains in a single call. Resolves an independent window per domain (each table advances at its own pace): end_date or today as the shared end, and per-domain start = start_date (when given) or that domain's latest stored date, or end_date - 30 days when the domain is empty; energy always reaches back at least 7 days so still-settling days (partial coverage, late intake edits) are re-fetched. running delegates to ingest_running_activities, weight to ingest_weight_range, strength to ingest_strength_sessions, hiking to ingest_hiking_sessions, wellness to ingest_wellness_range, energy to ingest_energy_range. Pass domains to ingest a subset (default: all six). A failure in one domain is isolated (its entry carries an error) while the others complete. Returns each requested domain's result plus a window map of {domain: {start, end}}. When the running domain succeeds, the prescribed sessions in its window are also reconciled against the ingested runs and the counts are returned as prescriptions_reconciled (null when that step failed). On a fully-successful run (no domain error), if any of the last 4 completed weeks still lacks a trend narration, the result also carries trend_pending: {granularity, period_start, period_end} for the oldest such week so callers can fire trend-narration for it (idempotent: omitted once every scanned week is narrated). Use get_pending_trend_period to ask the same question without running an ingest.
 
 | Parameter | Type | Required | Description |
@@ -835,6 +891,8 @@ Differential catch-up ingest across the running, weight, strength, hiking, welln
 ### `get_pending_trend_period`
 
 CLI: `garmin-db ingest pending-trend`
+
+Remote: yes (served to cloud sessions, see remote-mcp.md)
 
 Read-only check for a completed week that still lacks a longitudinal trend narration (trend_analyses row). Scans the lookback_weeks (default 4) most-recently-completed weeks relative to end_date (default today), oldest first, using the athlete's configured week-start day; when end_date is the last day of its week, that week already counts as completed. Returns {granularity, period_start, period_end} for the first week with no narration, or null when all of them are narrated. Unlike catch_up_ingest's trend_pending field, this runs no ingest and is not gated on ingest success, so a caller (e.g. the weekly-review skill) can trigger trend-narration for the returned period even in a session that did not run catch-up.
 
@@ -860,6 +918,8 @@ Build a Garmin running workout from a generic steps array, force-prefix its titl
 ### `schedule_weekly_prescriptions`
 
 CLI: `garmin-db workout schedule-week`
+
+Remote: yes (served to cloud sessions, see remote-mcp.md)
 
 Register a whole week of saved prescriptions to the Garmin calendar in one batch. Steps are derived in code from each row: long/easy/recovery become a single body step on target_minutes or target_km (hr_high as a ceiling, hr_low only when prescribed) so the watch asks for exactly what was prescribed; an easy row with a strides add-on becomes an opening easy step, a repeat group of reps x (run_seconds stride / recovery_seconds jog, no HR target) and a final 5min easy step, together exactly target_minutes (the run total). Quality sessions (threshold/tempo) keep a 10min warmup and a 5min cooldown around the body; rest/strength/cross rows, rows already registered and rows already reconciled with a run (done / replaced / skipped) are skipped, and naming an id in prescription_ids re-registers it. dry_run=True (default) returns {dry_run, week_start_date, items ({prescription_id, date, title, steps, bookend_minutes, existing_same_day, already_registered, would_replace_workout_ids}), would_cleanup, skipped, stale_superseded} so the plan can be confirmed first. dry_run=False runs the [MCP] cleanup first (unschedule past-dated [MCP] assignments, delete [MCP] templates with no future schedule; a cleanup failure never aborts the batch), then registers each item (delete the same-title [MCP] template, the [MCP] workout already recorded on a re-registered row AND the [MCP] workouts the week's superseded batches registered on that day, so a revised title never leaves the old item on the calendar -> upload -> schedule), records the workout/schedule ids with status=registered on the row, isolates per-item failures and returns {dry_run, week_start_date, cleanup, registered, failed, skipped, stale_superseded}. stale_superseded [{date, workout_ids}] lists superseded workouts on days the new batch no longer runs: they are never deleted, only reported (empty when prescription_ids narrows the run).
 
@@ -932,6 +992,8 @@ Save the mesocycle ledger (training blocks) to DuckDB. Blocks are replaced whole
 
 CLI: `garmin-db plan get-blocks`
 
+Remote: yes (served to cloud sessions, see remote-mcp.md)
+
 Get the mesocycle ledger with the block that is active on a given date. Returns {blocks (ordered by sequence, JSON columns decoded), active_block (the block covering on_date, or null), ladder_step ({current, previous, next} long-run ladder steps for the week containing on_date, or null when no block covers it), on_date, week_start_date}. on_date defaults to today; the week is resolved with the athlete's week_start_day.
 
 | Parameter | Type | Required | Description |
@@ -942,6 +1004,8 @@ Get the mesocycle ledger with the block that is active on a given date. Returns 
 ### `save_weekly_prescriptions`
 
 CLI: `garmin-db plan save-prescriptions`
+
+Remote: yes (served to cloud sessions, see remote-mcp.md)
 
 Save one batch of prescribed sessions for a week (append-only). These rows are the single source of the per-day plan including its rating/comment; the weekly review derives its verdict from them. All rows get a fresh batch_id and the latest batch per week is canonical, so re-prescribing a week supersedes rather than mutates the earlier batch. Validates that each date falls inside the week, the session_type and rating are known, and hr_low <= hr_high. Once the week has a review, review_id must be that week's latest review version and may own only one batch — revise by saving a new review version first. A row may author its steps from a catalog template with workout {"template", "params"}; heart rate params are integer bpm (convert zones first), pace params s/km, and bookended templates also take warmup_minutes / cooldown_minutes. Templates (session types: example params): recovery (recovery: minutes, hr_high); easy (easy: minutes, hr_high); easy_strides (easy: minutes, hr_high, reps); long_easy (long: km, hr_high); aerobic_steady (tempo: km, hr_low, hr_high); tempo_continuous (tempo|threshold: minutes, hr_low, hr_high); cruise_intervals (threshold: reps, work_minutes, recovery_minutes, hr_low, hr_high); vo2_intervals (threshold: reps, work_seconds, recovery_seconds, pace_low, pace_high); short_reps (threshold: reps, work_seconds, recovery_seconds, recovery_step); hill_sprints (easy: minutes, hr_high, reps, work_seconds, recovery_seconds); progression (easy|long|tempo: stages); long_with_mp (long: easy_km_before, mp_km, easy_km_after, hr_high_easy, mp_pace_low, mp_pace_high, mp_hr_high); long_fast_finish (long: easy_km, finish_km, hr_high_easy, finish_pace_low, finish_pace_high, finish_hr_high, optional_finish); fartlek (tempo: reps, on_seconds, float_seconds, float_pace_high); race (long|tempo: distance_km, hr_high, optional_finish); time_trial (threshold: km). A Garmin registration survives the revision when a new row (status prescribed or omitted) would put the same workout on the watch as the superseded batch's registered row on that date (same title and registrable steps): the row is saved registered with the old workout/schedule ids. Judge-only edits (rationale, rating, allowances, purpose) keep it; changed targets, HR or pace bounds, strides, structure or title do not. Returns {status, week_start_date, batch_id, count, prescription_ids, carried_registrations [{prescription_id, date, garmin_schedule_id}], needs_reregistration [{prescription_id, date}]} — re-register only the needs_reregistration rows with schedule_weekly_prescriptions.
 
@@ -955,6 +1019,8 @@ Save one batch of prescribed sessions for a week (append-only). These rows are t
 ### `get_weekly_prescriptions`
 
 CLI: `garmin-db plan get-prescriptions`
+
+Remote: yes (served to cloud sessions, see remote-mcp.md)
 
 Get the canonical (latest batch) prescribed sessions for a week or a single day. Give exactly one of week_start_date / date — date resolves its week with the athlete's week_start_day. Rows are ordered by date and carry targets (target_km / target_minutes), HR and pace bounds, purpose, allowances and the step structure (null when not set), status (prescribed|registered|done|replaced|skipped), the Garmin workout/schedule ids and actual_activity_id. Returns an empty list when nothing is prescribed.
 
@@ -984,6 +1050,8 @@ Update one prescription's status and optionally its Garmin workout / schedule id
 
 CLI: `garmin-db plan reconcile`
 
+Remote: yes (served to cloud sessions, see remote-mcp.md)
+
 Deterministically link prescribed sessions in a date range to the activities that actually happened, so adherence needs no LLM. For each open (prescribed / registered) latest-batch row with a past date: an activity on that date within tolerance (0.85x-1.30x of target_km / target_minutes, with quality sessions (threshold/tempo) allowed the warmup/cooldown their registered workout adds — the row's registered_bookend_minutes when recorded, else the standard 15min) marks it done, any other activity marks it replaced (a rest day with a run is always replaced), and no activity marks it skipped (rest with no activity is done). strength rows are matched against strength_sessions instead of runs, on presence alone: a session on that date marks the row done, none marks it skipped (Garmin records working time only, so a duration band would reject a circuit done as prescribed). Future dates and superseded batches are never touched. Returns {updated, done, replaced, skipped}.
 
 | Parameter | Type | Required | Description |
@@ -998,6 +1066,8 @@ Deterministically link prescribed sessions in a date range to the activities tha
 
 CLI: `garmin-db gear wear`
 
+Remote: yes (served to cloud sessions, see remote-mcp.md)
+
 Get every shoe with its lifetime mileage and whether it is due for replacement, most worn first. Wear is measured against the athlete's own per-shoe limit from Garmin (gear.json maximumMeters), not a generic mileage rule, so wear_status (ok <60% / monitor 60-80% / due_soon 80-100% / over >=100%) is null when no limit is recorded rather than assumed. A second, independent axis age_status (ok / aging >=24mo / aged >=36mo) covers midsole foam degrading on the shelf regardless of use; replace_recommended takes the stricter of the two. Shoes are identified by gear_uuid, so two generations sharing one model name keep separate mileage. Retired shoes are excluded unless include_retired is true. Returns gear (gear_label, gear_model, gear_nickname, gear_uuid, runs, km, max_km, wear_pct, wear_status, first_use_date, since_date, age_months, age_status, last_used, is_retired, replace_recommended) plus a replace_recommended list of the labels needing action.
 
 | Parameter | Type | Required | Description |
@@ -1011,6 +1081,8 @@ Get every shoe with its lifetime mileage and whether it is due for replacement, 
 
 CLI: `garmin-db query run`
 
+Remote: yes (served to cloud sessions, see remote-mcp.md)
+
 Run one read-only SELECT against the athlete's DuckDB and get the rows back in the response: for checking the athlete's own history mid-conversation (comparable past runs, a metric over months, what a block or review said). Returns columns, rows (lists in column order), row_count, truncated (more rows existed than returned) and note, or error with a suggestion. Dates come back as ISO strings; text cells over 400 chars are cut. No file access. Find tables and columns with get_db_catalog; use export for bulk analysis in Python.
 
 | Parameter | Type | Required | Description |
@@ -1021,6 +1093,8 @@ Run one read-only SELECT against the athlete's DuckDB and get the rows back in t
 ### `get_db_catalog`
 
 CLI: `garmin-db query catalog`
+
+Remote: yes (served to cloud sessions, see remote-mcp.md)
 
 Map of the athlete's DuckDB. Without table: every domain table with a one-line purpose (what it answers, its grain) and row_count, as tables. With table: its purpose and columns [{name, type}], or error for an unknown table. Use it to find where a question's data lives before writing a query_db SELECT.
 
