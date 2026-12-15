@@ -40,31 +40,48 @@ refuses a public Host.
    echo 'deb [signed-by=/usr/share/keyrings/cloudflare-public-v2.gpg] https://pkg.cloudflare.com/cloudflared any main' | sudo tee /etc/apt/sources.list.d/cloudflared.list
    sudo apt-get update && sudo apt-get install cloudflared
    ```
-4. **Tunnel** (writes credentials under `~/.cloudflared/`, outside the repo):
-   ```bash
-   cloudflared tunnel login
-   cloudflared tunnel create garmin-remote
-   cloudflared tunnel route dns garmin-remote <hostname>
-   ```
-   Ingress rule: `<hostname>` → `http://127.0.0.1:8766`, then a catch-all `http_status:404`.
-5. **Access application**: self-hosted app on `<hostname>`, allow policy = your
-   identity only, enable **managed OAuth** for MCP clients (spike question:
-   available on the Free plan?). Copy the application's **AUD tag**.
+4. **Tunnel + DNS** (remotely managed; done through the Cloudflare API / dashboard):
+   - Create tunnel `garmin-remote` with `config_src: cloudflare`.
+   - Ingress: `<hostname>` → `http://127.0.0.1:8766`, then catch-all `http_status:404`.
+   - Proxied CNAME `<hostname>` → `<tunnel-id>.cfargotunnel.com`.
+   - Save the tunnel token **without pasting it anywhere else** (dashboard → Zero Trust →
+     Networks → Tunnels → `garmin-remote` → Configure shows it):
+     ```bash
+     read -rs T && printf '%s' "$T" > ~/.config/garmin-remote/tunnel-token && chmod 600 ~/.config/garmin-remote/tunnel-token && unset T
+     ```
+5. **Access**:
+   - Reusable policy: `allow`, include = your email only, session 24h.
+   - Self-hosted app on `<hostname>` with that policy and
+     `oauth_configuration = { enabled: true, grant: { access_token_lifetime: "1h" },
+     dynamic_client_registration: { enabled: true, allowed_uris: ["https://claude.ai/api/mcp/auth_callback"],
+     allow_any_on_localhost: false, allow_any_on_loopback: false } }`
+     (the two `allow_any_*` flags default to **true**; turn them off).
+   - Copy the app's **AUD tag** into the env file.
 6. **Env**: `cp env.example ~/.config/garmin-remote/env` and fill it in (`chmod 600`).
 7. **Run** (two terminals):
    ```bash
    set -a; . ~/.config/garmin-remote/env; set +a
    uv run --directory packages/garmin-mcp-server python ../../scripts/spikes/remote_mcp/dummy_server.py
-   cloudflared tunnel run garmin-remote
+   TUNNEL_TOKEN="$(cat ~/.config/garmin-remote/tunnel-token)" cloudflared tunnel --no-autoupdate run
    ```
 8. **claude.ai**: Settings → Connectors → Add custom connector →
-   `https://<hostname>/mcp` → sign in through Access → ask Claude to call `ping`.
+   `https://<hostname>/mcp`, OAuth client = register automatically (DCR) →
+   sign in through Access → ask Claude to call `ping`.
 
 ## Spike checklist (record only pass/fail in the issue)
 
-- [ ] Managed OAuth available on the Zero Trust Free plan
-- [ ] claude.ai completes the OAuth handshake and lists `ping`
-- [ ] `ping` call succeeds from claude.ai
-- [ ] `curl https://<hostname>/mcp` without login → refused at the edge
-- [ ] Access forwards `Cf-Access-Jwt-Assertion` to the origin under managed OAuth (origin check passes)
-- [ ] Stopping cloudflared makes the connector fail (kill switch)
+- [x] Managed OAuth available on the Zero Trust Free plan
+- [x] claude.ai completes the OAuth handshake (DCR) and lists `ping`
+- [x] `ping` call succeeds from claude.ai
+- [x] `POST /mcp` without login → 401 at the edge with `WWW-Authenticate` + protected-resource metadata; nothing reaches the origin
+- [x] Access forwards `Cf-Access-Jwt-Assertion` to the origin under managed OAuth (all origin checks passed)
+- [x] Stopping the cloudflared connector makes the connector fail (kill switch; claude.ai gets 502)
+
+## Notes from the run
+
+- The dashboard's install command (`cloudflared service install <token>`) installs a
+  **systemd service** that reads the token from `/etc/cloudflared/token`. A second
+  `cloudflared` started by hand just adds a connector to the same tunnel, so stopping it
+  does not stop traffic. Kill switch = `sudo systemctl stop cloudflared`.
+- Unauthenticated requests are answered by Access at the edge (401), whether or not the
+  tunnel is up; only authenticated traffic reveals the tunnel state (502 when down).
