@@ -45,9 +45,8 @@ import sys
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from typing import Any, Protocol
+from typing import Any
 
-import jwt
 from mcp.server import Server, ServerRequestContext
 from mcp.server.transport_security import TransportSecuritySettings
 from mcp.types import (
@@ -58,10 +57,13 @@ from mcp.types import (
     TextContent,
     Tool,
 )
-from starlette.requests import Request
-from starlette.responses import JSONResponse
-from starlette.types import ASGIApp, Receive, Scope, Send
+from starlette.types import ASGIApp
 
+from garmin_mcp.access_auth import (
+    LOOPBACK_HOSTS,
+    AccessJwtMiddleware,
+    SigningKeySource,
+)
 from garmin_mcp.worker_client import WorkerClient
 
 logger = logging.getLogger(__name__)
@@ -72,8 +74,6 @@ audit_logger = logging.getLogger("garmin_mcp.remote.audit")
 WORKER_SCOPE_ENV = "GARMIN_MCP_TOOL_SCOPE"
 WORKER_REMOTE_SCOPE = "remote"
 
-LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
-ACCESS_JWT_HEADER = "cf-access-jwt-assertion"
 DEFAULT_PORT = 8766
 
 _ENV_NAMES = {
@@ -132,57 +132,6 @@ class RemoteSettings:
             )
         port = int(source.get("GARMIN_REMOTE_PORT", "") or DEFAULT_PORT)
         return cls(port=port, **values)
-
-
-class SigningKeySource(Protocol):
-    """What the middleware needs from a JWKS client (``jwt.PyJWKClient``)."""
-
-    def get_signing_key_from_jwt(self, token: str) -> Any: ...
-
-
-class AccessJwtMiddleware:
-    """Reject any request without a valid Cloudflare Access JWT (401)."""
-
-    def __init__(
-        self,
-        app: ASGIApp,
-        team_domain: str,
-        aud: str,
-        jwks: SigningKeySource | None = None,
-    ) -> None:
-        self.app = app
-        self.aud = aud
-        self.issuer = f"https://{team_domain}"
-        self.jwks: SigningKeySource = jwks or jwt.PyJWKClient(
-            f"https://{team_domain}/cdn-cgi/access/certs"
-        )
-
-    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        if scope["type"] != "http":
-            await self.app(scope, receive, send)
-            return
-        token = Request(scope).headers.get(ACCESS_JWT_HEADER)
-        if not token or not self._valid(token):
-            response = JSONResponse({"error": "unauthorized"}, status_code=401)
-            await response(scope, receive, send)
-            return
-        await self.app(scope, receive, send)
-
-    def _valid(self, token: str) -> bool:
-        try:
-            key = self.jwks.get_signing_key_from_jwt(token).key
-            jwt.decode(
-                token,
-                key,
-                algorithms=["RS256"],
-                audience=self.aud,
-                issuer=self.issuer,
-                options={"require": ["exp", "iat", "aud", "iss"]},
-            )
-            return True
-        except Exception as e:  # any failure is a refusal
-            logger.warning("access jwt rejected: %s", type(e).__name__)
-            return False
 
 
 def _audit(tool: str, arguments: Mapping[str, Any], outcome: str) -> None:
