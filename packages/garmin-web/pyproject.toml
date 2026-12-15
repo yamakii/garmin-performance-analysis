@@ -13,6 +13,7 @@ dependencies = [
 
 [project.scripts]
 garmin-web = "garmin_web.cli:main"
+garmin-web-remote = "garmin_web.remote:run"
 
 [tool.uv.sources]
 garmin-mcp-server = { workspace = true }
