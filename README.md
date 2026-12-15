@@ -193,7 +193,7 @@ If `.env` is not configured, the system uses default directories:
 
 MCP servers are configured per-user in a local, git-ignored `.mcp.json`:
 
-- **garmin-db**: DuckDB-based performance data queries and section analysis storage (see [tool reference](docs/mcp-tools-reference.md))
+- **garmin-db**: DuckDB-based performance data queries and section analysis storage (see [tool reference](docs/mcp-tools-reference.md)). Also reachable from Claude Code on the web cloud sessions: [remote MCP](docs/remote-mcp.md)
 - **serena**: Symbol-aware code navigation and editing operations
 - **github**: Issues, pull requests and CI inspection via the hosted GitHub MCP server
 
