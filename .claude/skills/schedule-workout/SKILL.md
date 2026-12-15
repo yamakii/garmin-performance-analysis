@@ -42,7 +42,7 @@ ToolSearch(query="select:mcp__garmin-db__get_weekly_prescriptions,mcp__garmin-db
 
 ## Step 3: 掃除だけしたいとき（`cleanup`）
 
-`cleanup_generated_workouts(dry_run=True)` で過去日付の [MCP] 予定と予定の無い [MCP] テンプレートを列挙し、空でなければ内容を見せてから `dry_run=False` で実行します。手動・Garmin Coach のワークアウトには触りません。登録の後にこれを呼ぶ必要はありません（登録時に同じ掃除が走る）。
+`cleanup_generated_workouts(dry_run=True)` で過去日付の [MCP] 予定と予定の無い [MCP] テンプレートを列挙し、空でなければ内容を見せてから `dry_run=False` で実行します。手動・Garmin Coach のワークアウトには触りません。登録の後にこれを呼ぶ必要はありません（登録時に同じ掃除が走る）。クラウドセッションには `cleanup_generated_workouts` が無いので、登録時の掃除に任せます。
 
 ## やらないこと
 

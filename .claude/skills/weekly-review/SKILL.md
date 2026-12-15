@@ -223,6 +223,6 @@ mcp__garmin-db__save_weekly_prescriptions(week_start_date=<W の開始日>, pres
 
 ## Step 8: 未生成トレンドの生成 ＋ 完了報告
 
-`get_pending_trend_period(end_date=today)` を呼び、`null` 以外が返ったら `Workflow(name="trend-narration", args=pending)` を起動します。完了通知で `saved` を確かめてから再度問い合わせ、`null` になるまで古い順に繰り返します。停止条件: `null` / `saved` が true でない / 同じ期間が再び返る / 起動が 4 回に達した。失敗はその期間と理由を報告し、自動リトライはしません。
+`get_pending_trend_period(end_date=today)` を呼び、`null` 以外が返ったら `Workflow(name="trend-narration", args=pending)` を起動します。完了通知で `saved` を確かめてから再度問い合わせ、`null` になるまで古い順に繰り返します。停止条件: `null` / `saved` が true でない / 同じ期間が再び返る / 起動が 4 回に達した。失敗はその期間と理由を報告し、自動リトライはしません。クラウドセッションでは trend-narration が家の DB に届かないので起動せず、未生成の期間を完了報告で伝えます。
 
 **完了報告**: どの W をどの W-1 で評価したか、保存した処方の件数（`count`）、Web で参照できること（同じ W の再実行は新しい版）、生成したトレンド期間と `saved` の成否を伝えます。
