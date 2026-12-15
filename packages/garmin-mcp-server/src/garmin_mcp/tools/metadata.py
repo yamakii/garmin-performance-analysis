@@ -168,6 +168,7 @@ METADATA_TOOLS: list[ToolDef] = [
     ),
     ToolDef(
         name="ingest_activity",
+        remote=True,
         description=(
             "Ingest the one run on date from Garmin Connect (raw files are "
             "cache-first), write it to DuckDB and run the pace-corrected form "

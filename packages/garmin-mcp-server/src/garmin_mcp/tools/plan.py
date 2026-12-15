@@ -457,6 +457,7 @@ PLAN_TOOLS: list[ToolDef] = [
     ),
     ToolDef(
         name="save_weekly_prescriptions",
+        remote=True,
         description=(
             "Save one batch of prescribed sessions for a week (append-only). "
             "These rows are the single source of the per-day plan including its "
@@ -526,6 +527,7 @@ PLAN_TOOLS: list[ToolDef] = [
     ),
     ToolDef(
         name="reconcile_prescriptions",
+        remote=True,
         description=(
             "Deterministically link prescribed sessions in a date range to the "
             "activities that actually happened, so adherence needs no LLM. For "

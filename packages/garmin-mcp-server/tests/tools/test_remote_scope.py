@@ -1,8 +1,11 @@
 """Remote (claude.ai) tool scope: an explicit, reviewed allowlist (#1673).
 
 The remote MCP server serves only ``REMOTE_DEFS``. These tests pin that set so
-widening it is a visible, reviewed change, and keep tools that write outside
-the athlete's own notes, reach Garmin Connect or touch files out of it.
+widening it is a visible, reviewed change. Remote use covers coaching
+conversations and a weekly review away from home: reads, Garmin ingest (additive,
+credentials stay on the home machine) and the append-only review / prescription
+writes. Anything that changes the Garmin calendar on the watch, bypasses the
+run_note grounding gate, writes files or reloads the server stays local-only.
 """
 
 from __future__ import annotations
@@ -25,17 +28,27 @@ from garmin_mcp.tools.registry import ToolDef
 
 _SNAPSHOT = Path(__file__).resolve().parents[1] / "snapshots" / "remote_tools.json"
 
-# Only these writes are allowed remotely: the athlete's own run context and
-# symptoms, which a coaching conversation records.
-_ALLOWED_REMOTE_WRITES = {"save_activity_context", "save_symptom"}
-_DENIED_PREFIXES = ("ingest", "catch_up", "schedule_", "cleanup_", "bulk_")
+# Only these writes are allowed remotely: the athlete's own notes (run context,
+# symptoms, food-log confirmation) and the append-only weekly review and
+# prescription batches (a re-save supersedes, history is kept).
+_ALLOWED_REMOTE_WRITES = {
+    "save_activity_context",
+    "save_symptom",
+    "save_intake_confirmation",
+    "save_weekly_review",
+    "save_weekly_prescriptions",
+}
+_DENIED_PREFIXES = ("schedule_", "cleanup_", "bulk_")
 _DENIED_NAMES = {
+    # Garmin calendar on the watch: confirmed per operation, home only.
+    "get_garmin_scheduled_workouts",
+    "rename_workout",
+    "update_prescription_status",
+    # Bypasses the run_note grounding gate.
+    "insert_section_analysis_dict",
+    # Local files / dev operations.
     "export",
     "reload_server",
-    "rename_workout",
-    "insert_section_analysis_dict",
-    "update_prescription_status",
-    "reconcile_prescriptions",
 }
 _WRITE_PREFIXES = ("save_", "insert_", "update_", "append_", "deactivate_")
 

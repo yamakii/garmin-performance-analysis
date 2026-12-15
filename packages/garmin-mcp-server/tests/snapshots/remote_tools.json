@@ -1,4 +1,5 @@
 [
+  "catch_up_ingest",
   "get_activity_by_date",
   "get_activity_context",
   "get_acwr",
@@ -11,6 +12,7 @@
   "get_gear_wear",
   "get_load_trend",
   "get_long_run_progression_gate",
+  "get_pending_trend_period",
   "get_race_readiness",
   "get_recovery_status",
   "get_recovery_trend",
@@ -22,7 +24,13 @@
   "get_weekly_prescriptions",
   "get_weekly_review",
   "get_wellness_baseline_deviation",
+  "ingest_activity",
+  "prefetch_weekly_review_context",
   "query_db",
+  "reconcile_prescriptions",
   "save_activity_context",
-  "save_symptom"
+  "save_intake_confirmation",
+  "save_symptom",
+  "save_weekly_prescriptions",
+  "save_weekly_review"
 ]

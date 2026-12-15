@@ -734,6 +734,7 @@ ATHLETE_TOOLS: list[ToolDef] = [
     ),
     ToolDef(
         name="save_weekly_review",
+        remote=True,
         description=(
             "Save a weekly training review to DuckDB. Each save appends a new "
             "version for (user_id, week_start_date) instead of overwriting, so "
@@ -823,6 +824,7 @@ ATHLETE_TOOLS: list[ToolDef] = [
     ),
     ToolDef(
         name="save_intake_confirmation",
+        remote=True,
         description=(
             "Record the athlete's own word on one day's food log (MyFitnessPal "
             "via Garmin): status 'complete' (everything eaten is logged -- "
@@ -929,6 +931,7 @@ ATHLETE_TOOLS: list[ToolDef] = [
     ),
     ToolDef(
         name="prefetch_weekly_review_context",
+        remote=True,
         description=(
             "Pre-fetch the shared weekly-review CONTEXT bundle in a single call: "
             "resolves the target week W (and prior week W-1) and returns both "
