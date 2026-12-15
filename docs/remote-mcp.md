@@ -9,6 +9,8 @@ hostname, Access team, AUD tag, account identifiers and credentials live only in
 `~/.config/garmin-remote/` on the home machine. Report a weakness through a **private
 security advisory**, not a public issue.
 
+The web site has its own remote instance on the same tunnel: [remote-web.md](remote-web.md).
+
 ## Architecture
 
 ```
