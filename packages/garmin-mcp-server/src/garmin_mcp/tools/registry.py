@@ -48,6 +48,10 @@ class ToolDef:
             applied after deriving the schema from ``params``. This lets several
             tools share a single params model while each gives a property (e.g.
             ``statistics_only``) its own MCP description.
+        remote: Whether the tool is served by the remote (claude.ai) MCP server.
+            Opt-in: a tool is local-only unless it sets ``remote=True``. The set
+            is pinned by ``tests/snapshots/remote_tools.json``; widening it is a
+            security review, not a routine change.
     """
 
     name: str
@@ -58,6 +62,7 @@ class ToolDef:
     cli_name: str
     input_schema_override: dict[str, Any] | None = None
     field_descriptions: dict[str, str] | None = None
+    remote: bool = False
 
 
 def to_mcp_input_schema(

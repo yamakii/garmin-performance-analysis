@@ -690,6 +690,7 @@ ATHLETE_TOOLS: list[ToolDef] = [
     ),
     ToolDef(
         name="get_athlete_profile",
+        remote=True,
         description=(
             "Get the athlete profile (current focus, goals, and retrospectives) "
             "merged into a single object. Returns an empty structure "
@@ -753,6 +754,7 @@ ATHLETE_TOOLS: list[ToolDef] = [
     ),
     ToolDef(
         name="get_weekly_review",
+        remote=True,
         description=(
             "Get a single weekly review (the latest version of its week). When "
             "week_start_date is omitted, the latest version of the most recent "
@@ -769,6 +771,7 @@ ATHLETE_TOOLS: list[ToolDef] = [
     ),
     ToolDef(
         name="save_symptom",
+        remote=True,
         description=(
             "Log one pain / tightness report to DuckDB: what was felt, where "
             "(one body region per call), how bad (severity 0-10), and when "
@@ -800,6 +803,7 @@ ATHLETE_TOOLS: list[ToolDef] = [
     ),
     ToolDef(
         name="get_symptom_status",
+        remote=True,
         description=(
             "Get the deterministic symptom verdict for a day: reads the last 14 "
             "days of symptom reports and flags a body region when its two most "
@@ -836,6 +840,7 @@ ATHLETE_TOOLS: list[ToolDef] = [
     ),
     ToolDef(
         name="save_activity_context",
+        remote=True,
         description=(
             "Record one fact the athlete stated about an activity: a commute "
             "run, the load carried (load_kg), strides carried over from the "
@@ -856,6 +861,7 @@ ATHLETE_TOOLS: list[ToolDef] = [
     ),
     ToolDef(
         name="get_activity_context",
+        remote=True,
         description=(
             "Get the athlete-stated facts about activities (commute, load, "
             "strides_carried, walk_reason, apparel, sensor_mount, other), "
@@ -893,6 +899,7 @@ ATHLETE_TOOLS: list[ToolDef] = [
     ),
     ToolDef(
         name="get_coaching_rules",
+        remote=True,
         description=(
             "Get the athlete-specific coaching rules stored in the local DB "
             "(coaching_rules: rules that must not be written into the "
@@ -945,6 +952,7 @@ ATHLETE_TOOLS: list[ToolDef] = [
     ),
     ToolDef(
         name="get_current_standing",
+        remote=True,
         description=(
             "Get one deterministic view of where the athlete stands against "
             "the goal on a day (computed, never stored): goals (active goals "

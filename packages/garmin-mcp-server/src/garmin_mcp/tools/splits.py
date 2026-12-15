@@ -67,6 +67,7 @@ SPLITS_TOOLS: list[ToolDef] = [
     ),
     ToolDef(
         name="get_splits_comprehensive",
+        remote=True,
         description=(
             "Per-lap data for one activity from the splits table (Garmin laps: "
             "auto 1 km, or workout/manual laps). Full mode returns splits[]: "

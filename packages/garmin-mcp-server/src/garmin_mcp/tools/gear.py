@@ -56,6 +56,7 @@ def _get_gear_wear(reader: GarminDBReader, p: GetGearWearParams) -> dict[str, An
 GEAR_TOOLS: list[ToolDef] = [
     ToolDef(
         name="get_gear_wear",
+        remote=True,
         description=(
             "Get every shoe with its lifetime mileage and whether it is due for "
             "replacement, most worn first. Wear is measured against the "

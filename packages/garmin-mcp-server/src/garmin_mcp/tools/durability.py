@@ -104,6 +104,7 @@ DURABILITY_TOOLS: list[ToolDef] = [
     ),
     ToolDef(
         name="get_durability_trend",
+        remote=True,
         description=(
             "Get the longitudinal cardiac-decoupling trend across long runs in a "
             "date window. Only activities with total_distance_km >= "
@@ -123,6 +124,7 @@ DURABILITY_TOOLS: list[ToolDef] = [
     ),
     ToolDef(
         name="get_long_run_progression_gate",
+        remote=True,
         description=(
             "Judge whether the next long run may be extended. Compares this "
             "long run's second-half decay against a comparable earlier "

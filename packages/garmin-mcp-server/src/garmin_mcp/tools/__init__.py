@@ -66,3 +66,7 @@ ALL_DEFS: list[ToolDef] = (
 )
 
 ALL_DEFS_BY_NAME: dict[str, ToolDef] = {d.name: d for d in ALL_DEFS}
+
+# The subset served by the remote (claude.ai) MCP server. Opt-in per ToolDef.
+REMOTE_DEFS: list[ToolDef] = [d for d in ALL_DEFS if d.remote]
+REMOTE_DEFS_BY_NAME: dict[str, ToolDef] = {d.name: d for d in REMOTE_DEFS}

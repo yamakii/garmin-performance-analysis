@@ -138,6 +138,7 @@ def _ingest_activity(reader: GarminDBReader, p: IngestActivityParams) -> dict[st
 METADATA_TOOLS: list[ToolDef] = [
     ToolDef(
         name="get_activity_by_date",
+        remote=True,
         description=(
             "Resolve a local date to the ingested run(s) on that day. With exactly "
             "one run, returns success=true plus activity_id, activity_name, "
