@@ -52,6 +52,7 @@ def _get_db_catalog(reader: GarminDBReader, p: GetDbCatalogParams) -> Any:
 QUERY_TOOLS: list[ToolDef] = [
     ToolDef(
         name="query_db",
+        remote=True,
         description=(
             "Run one read-only SELECT against the athlete's DuckDB and get the "
             "rows back in the response: for checking the athlete's own history "
@@ -69,6 +70,7 @@ QUERY_TOOLS: list[ToolDef] = [
     ),
     ToolDef(
         name="get_db_catalog",
+        remote=True,
         description=(
             "Map of the athlete's DuckDB. Without table: every domain table with "
             "a one-line purpose (what it answers, its grain) and row_count, as "

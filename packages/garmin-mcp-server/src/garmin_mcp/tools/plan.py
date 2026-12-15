@@ -440,6 +440,7 @@ PLAN_TOOLS: list[ToolDef] = [
     ),
     ToolDef(
         name="get_training_blocks",
+        remote=True,
         description=(
             "Get the mesocycle ledger with the block that is active on a given "
             "date. Returns {blocks (ordered by sequence, JSON columns decoded), "
@@ -456,6 +457,7 @@ PLAN_TOOLS: list[ToolDef] = [
     ),
     ToolDef(
         name="save_weekly_prescriptions",
+        remote=True,
         description=(
             "Save one batch of prescribed sessions for a week (append-only). "
             "These rows are the single source of the per-day plan including its "
@@ -491,6 +493,7 @@ PLAN_TOOLS: list[ToolDef] = [
     ),
     ToolDef(
         name="get_weekly_prescriptions",
+        remote=True,
         description=(
             "Get the canonical (latest batch) prescribed sessions for a week or "
             "a single day. Give exactly one of week_start_date / date — date "
@@ -524,6 +527,7 @@ PLAN_TOOLS: list[ToolDef] = [
     ),
     ToolDef(
         name="reconcile_prescriptions",
+        remote=True,
         description=(
             "Deterministically link prescribed sessions in a date range to the "
             "activities that actually happened, so adherence needs no LLM. For "

@@ -37,6 +37,7 @@ def _get_race_readiness(reader: GarminDBReader, p: GetRaceReadinessParams) -> An
 RACE_TOOLS: list[ToolDef] = [
     ToolDef(
         name="get_race_readiness",
+        remote=True,
         description=(
             "Get race readiness: the athlete's current VDOT (the objective "
             "fitness curve's latest point when it is at most 90 days old, else "

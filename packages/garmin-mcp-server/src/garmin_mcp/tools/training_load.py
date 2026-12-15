@@ -92,6 +92,7 @@ def _get_post_event_window(reader: GarminDBReader, p: GetPostEventWindowParams) 
 LOAD_TOOLS: list[ToolDef] = [
     ToolDef(
         name="get_acwr",
+        remote=True,
         description=(
             "Get the distance-based Acute:Chronic Workload Ratio (ACWR), an "
             "injury-risk proxy. Daily load is the sum of total_distance_km; "
@@ -117,6 +118,7 @@ LOAD_TOOLS: list[ToolDef] = [
     ),
     ToolDef(
         name="get_load_trend",
+        remote=True,
         description=(
             "Get the weekly training-load and ACWR trend over the trailing "
             "lookback_weeks (default 12). Returns a weeks array (oldest to "

@@ -95,6 +95,7 @@ def _get_pending_trend_period(
 INGEST_TOOLS: list[ToolDef] = [
     ToolDef(
         name="catch_up_ingest",
+        remote=True,
         description=(
             "Differential catch-up ingest across the running, weight, strength, "
             "hiking, wellness and energy domains in a single call. Resolves an "
@@ -129,6 +130,7 @@ INGEST_TOOLS: list[ToolDef] = [
     ),
     ToolDef(
         name="get_pending_trend_period",
+        remote=True,
         description=(
             "Read-only check for a completed week that still lacks a longitudinal "
             "trend narration (trend_analyses row). Scans the lookback_weeks "

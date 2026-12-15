@@ -1222,6 +1222,7 @@ WORKOUT_SCHEDULING_TOOLS: list[ToolDef] = [
     ),
     ToolDef(
         name="schedule_weekly_prescriptions",
+        remote=True,
         description=(
             "Register a whole week of saved prescriptions to the Garmin "
             "calendar in one batch. Steps are derived in code from each row: "

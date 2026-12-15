@@ -58,6 +58,7 @@ def _get_run_note_inputs(reader: GarminDBReader, p: GetRunReportParams) -> Any:
 RUN_REPORT_TOOLS: list[ToolDef] = [
     ToolDef(
         name="get_run_report",
+        remote=True,
         description=(
             "Get the deterministic report for one run: everything the "
             "single-run page and the run note are built from, in one call. "

@@ -64,6 +64,7 @@ PERFORMANCE_TOOLS: list[ToolDef] = [
     ),
     ToolDef(
         name="get_weather_data",
+        remote=True,
         description=(
             "Weather for one activity from Garmin's activity weather record (an "
             "external weather station's observation near the start time), not "

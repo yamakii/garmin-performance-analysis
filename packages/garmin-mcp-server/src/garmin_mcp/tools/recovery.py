@@ -117,6 +117,7 @@ def _get_energy_balance(reader: GarminDBReader, p: GetEnergyBalanceParams) -> An
 RECOVERY_TOOLS: list[ToolDef] = [
     ToolDef(
         name="get_recovery_trend",
+        remote=True,
         description=(
             "Get the RHR / HRV recovery trend over the trailing window (default "
             "8 weeks) from daily_wellness. Returns weeks, an rhr block "
@@ -136,6 +137,7 @@ RECOVERY_TOOLS: list[ToolDef] = [
     ),
     ToolDef(
         name="get_recovery_status",
+        remote=True,
         description=(
             "Get today's morning go/no-go recovery status from daily_wellness "
             "(defaults to the latest day; pass date=YYYY-MM-DD for a specific "
@@ -157,6 +159,7 @@ RECOVERY_TOOLS: list[ToolDef] = [
     ),
     ToolDef(
         name="get_wellness_baseline_deviation",
+        remote=True,
         description=(
             "Judge today's HRV / Training Readiness / resting HR against the "
             "athlete's own rolling personal baseline band (mean +/- SD over the "
@@ -205,6 +208,7 @@ RECOVERY_TOOLS: list[ToolDef] = [
     ),
     ToolDef(
         name="get_energy_balance",
+        remote=True,
         description=(
             "Get the logged energy balance (food intake from MyFitnessPal via "
             "Garmin minus Garmin total expenditure) over a window (default the "
