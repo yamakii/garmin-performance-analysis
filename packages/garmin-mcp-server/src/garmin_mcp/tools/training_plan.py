@@ -127,6 +127,7 @@ TRAINING_PLAN_TOOLS: list[ToolDef] = [
     ),
     ToolDef(
         name="get_garmin_scheduled_workouts",
+        remote=True,
         description=(
             "Fetch scheduled workouts (including adaptive plan workouts) live "
             "from the Garmin Connect calendar-service for a date range; nothing "

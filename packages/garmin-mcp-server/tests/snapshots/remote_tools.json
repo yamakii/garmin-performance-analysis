@@ -9,6 +9,7 @@
   "get_db_catalog",
   "get_durability_trend",
   "get_energy_balance",
+  "get_garmin_scheduled_workouts",
   "get_gear_wear",
   "get_load_trend",
   "get_long_run_progression_gate",
@@ -32,5 +33,6 @@
   "save_intake_confirmation",
   "save_symptom",
   "save_weekly_prescriptions",
-  "save_weekly_review"
+  "save_weekly_review",
+  "schedule_weekly_prescriptions"
 ]

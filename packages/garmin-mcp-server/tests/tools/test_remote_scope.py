@@ -3,9 +3,12 @@
 The remote MCP server serves only ``REMOTE_DEFS``. These tests pin that set so
 widening it is a visible, reviewed change. Remote use covers coaching
 conversations and a weekly review away from home: reads, Garmin ingest (additive,
-credentials stay on the home machine) and the append-only review / prescription
-writes. Anything that changes the Garmin calendar on the watch, bypasses the
-run_note grounding gate, writes files or reloads the server stays local-only.
+credentials stay on the home machine), the append-only review / prescription
+writes and registering a saved week onto the Garmin calendar through
+``schedule_weekly_prescriptions``, which plans without writing unless
+``dry_run=False`` is passed after the athlete confirms. Ad-hoc Garmin workout
+writes, bypassing the run_note grounding gate, writing files and reloading the
+server stay local-only.
 """
 
 from __future__ import annotations
@@ -25,6 +28,7 @@ from garmin_mcp.database.connection import (
 from garmin_mcp.database.db_reader import GarminDBReader
 from garmin_mcp.tools import ALL_DEFS, REMOTE_DEFS, REMOTE_DEFS_BY_NAME
 from garmin_mcp.tools.registry import ToolDef
+from garmin_mcp.tools.workout_scheduling import ScheduleWeeklyPrescriptionsParams
 
 _SNAPSHOT = Path(__file__).resolve().parents[1] / "snapshots" / "remote_tools.json"
 
@@ -38,10 +42,12 @@ _ALLOWED_REMOTE_WRITES = {
     "save_weekly_review",
     "save_weekly_prescriptions",
 }
-_DENIED_PREFIXES = ("schedule_", "cleanup_", "bulk_")
+_DENIED_PREFIXES = ("cleanup_", "bulk_")
+# The one remote write to the Garmin calendar: a saved week, dry run by default.
+_ALLOWED_GARMIN_CALENDAR_WRITES = {"schedule_weekly_prescriptions"}
 _DENIED_NAMES = {
-    # Garmin calendar on the watch: confirmed per operation, home only.
-    "get_garmin_scheduled_workouts",
+    # Ad-hoc Garmin workout writes outside the weekly batch.
+    "schedule_custom_workout",
     "rename_workout",
     "update_prescription_status",
     # Bypasses the run_note grounding gate.
@@ -82,6 +88,17 @@ class TestRemoteDefs:
     def test_remote_writes_limited_to_allowlist(self) -> None:
         writes = {n for n in REMOTE_DEFS_BY_NAME if n.startswith(_WRITE_PREFIXES)}
         assert writes == _ALLOWED_REMOTE_WRITES
+
+    def test_remote_garmin_calendar_writes_limited(self) -> None:
+        writes = {n for n in REMOTE_DEFS_BY_NAME if n.startswith("schedule_")}
+        assert writes == _ALLOWED_GARMIN_CALENDAR_WRITES
+
+    def test_remote_schedule_week_defaults_to_dry_run(self) -> None:
+        # None is read as True by the handler; the behaviour (no Garmin write
+        # without dry_run=False) is covered by
+        # tests/tools/workout_scheduling/test_schedule_week.py.
+        p = ScheduleWeeklyPrescriptionsParams(week_start_date="2026-09-07")
+        assert p.dry_run is None
 
     def test_remote_defs_are_subset_of_all_defs(self) -> None:
         assert {d.name for d in REMOTE_DEFS} <= {d.name for d in ALL_DEFS}
