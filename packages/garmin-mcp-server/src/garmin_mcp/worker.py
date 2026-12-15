@@ -32,6 +32,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import signal
 import sys
 from datetime import UTC, datetime
@@ -40,8 +41,27 @@ from typing import Any
 
 from garmin_mcp.database.connection import get_connection, get_db_path
 from garmin_mcp.database.db_reader import GarminDBReader
-from garmin_mcp.tools import ALL_DEFS, ALL_DEFS_BY_NAME
-from garmin_mcp.tools.registry import build_mcp_tools, dispatch
+from garmin_mcp.tools import (
+    ALL_DEFS,
+    ALL_DEFS_BY_NAME,
+    REMOTE_DEFS,
+    REMOTE_DEFS_BY_NAME,
+)
+from garmin_mcp.tools.registry import ToolDef, build_mcp_tools, dispatch
+
+# Environment variable the remote (claude.ai) shim sets when it spawns its
+# worker. ``remote`` limits both the served schema and dispatch to REMOTE_DEFS;
+# anything else (including unset) serves every tool, as the stdio shim needs.
+SCOPE_ENV = "GARMIN_MCP_TOOL_SCOPE"
+REMOTE_SCOPE = "remote"
+
+
+def _scope_defs(scope: str) -> tuple[list[ToolDef], dict[str, ToolDef]]:
+    """Return the tool list and name index served under ``scope``."""
+    if scope == REMOTE_SCOPE:
+        return REMOTE_DEFS, REMOTE_DEFS_BY_NAME
+    return ALL_DEFS, ALL_DEFS_BY_NAME
+
 
 logger = logging.getLogger(__name__)
 
@@ -80,17 +100,21 @@ def _apply_startup_migrations(db_path: str | None = None) -> list[str]:
     return applied
 
 
-def build_schema() -> list[dict[str, Any]]:
+def build_schema(scope: str = "") -> list[dict[str, Any]]:
     """Return the domain tools' MCP schema as plain JSON-serializable dicts.
 
     The two server tools (``get_server_info``, ``reload_server``) are *not*
-    included; the shim appends them after receiving the worker schema.
+    included; the stdio shim appends them after receiving the worker schema.
+
+    Args:
+        scope: ``"remote"`` for the REMOTE_DEFS subset; anything else for all.
 
     Returns:
         A list of ``{"name", "description", "inputSchema"}`` dicts, one per
         domain tool, in registry order.
     """
-    tools = build_mcp_tools(ALL_DEFS)
+    defs, _ = _scope_defs(scope)
+    tools = build_mcp_tools(defs)
     return [
         {
             "name": tool.name,
@@ -126,12 +150,16 @@ def _db_info() -> dict[str, Any]:
     return info
 
 
-def handle(req: dict[str, Any], reader: GarminDBReader) -> dict[str, Any]:
+def handle(
+    req: dict[str, Any], reader: GarminDBReader, scope: str = ""
+) -> dict[str, Any]:
     """Handle a single IPC request and return a response dict.
 
     Args:
         req: Parsed request object (``id``/``op``/``tool``/``args``).
         reader: A reused ``GarminDBReader`` for ``call`` dispatch.
+        scope: ``"remote"`` serves and dispatches only REMOTE_DEFS; a call to
+            any other tool is refused before dispatch.
 
     Returns:
         A response dict with ``ok`` plus either ``data`` (success) or ``error``.
@@ -146,11 +174,16 @@ def handle(req: dict[str, Any], reader: GarminDBReader) -> dict[str, Any]:
     try:
         if op == "schema":
             resp["ok"] = True
-            resp["data"] = build_schema()
+            resp["data"] = build_schema(scope)
         elif op == "call":
             tool = req["tool"]
             args = req.get("args") or {}
-            result = dispatch(ALL_DEFS_BY_NAME, reader, tool, args)
+            _, defs_by_name = _scope_defs(scope)
+            if tool not in defs_by_name:
+                resp["ok"] = False
+                resp["error"] = f"tool not available in this scope: {tool!r}"
+                return resp
+            result = dispatch(defs_by_name, reader, tool, args)
             # Round-trip through json to surface serialization errors here (where
             # they can be reported as ok=False) rather than in the main loop.
             resp["ok"] = True
@@ -201,6 +234,7 @@ def main() -> None:
     # closing the read-before-write and reload-stale-migration gaps (issue #631).
     _apply_startup_migrations(db_path)
     reader = GarminDBReader(db_path)
+    scope = os.environ.get(SCOPE_ENV, "")
 
     for line in sys.stdin:
         line = line.strip()
@@ -211,7 +245,7 @@ def main() -> None:
         except json.JSONDecodeError as e:
             resp: dict[str, Any] = {"ok": False, "error": repr(e)}
         else:
-            resp = handle(req, reader)
+            resp = handle(req, reader, scope)
         sys.stdout.write(json.dumps(resp, default=str) + "\n")
         sys.stdout.flush()
 

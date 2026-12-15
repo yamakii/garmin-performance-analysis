@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import sys
 from itertools import count
 from typing import Any
@@ -41,13 +42,19 @@ class WorkerClient:
             shim's own interpreter so the worker shares the same venv.
         module: Worker module run with ``-m``. Defaults to
             ``garmin_mcp.worker``.
+        env: Extra environment variables for the worker process, layered on
+            the shim's own environment (the remote shim sets the tool scope).
     """
 
     def __init__(
-        self, python: str | None = None, module: str = "garmin_mcp.worker"
+        self,
+        python: str | None = None,
+        module: str = "garmin_mcp.worker",
+        env: dict[str, str] | None = None,
     ) -> None:
         self._python = python or sys.executable
         self._module = module
+        self._env = env
         self._proc: asyncio.subprocess.Process | None = None
         self._lock = asyncio.Lock()
         self._ids = count(1)
@@ -63,6 +70,7 @@ class WorkerClient:
             stdin=asyncio.subprocess.PIPE,
             stdout=asyncio.subprocess.PIPE,
             limit=_STREAM_LIMIT,
+            env={**os.environ, **self._env} if self._env else None,
         )
 
     async def rpc(
