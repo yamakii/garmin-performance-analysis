@@ -44,6 +44,7 @@ def _get_splits_comprehensive(reader: GarminDBReader, p: SplitsStatsParams) -> A
 SPLITS_TOOLS: list[ToolDef] = [
     ToolDef(
         name="get_splits_elevation",
+        remote=True,
         description=(
             "Per-lap elevation for one activity from the splits table (Garmin "
             "laps: auto 1 km, or workout/manual laps). Full mode returns splits[] "

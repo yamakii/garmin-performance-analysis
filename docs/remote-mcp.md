@@ -48,14 +48,16 @@ Each call writes one audit line (tool, argument **names**, outcome; never values
 
 Opt-in per tool with `ToolDef(remote=True)`; the list is pinned by
 `tests/snapshots/remote_tools.json` and marked `Remote: yes` in
-[mcp-tools-reference.md](mcp-tools-reference.md). Reads, the athlete's own notes and
-weekly-review saves (append-only), Garmin ingest, registering a saved week onto the
-Garmin calendar (`schedule_weekly_prescriptions`: dry run first, one confirmation, then
-`dry_run=False`), and the run analysis: the analyst's inputs and
-`insert_section_analysis_dict`, which runs the schema / emoji / grounding gate before it
-appends a new version, so `/analyze-activity` registers the same way as at home. Not
-exposed: `export`, cleanup / bulk tools, single-workout writes, prescription edits, server
-tools.
+[mcp-tools-reference.md](mcp-tools-reference.md). Everything except what acts on the home
+machine or deletes on the Garmin account (#1689): Access already limits the connector to the
+owner and `query_db` reads the whole DB, so closing reads protects nothing. Every remote DB
+write keeps history (append-only rows, profile / training-block snapshots, deactivated rule
+rows) or only sets prescription fields; a run_note goes through
+`insert_section_analysis_dict`, which runs the schema / emoji / grounding gate first.
+Garmin calendar writes (`schedule_weekly_prescriptions`, dry run first; `schedule_custom_workout`)
+touch `[MCP]` workouts only. Not exposed: `export` (files on the home machine),
+`rename_workout` and `cleanup_generated_workouts` (rename / delete Garmin workouts), and the
+server tools `reload_server` / `get_server_info`.
 
 To expose another tool: set `remote=True`, update the snapshot, and get the PR reviewed by
 the owner (no auto-merge for scope changes).
@@ -64,7 +66,6 @@ Home-only in a cloud session — each skill says what it does instead:
 | Step | Cloud session |
 |---|---|
 | `export` + Python | aggregate with `query_db` |
-| `update_prescription_status` | tell the runner what to rewrite at home |
 | `cleanup_generated_workouts` | registration already runs the same cleanup |
 | `trend-narration` (uv scripts) | skipped; the pending period is reported |
 

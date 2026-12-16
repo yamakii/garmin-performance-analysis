@@ -40,6 +40,7 @@ class FormBaselineTrendParams(BaseModel):
 PHYSIOLOGY_TOOLS: list[ToolDef] = [
     ToolDef(
         name="get_form_efficiency_summary",
+        remote=True,
         description=(
             "Get raw form metric statistics (GCT, VO, VR averages, min/max, "
             "std) from the form_efficiency table. NOT AUTHORITATIVE for "
@@ -56,6 +57,7 @@ PHYSIOLOGY_TOOLS: list[ToolDef] = [
     ),
     ToolDef(
         name="get_form_evaluations",
+        remote=True,
         description=(
             "Pace-corrected form inputs for one activity: for GCT (ms), VO (cm), "
             "VR (%) and cadence (spm), the actual value, the value expected at "
@@ -72,6 +74,7 @@ PHYSIOLOGY_TOOLS: list[ToolDef] = [
     ),
     ToolDef(
         name="get_form_baseline_trend",
+        remote=True,
         description=(
             "Compare the athlete's form-baseline model coefficients for the "
             "period containing activity_date with the period one month earlier. "
@@ -93,6 +96,7 @@ PHYSIOLOGY_TOOLS: list[ToolDef] = [
     ),
     ToolDef(
         name="get_hr_efficiency_analysis",
+        remote=True,
         description=(
             "HR-zone summary for one activity, computed at ingest from Garmin's "
             "native zone times: zone_percentages zone1-zone5 (% of time), "
@@ -109,6 +113,7 @@ PHYSIOLOGY_TOOLS: list[ToolDef] = [
     ),
     ToolDef(
         name="get_heart_rate_zones_detail",
+        remote=True,
         description=(
             "Garmin native heart-rate zones recorded with one activity: zones[] "
             "with zone_number 1-5, low_boundary and high_boundary (bpm), "
@@ -124,6 +129,7 @@ PHYSIOLOGY_TOOLS: list[ToolDef] = [
     ),
     ToolDef(
         name="get_vo2_max_data",
+        remote=True,
         description=(
             "Garmin's running VO2max estimate for one activity: precise_value and "
             "rounded value (ml/kg/min) and date (Garmin calendar date of the "
@@ -137,6 +143,7 @@ PHYSIOLOGY_TOOLS: list[ToolDef] = [
     ),
     ToolDef(
         name="get_lactate_threshold_data",
+        remote=True,
         description=(
             "Garmin's lactate-threshold values fetched with one activity: "
             "heart_rate (bpm), speed_mps (m/s), date_hr (when Garmin last updated "

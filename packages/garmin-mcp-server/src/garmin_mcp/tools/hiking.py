@@ -74,6 +74,7 @@ def _get_hiking_sessions(reader: GarminDBReader, p: GetHikingSessionsParams) -> 
 HIKING_TOOLS: list[ToolDef] = [
     ToolDef(
         name="ingest_hiking_sessions",
+        remote=True,
         description=(
             "Discover hiking (山行) activities from the Garmin Connect API in a "
             "date window and insert summary rows into the hiking_sessions "
@@ -93,6 +94,7 @@ HIKING_TOOLS: list[ToolDef] = [
     ),
     ToolDef(
         name="get_hiking_sessions",
+        remote=True,
         description=(
             "Get persisted hiking (山行) summaries with activity_date in "
             "[start_date, end_date] from the hiking_sessions table (no Garmin "

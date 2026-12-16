@@ -255,6 +255,7 @@ def _get_form_anomaly_details(
 TIME_SERIES_TOOLS: list[ToolDef] = [
     ToolDef(
         name="get_split_time_series_detail",
+        remote=True,
         description=(
             "Sample-level data for one lap (split_number as in "
             "get_splits_comprehensive; laps are auto 1 km or workout/manual laps) "
@@ -271,6 +272,7 @@ TIME_SERIES_TOOLS: list[ToolDef] = [
     ),
     ToolDef(
         name="get_time_range_detail",
+        remote=True,
         description=(
             "Recorded samples of chosen metrics for one activity between "
             "start_time_s and end_time_s (elapsed seconds, end exclusive), from "
@@ -287,6 +289,7 @@ TIME_SERIES_TOOLS: list[ToolDef] = [
     ),
     ToolDef(
         name="detect_form_anomalies_summary",
+        remote=True,
         description=(
             "Scan one activity's raw activity_details samples for sustained form "
             "deterioration: a sample counts when its z against a rolling "
@@ -303,6 +306,7 @@ TIME_SERIES_TOOLS: list[ToolDef] = [
     ),
     ToolDef(
         name="get_form_anomaly_details",
+        remote=True,
         description=(
             "Full records for the anomalies detect_form_anomalies_summary counts, "
             "after filters. Each has anomaly_id, timestamp (elapsed s), metric, "

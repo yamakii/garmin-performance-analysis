@@ -155,6 +155,7 @@ METADATA_TOOLS: list[ToolDef] = [
     ),
     ToolDef(
         name="get_date_by_activity_id",
+        remote=True,
         description=(
             "Look up the local activity date of an ingested activity. Returns "
             "{activity_id, date} with date as YYYY-MM-DD, or date=null when the ID "

@@ -420,6 +420,7 @@ def _reconcile_prescriptions(
 PLAN_TOOLS: list[ToolDef] = [
     ToolDef(
         name="save_training_blocks",
+        remote=True,
         description=(
             "Save the mesocycle ledger (training blocks) to DuckDB. Blocks are "
             "replaced wholesale per user_id (洗い替え, same as the athlete "
@@ -512,6 +513,7 @@ PLAN_TOOLS: list[ToolDef] = [
     ),
     ToolDef(
         name="update_prescription_status",
+        remote=True,
         description=(
             "Update one prescription's status and optionally its Garmin workout "
             "/ schedule ids, linked activity id, registered bookend minutes and "

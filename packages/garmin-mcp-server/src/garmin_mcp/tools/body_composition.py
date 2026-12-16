@@ -61,6 +61,7 @@ def _get_weight_economy_coupling(
 BODY_COMPOSITION_TOOLS: list[ToolDef] = [
     ToolDef(
         name="get_body_composition_trend",
+        remote=True,
         description=(
             "Get the body-composition trend over the trailing window (default 12 "
             "weeks). Decomposes the weight change between the first and last "
@@ -80,6 +81,7 @@ BODY_COMPOSITION_TOOLS: list[ToolDef] = [
     ),
     ToolDef(
         name="get_weight_economy_coupling",
+        remote=True,
         description=(
             "Couple easy runs (default training_type=aerobic_base) with body "
             "weight and fit a longitudinal running-economy model over the "

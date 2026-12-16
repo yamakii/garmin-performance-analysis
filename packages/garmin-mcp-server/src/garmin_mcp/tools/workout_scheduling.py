@@ -1197,6 +1197,7 @@ def _rename_workout(reader: GarminDBReader, p: RenameWorkoutParams) -> Any:
 WORKOUT_SCHEDULING_TOOLS: list[ToolDef] = [
     ToolDef(
         name="schedule_custom_workout",
+        remote=True,
         description=(
             "Build a Garmin running workout from a generic steps array, force-"
             "prefix its title with '[MCP] ', replace any same-title [MCP] "
