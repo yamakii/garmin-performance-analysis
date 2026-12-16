@@ -77,7 +77,8 @@ server, `frontend/src/utils/emoji.ts` in the browser. Three layers keep it out:
 - **Write gate** — every store the site renders prose from refuses a payload
   with emoji (weekly reviews and prescriptions except `rating`, the athlete
   profile, training blocks, symptoms, trend narration, and section analyses at
-  both `merge_section_analyses` and the writer).
+  both the gated insert (`insert_section_analysis_dict` / `merge_section_analyses`) and the
+  writer).
 - **Display strip** — prose saved before the gate (`weekly_reviews`,
   `athlete_profile`) is served with its emoji removed by the web queries; the
   stored history is not rewritten.

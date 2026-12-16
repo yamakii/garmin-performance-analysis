@@ -121,7 +121,7 @@
   },
   {
     "name": "insert_section_analysis_dict",
-    "description": "Append one section_analyses row (activity_id, activity_date, section_type, analysis_data) verbatim to DuckDB as a new version (fresh run_id); readers treat the latest version as canonical and prior versions are kept. Does NOT run the run_note schema or grounding gate - the normal path is validate_section_json then merge_section_analyses via the analyze-activity workflow. Use only for manual repair.",
+    "description": "Register a run_note coach review: append it to section_analyses as a new version (fresh run_id; readers treat the latest version as canonical, prior versions are kept). The same gates as the analyze-activity merge run first: the section schema (only run_note passes), no emoji in the prose, and the grounding gate (the run report must exist and every evidence key, moment and signal must resolve against it); the report's scenes are stored with the note. A rejected section writes nothing. Returns {success, activity_id, section_type, errors}.",
     "inputSchema": {
       "type": "object",
       "properties": {

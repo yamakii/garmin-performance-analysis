@@ -11,7 +11,7 @@ uv run --directory packages/garmin-mcp-server \
 
 Tools are callable as MCP tools (`mcp__garmin-db__<name>`) and, for domain tools, via the reloadless `garmin-db` CLI. Return shapes are not captured by the registry — call a tool (or read its handler) for the response structure.
 
-36 domain tools are also served to Claude Code on the web cloud sessions through the remote connector; they are marked `Remote: yes` ([remote-mcp.md](remote-mcp.md)).
+41 domain tools are also served to Claude Code on the web cloud sessions through the remote connector; they are marked `Remote: yes` ([remote-mcp.md](remote-mcp.md)).
 
 ## Contents
 
@@ -118,7 +118,9 @@ Per-lap data for one activity from the splits table (Garmin laps: auto 1 km, or 
 
 CLI: `garmin-db analysis insert-section`
 
-Append one section_analyses row (activity_id, activity_date, section_type, analysis_data) verbatim to DuckDB as a new version (fresh run_id); readers treat the latest version as canonical and prior versions are kept. Does NOT run the run_note schema or grounding gate - the normal path is validate_section_json then merge_section_analyses via the analyze-activity workflow. Use only for manual repair.
+Remote: yes (served to cloud sessions, see remote-mcp.md)
+
+Register a run_note coach review: append it to section_analyses as a new version (fresh run_id; readers treat the latest version as canonical, prior versions are kept). The same gates as the analyze-activity merge run first: the section schema (only run_note passes), no emoji in the prose, and the grounding gate (the run report must exist and every evidence key, moment and signal must resolve against it); the report's scenes are stored with the note. A rejected section writes nothing. Returns {success, activity_id, section_type, errors}.
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
@@ -131,6 +133,8 @@ Append one section_analyses row (activity_id, activity_date, section_type, analy
 
 CLI: `garmin-db analysis validate-section`
 
+Remote: yes (served to cloud sessions, see remote-mcp.md)
+
 Validate a run_note coach review against its Pydantic schema. Returns {valid: bool, errors: list[str]}. Only section_type run_note is accepted. This checks the schema only: the grounding gate (every evidence key must resolve against the run report) runs at merge, so valid: true does not mean the merge will accept it.
 
 | Parameter | Type | Required | Description |
@@ -142,6 +146,8 @@ Validate a run_note coach review against its Pydantic schema. Returns {valid: bo
 
 CLI: `garmin-db analysis contract`
 
+Remote: yes (served to cloud sessions, see remote-mcp.md)
+
 Get the analysis contract for the run_note coach review (output schema, evidence keys, writing criterion). The analyst calls this for the up-to-date criterion.
 
 | Parameter | Type | Required | Description |
@@ -151,6 +157,8 @@ Get the analysis contract for the run_note coach review (output schema, evidence
 ### `find_unanalyzed_activities`
 
 CLI: `garmin-db analysis find-unanalyzed`
+
+Remote: yes (served to cloud sessions, see remote-mcp.md)
 
 Find running activities without an analysis in a date range. An activity counts as analysed when it has a run_note row or the complete legacy section set. Returns [{activity_id, date, section_count}] for the rest, where section_count is the distinct legacy section count, ordered by date ascending. Used to backfill analysis history for catch-up-ingested days.
 
@@ -219,6 +227,8 @@ Get the deterministic report for one run: everything the single-run page and the
 ### `get_run_note_inputs`
 
 CLI: `garmin-db analysis run-note-inputs`
+
+Remote: yes (served to cloud sessions, see remote-mcp.md)
 
 Get everything the run-note (coach review) agent writes from, in one call: report (exactly get_run_report) and context (the coach subset of prefetch_activity_context: training_type, week_position, prescription_for_run {title, session_type, target_km, target_minutes, hr_low, hr_high, rationale, structure, purpose, strides}, morning_wellness, vs_previous, previous_same_type, the top 3 similar_workouts, gear, long_run_gate, athlete_context (as in the report) and coaching_rules (the athlete's active rules of scope all / run_note: rule_id, scope, rule_text, rationale) and standing (get_current_standing as of the activity date: goals [race_name, race_date, priority, distance_km, goal_pace_sec_per_km, run_avg_pace_vs_goal_s_per_km, weeks_to_race], block {phase, purpose, week_position, current_step} or null, proven {longest_run, build_baseline_km}; null on error); null when the bundle failed). Returns {error, activity_id} when the activity has no run report.
 

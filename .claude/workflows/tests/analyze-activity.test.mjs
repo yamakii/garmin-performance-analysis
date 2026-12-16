@@ -19,12 +19,13 @@ const {
   sectionPlan,
   fetchPrompt,
   buildRunNotePrompt,
+  mergePrompt,
   summarizeRun,
   buildTempDir,
   TEMP_SUFFIX_PATTERN,
   RUN_NOTE_EFFORT,
 } = new Function(
-  `${m[1]}\nreturn { normalizeArgs, planBackfill, shouldAnalyze, sectionPlan, fetchPrompt, buildRunNotePrompt, summarizeRun, buildTempDir, TEMP_SUFFIX_PATTERN, RUN_NOTE_EFFORT }`,
+  `${m[1]}\nreturn { normalizeArgs, planBackfill, shouldAnalyze, sectionPlan, fetchPrompt, buildRunNotePrompt, mergePrompt, summarizeRun, buildTempDir, TEMP_SUFFIX_PATTERN, RUN_NOTE_EFFORT }`,
 )()
 
 test('normalizeArgs accepts a bare date string', () => {
@@ -187,4 +188,15 @@ test('test_summarizeRun_tolerates_a_missing_merge_payload', () => {
   assert.deepEqual(out.succeeded, [])
   assert.deepEqual(out.failed, [])
   assert.deepEqual(out.errors, [])
+})
+
+test('test_mergePrompt_uses_the_gated_mcp_tool', () => {
+  // #1687: the merge registers through the gated MCP tool so a cloud session
+  // (remote MCP, no DuckDB on disk) can register a run; no local script.
+  const p = mergePrompt({ tempDir: '/tmp/analysis_123_1700000000' })
+  assert.match(p, /mcp__garmin-db__insert_section_analysis_dict/)
+  assert.match(p, /\/tmp\/analysis_123_1700000000\/run_note\.json/)
+  assert.match(p, /一字一句そのまま/)
+  assert.doesNotMatch(p, /uv run/)
+  assert.doesNotMatch(p, /merge_section_analyses/)
 })

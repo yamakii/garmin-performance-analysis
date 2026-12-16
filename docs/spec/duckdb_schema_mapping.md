@@ -693,7 +693,7 @@ Warmup = `WARMUP` · Run = `INTERVAL` / active (main work) · Recovery = `RECOVE
 
 **Purpose**: Agent-generated analysis results (the `run_note` coach review per analyzed activity)
 **Primary Key**: `analysis_id` — with a **UNIQUE index on `(activity_id, section_type)`** (`idx_activity_section`), so re-analysis replaces rather than duplicates a section.
-**Source**: `run-note-analyst`, merged by `garmin_mcp.scripts.merge_section_analyses`.
+**Source**: `run-note-analyst`, registered through the gated `insert_gated_section_analysis` (MCP `insert_section_analysis_dict`, or the `garmin_mcp.scripts.merge_section_analyses` CLI).
 
 ### Schema
 

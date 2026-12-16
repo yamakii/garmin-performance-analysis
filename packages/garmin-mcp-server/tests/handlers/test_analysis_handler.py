@@ -1,7 +1,7 @@
 """Tests for the analysis tools (dispatched via the single-source registry)."""
 
 import json
-from typing import Any
+from typing import Any, ClassVar
 from unittest.mock import MagicMock
 
 import pytest
@@ -39,57 +39,66 @@ class TestToolRegistration:
 
 @pytest.mark.unit
 class TestInsertSectionAnalysisDict:
-    """Test _insert_section_analysis_dict via handle()."""
+    """The tool goes through the gated insert and reports its verdict (#1687)."""
 
-    @pytest.mark.asyncio
-    async def test_success(self, mock_db_reader: MagicMock, mocker: Any) -> None:
-        mock_insert = mocker.patch(
-            "garmin_mcp.database.inserters.section_analyses.insert_section_analysis",
-            return_value=True,
+    _ARGS: ClassVar[dict[str, Any]] = {
+        "activity_id": 12345,
+        "activity_date": "2025-10-15",
+        "section_type": "run_note",
+        "analysis_data": {"story": "x"},
+    }
+
+    def _dispatch(self, mock_db_reader: MagicMock, mocker: Any, gate: Any) -> Any:
+        mock_db_reader.db_path = "/tmp/never-opened.duckdb"
+        writer_cls = mocker.patch("garmin_mcp.database.db_writer.GarminDBWriter")
+        gated = mocker.patch(
+            "garmin_mcp.database.inserters.section_analyses."
+            "insert_gated_section_analysis",
+            **gate,
         )
-
         result = dispatch_tool(
+            mock_db_reader, "insert_section_analysis_dict", dict(self._ARGS)
+        )
+        return json.loads(result[0].text), gated, writer_cls
+
+    def test_success(self, mock_db_reader: MagicMock, mocker: Any) -> None:
+        data, gated, writer_cls = self._dispatch(
+            mock_db_reader, mocker, {"return_value": None}
+        )
+
+        assert data == {
+            "success": True,
+            "activity_id": 12345,
+            "section_type": "run_note",
+            "errors": [],
+        }
+        writer_cls.assert_called_once_with(db_path="/tmp/never-opened.duckdb")
+        kwargs = gated.call_args.kwargs
+        assert kwargs["reader"] is mock_db_reader
+        assert kwargs["writer"] is writer_cls.return_value
+        assert kwargs["analysis_data"] == {"story": "x"}
+
+    def test_insert_section_analysis_dict_returns_gate_errors(
+        self, mock_db_reader: MagicMock, mocker: Any
+    ) -> None:
+        data, _, _ = self._dispatch(
             mock_db_reader,
-            "insert_section_analysis_dict",
-            {
-                "activity_id": 12345,
-                "activity_date": "2025-10-15",
-                "section_type": "split",
-                "analysis_data": {"rating": "good"},
-            },
+            mocker,
+            {"return_value": "run_note: unknown evidence key signals.gct"},
         )
 
-        data = json.loads(result[0].text)
-        assert data["success"] is True
-        assert data["activity_id"] == 12345
-        assert data["section_type"] == "split"
-        mock_insert.assert_called_once_with(
-            activity_id=12345,
-            activity_date="2025-10-15",
-            section_type="split",
-            analysis_data={"rating": "good"},
-        )
-
-    @pytest.mark.asyncio
-    async def test_failure(self, mock_db_reader: MagicMock, mocker: Any) -> None:
-        mocker.patch(
-            "garmin_mcp.database.inserters.section_analyses.insert_section_analysis",
-            return_value=False,
-        )
-
-        result = dispatch_tool(
-            mock_db_reader,
-            "insert_section_analysis_dict",
-            {
-                "activity_id": 12345,
-                "activity_date": "2025-10-15",
-                "section_type": "split",
-                "analysis_data": {},
-            },
-        )
-
-        data = json.loads(result[0].text)
         assert data["success"] is False
+        assert data["errors"] == ["run_note: unknown evidence key signals.gct"]
+
+    def test_exception_is_reported(
+        self, mock_db_reader: MagicMock, mocker: Any
+    ) -> None:
+        data, _, _ = self._dispatch(
+            mock_db_reader, mocker, {"side_effect": KeyError("story")}
+        )
+
+        assert data["success"] is False
+        assert data["errors"][0].startswith("run_note: ")
 
 
 # Note: detect_form_anomalies_summary and get_form_anomaly_details were

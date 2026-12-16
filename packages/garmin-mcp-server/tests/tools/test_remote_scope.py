@@ -6,9 +6,10 @@ conversations and a weekly review away from home: reads, Garmin ingest (additive
 credentials stay on the home machine), the append-only review / prescription
 writes and registering a saved week onto the Garmin calendar through
 ``schedule_weekly_prescriptions``, which plans without writing unless
-``dry_run=False`` is passed after the athlete confirms. Ad-hoc Garmin workout
-writes, bypassing the run_note grounding gate, writing files and reloading the
-server stay local-only.
+``dry_run=False`` is passed after the athlete confirms. A run_note is registered
+through ``insert_section_analysis_dict``, which runs the same schema / grounding
+gate as the analyze-activity merge (#1687). Ad-hoc Garmin workout writes, writing
+files and reloading the server stay local-only.
 """
 
 from __future__ import annotations
@@ -33,9 +34,11 @@ from garmin_mcp.tools.workout_scheduling import ScheduleWeeklyPrescriptionsParam
 _SNAPSHOT = Path(__file__).resolve().parents[1] / "snapshots" / "remote_tools.json"
 
 # Only these writes are allowed remotely: the athlete's own notes (run context,
-# symptoms, food-log confirmation) and the append-only weekly review and
-# prescription batches (a re-save supersedes, history is kept).
+# symptoms, food-log confirmation), the append-only weekly review and
+# prescription batches (a re-save supersedes, history is kept) and the gated,
+# append-only run_note insert.
 _ALLOWED_REMOTE_WRITES = {
+    "insert_section_analysis_dict",
     "save_activity_context",
     "save_symptom",
     "save_intake_confirmation",
@@ -50,8 +53,6 @@ _DENIED_NAMES = {
     "schedule_custom_workout",
     "rename_workout",
     "update_prescription_status",
-    # Bypasses the run_note grounding gate.
-    "insert_section_analysis_dict",
     # Local files / dev operations.
     "export",
     "reload_server",
