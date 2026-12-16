@@ -1,15 +1,14 @@
 """Remote (claude.ai) tool scope: an explicit, reviewed allowlist (#1673).
 
 The remote MCP server serves only ``REMOTE_DEFS``. These tests pin that set so
-widening it is a visible, reviewed change. Remote use covers coaching
-conversations and a weekly review away from home: reads, Garmin ingest (additive,
-credentials stay on the home machine), the append-only review / prescription
-writes and registering a saved week onto the Garmin calendar through
-``schedule_weekly_prescriptions``, which plans without writing unless
-``dry_run=False`` is passed after the athlete confirms. A run_note is registered
-through ``insert_section_analysis_dict``, which runs the same schema / grounding
-gate as the analyze-activity merge (#1687). Ad-hoc Garmin workout writes, writing
-files and reloading the server stay local-only.
+widening it is a visible, reviewed change. Access already limits the connector
+to the owner, and ``query_db`` reads the whole DB, so the scope only keeps out
+what acts on the home machine or deletes on the Garmin account (#1689): writing
+files (``export``), renaming / deleting Garmin workouts and the server tools.
+Every remote DB write keeps history (append-only rows, profile / block
+snapshots, deactivated rule rows) or only sets prescription fields; a run_note
+goes through the same schema / grounding gate as the analyze-activity merge
+(#1687). Garmin calendar writes touch [MCP] workouts only.
 """
 
 from __future__ import annotations
@@ -35,10 +34,18 @@ _SNAPSHOT = Path(__file__).resolve().parents[1] / "snapshots" / "remote_tools.js
 
 # Only these writes are allowed remotely: the athlete's own notes (run context,
 # symptoms, food-log confirmation), the append-only weekly review and
-# prescription batches (a re-save supersedes, history is kept) and the gated,
-# append-only run_note insert.
+# prescription batches (a re-save supersedes, history is kept), the gated,
+# append-only run_note insert, the plan and profile saves (each appends a
+# snapshot / version), coaching rules (deactivation keeps the row) and the
+# prescription status / structure update (DB only, no Garmin write).
 _ALLOWED_REMOTE_WRITES = {
     "insert_section_analysis_dict",
+    "save_training_blocks",
+    "save_athlete_profile",
+    "append_focus_notes",
+    "save_coaching_rule",
+    "deactivate_coaching_rule",
+    "update_prescription_status",
     "save_activity_context",
     "save_symptom",
     "save_intake_confirmation",
@@ -46,13 +53,15 @@ _ALLOWED_REMOTE_WRITES = {
     "save_weekly_prescriptions",
 }
 _DENIED_PREFIXES = ("cleanup_", "bulk_")
-# The one remote write to the Garmin calendar: a saved week, dry run by default.
-_ALLOWED_GARMIN_CALENDAR_WRITES = {"schedule_weekly_prescriptions"}
-_DENIED_NAMES = {
-    # Ad-hoc Garmin workout writes outside the weekly batch.
+# Remote writes to the Garmin calendar: a saved week (dry run by default) and
+# one day's workout, both limited to [MCP] workouts.
+_ALLOWED_GARMIN_CALENDAR_WRITES = {
+    "schedule_weekly_prescriptions",
     "schedule_custom_workout",
+}
+_DENIED_NAMES = {
+    # Renames a Garmin workout in place (cleanup is denied by prefix).
     "rename_workout",
-    "update_prescription_status",
     # Local files / dev operations.
     "export",
     "reload_server",

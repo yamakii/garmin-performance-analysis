@@ -109,6 +109,7 @@ def _get_garmin_scheduled_workouts(
 TRAINING_PLAN_TOOLS: list[ToolDef] = [
     ToolDef(
         name="get_current_fitness_summary",
+        remote=True,
         description=(
             "Fitness snapshot over the last lookback_weeks up to today: vdot "
             "(latest Garmin VO2max x 0.98, or from the fastest 3 km+ run when "

@@ -351,6 +351,7 @@ ANALYSIS_TOOLS: list[ToolDef] = [
     ),
     ToolDef(
         name="analyze_performance_trends",
+        remote=True,
         description=(
             "Linear trend of one metric across the activity_ids dated within "
             "start_date..end_date (omit activity_ids to use every run in the "
@@ -371,6 +372,7 @@ ANALYSIS_TOOLS: list[ToolDef] = [
     ),
     ToolDef(
         name="get_heat_adjusted_trend",
+        remote=True,
         description=(
             "Climate-neutral HR-at-pace trend: fits HR ~ pace + max(temp - "
             "ref_temp_c, 0) + days on whole-run averages (HR, pace, "
@@ -388,6 +390,7 @@ ANALYSIS_TOOLS: list[ToolDef] = [
     ),
     ToolDef(
         name="compare_similar_workouts",
+        remote=True,
         description=(
             "Find earlier activities whose whole-run average pace and total "
             "distance are within tolerance of the target, ordered by pace "

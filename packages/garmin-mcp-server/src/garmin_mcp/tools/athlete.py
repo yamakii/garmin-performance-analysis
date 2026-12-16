@@ -652,6 +652,7 @@ def _get_current_standing(reader: GarminDBReader, p: GetCurrentStandingParams) -
 ATHLETE_TOOLS: list[ToolDef] = [
     ToolDef(
         name="save_athlete_profile",
+        remote=True,
         description=(
             "Save the athlete profile (current focus, race goals, and season "
             "retrospectives) as a single object to DuckDB. A save is a partial "
@@ -672,6 +673,7 @@ ATHLETE_TOOLS: list[ToolDef] = [
     ),
     ToolDef(
         name="append_focus_notes",
+        remote=True,
         description=(
             "Append text to athlete_profile.focus_notes without resending the "
             "whole notes. Only focus_notes changes; current_focus, goals and "
@@ -704,6 +706,7 @@ ATHLETE_TOOLS: list[ToolDef] = [
     ),
     ToolDef(
         name="list_athlete_profile_versions",
+        remote=True,
         description=(
             "List recent athlete profile snapshots as metadata only (newest "
             "first). Every save_athlete_profile appends the whole profile as a "
@@ -720,6 +723,7 @@ ATHLETE_TOOLS: list[ToolDef] = [
     ),
     ToolDef(
         name="get_athlete_profile_version",
+        remote=True,
         description=(
             "Get one athlete profile snapshot in full: version_id, user_id, "
             "created_at, and profile_data (the snapshot decoded back into an "
@@ -790,6 +794,7 @@ ATHLETE_TOOLS: list[ToolDef] = [
     ),
     ToolDef(
         name="get_symptoms",
+        remote=True,
         description=(
             "Get the athlete's symptom (pain / niggle) reports in a date range, "
             "oldest first, optionally narrowed to one body_region. Each row "
@@ -881,6 +886,7 @@ ATHLETE_TOOLS: list[ToolDef] = [
     ),
     ToolDef(
         name="save_coaching_rule",
+        remote=True,
         description=(
             "Store a standing coaching rule that applies only to this athlete "
             "in the local DB. coaching_rules holds athlete-specific rules that "
@@ -918,6 +924,7 @@ ATHLETE_TOOLS: list[ToolDef] = [
     ),
     ToolDef(
         name="deactivate_coaching_rule",
+        remote=True,
         description=(
             "Retire an athlete-specific coaching rule: sets active=false and "
             "deactivated_at, keeping the row as history (readable via "

@@ -181,6 +181,7 @@ RECOVERY_TOOLS: list[ToolDef] = [
     ),
     ToolDef(
         name="get_long_run_recovery_cost",
+        remote=True,
         description=(
             "Judge what one run cost over the following two mornings: joins the "
             "activity to the daily_wellness rows of d+1 / d+2 and compares them "

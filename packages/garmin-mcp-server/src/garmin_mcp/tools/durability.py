@@ -86,6 +86,7 @@ def _get_durability_trend(reader: GarminDBReader, p: GetDurabilityTrendParams) -
 DURABILITY_TOOLS: list[ToolDef] = [
     ToolDef(
         name="get_activity_durability",
+        remote=True,
         description=(
             "Get one activity's cardiac decoupling: the second-half vs first-half "
             "HR/speed efficiency ratio (split at the time-series timestamp "

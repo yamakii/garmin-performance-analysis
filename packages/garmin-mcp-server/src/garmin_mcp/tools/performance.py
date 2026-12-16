@@ -48,6 +48,7 @@ def _prefetch_activity_context(reader: GarminDBReader, p: ActivityIdParams) -> A
 PERFORMANCE_TOOLS: list[ToolDef] = [
     ToolDef(
         name="get_performance_trends",
+        remote=True,
         description=(
             "Within-run pacing summary for one activity: pace_consistency "
             "(coefficient of variation of representative run-lap paces, a "
@@ -80,6 +81,7 @@ PERFORMANCE_TOOLS: list[ToolDef] = [
     ),
     ToolDef(
         name="prefetch_activity_context",
+        remote=True,
         description=(
             "Pre-fetch the context a run report does not carry, in a single "
             "call: training_type, the shoe worn (gear), similar_workouts "
@@ -99,6 +101,7 @@ PERFORMANCE_TOOLS: list[ToolDef] = [
     ),
     ToolDef(
         name="get_objective_fitness_curve",
+        remote=True,
         description=(
             "Objective (non-optimistic) fitness curve: rolling 90-day max "
             "best-effort performance VDOT from splits, side-by-side with Garmin "

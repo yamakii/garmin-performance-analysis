@@ -133,6 +133,7 @@ LOAD_TOOLS: list[ToolDef] = [
     ),
     ToolDef(
         name="get_injury_risk",
+        remote=True,
         description=(
             "Get a composite injury-risk score (0-100) with a low/moderate/high "
             "band and a per-factor breakdown, live-computed (no LLM, no "
@@ -155,6 +156,7 @@ LOAD_TOOLS: list[ToolDef] = [
     ),
     ToolDef(
         name="get_post_event_window",
+        remote=True,
         description=(
             "Get the 21-day protection window after the last race or "
             "comparably big stimulus, and whether the long runs since then "

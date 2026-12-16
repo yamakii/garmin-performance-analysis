@@ -76,6 +76,7 @@ def _get_strength_sessions(reader: GarminDBReader, p: GetStrengthSessionsParams)
 STRENGTH_TOOLS: list[ToolDef] = [
     ToolDef(
         name="ingest_strength_sessions",
+        remote=True,
         description=(
             "Discover strength_training (補強) activities from the Garmin Connect "
             "API in a date window and insert summary rows into the "
@@ -96,6 +97,7 @@ STRENGTH_TOOLS: list[ToolDef] = [
     ),
     ToolDef(
         name="get_strength_sessions",
+        remote=True,
         description=(
             "Get persisted strength_training (補強) summaries with activity_date "
             "in [start_date, end_date] from the strength_sessions table (no "
