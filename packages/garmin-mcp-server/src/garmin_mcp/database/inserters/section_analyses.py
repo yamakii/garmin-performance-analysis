@@ -8,9 +8,12 @@ Supports both file-based and dict-based insertion.
 import json
 import logging
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from garmin_mcp.database.db_writer import GarminDBWriter
+
+if TYPE_CHECKING:
+    from garmin_mcp.database.db_reader import GarminDBReader
 
 logger = logging.getLogger(__name__)
 
@@ -100,3 +103,88 @@ def insert_section_analysis(
     except Exception as e:
         logger.error(f"Error inserting section analysis: {e}")
         return False
+
+
+#: ``analysis_data`` key under which a run_note keeps the report scenes it was
+#: written against (#1328). Only the gated insert writes it; the web page renders
+#: these scenes when present and falls back to the live report's otherwise.
+REPORT_MOMENTS_KEY = "report_moments"
+
+
+def insert_gated_section_analysis(
+    activity_id: int,
+    activity_date: str,
+    section_type: str,
+    analysis_data: dict[str, Any],
+    *,
+    reader: "GarminDBReader",
+    writer: GarminDBWriter,
+    run_id: int | None = None,
+) -> str | None:
+    """Insert one section only if it passes the merge gates (#1687).
+
+    The single gate both the merge script and the ``insert_section_analysis_dict``
+    tool go through, so a section reaching the page from home or from the remote
+    MCP has been checked the same way:
+
+    1. the section schema (a proofreader may have edited the JSON after the
+       analyst validated it, and a stray legacy section type is refused);
+    2. no emoji in the prose (the web app shows none, #1428);
+    3. for ``run_note``: the run report exists and every claim resolves against
+       it (grounding gate, #1253). The report's scenes are stored with the note
+       under :data:`REPORT_MOMENTS_KEY`, overriding any agent-supplied value.
+
+    Args:
+        activity_id: Activity ID.
+        activity_date: Activity date (YYYY-MM-DD).
+        section_type: Section type (only ``run_note`` passes the schema gate).
+        analysis_data: The section's ``analysis_data``.
+        reader: Reader used to fetch the run report for the grounding gate.
+        writer: Writer the row is appended with.
+        run_id: Analysis run id shared by the sections of one run; ``None``
+            allocates a fresh one.
+
+    Returns:
+        ``None`` when the row was inserted, otherwise the reason it was not
+        (nothing is written in that case).
+    """
+    from garmin_mcp.validation.pictographs import find_pictographs
+    from garmin_mcp.validation.section_schemas import validate_section_data
+    from garmin_mcp.validation.validators import check_run_note_grounding
+
+    valid, schema_errors = validate_section_data(section_type, analysis_data)
+    if not valid:
+        return f"{section_type}: schema validation failed: {schema_errors}"
+
+    emoji_paths = find_pictographs(analysis_data)
+    if emoji_paths:
+        return (
+            f"{section_type}: emoji in prose at {', '.join(emoji_paths)}; "
+            "write the word instead"
+        )
+
+    if section_type == "run_note":
+        report = reader.get_run_report(activity_id)
+        if not report:
+            return (
+                f"{section_type}: no run report for activity "
+                f"{activity_id}; cannot verify the claims"
+            )
+        ok, reason = check_run_note_grounding(analysis_data, report)
+        if not ok:
+            return f"{section_type}: {reason}"
+        analysis_data = {
+            **analysis_data,
+            REPORT_MOMENTS_KEY: report.get("moments") or [],
+        }
+
+    success = writer.insert_section_analysis(
+        activity_id=activity_id,
+        activity_date=activity_date,
+        section_type=section_type,
+        analysis_data=analysis_data,
+        run_id=run_id if run_id is not None else writer.next_run_id(),
+    )
+    if not success:
+        return f"{section_type}: insert returned False"
+    return None

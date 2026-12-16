@@ -1,7 +1,8 @@
 """Merge section analysis JSON files into DuckDB.
 
-Reads all .json files from a temp directory and inserts them into DuckDB
-using GarminDBWriter. Replaces the manual LLM read-and-insert loop.
+Reads all .json files from a temp directory and inserts each through the gated
+insert (``insert_gated_section_analysis``), the same gate the
+``insert_section_analysis_dict`` MCP tool applies (#1687).
 
 Usage:
     uv run python -m garmin_mcp.scripts.merge_section_analyses /tmp/analysis_21884133706
@@ -17,16 +18,11 @@ from pathlib import Path
 
 from garmin_mcp.database.db_reader import GarminDBReader
 from garmin_mcp.database.db_writer import GarminDBWriter
-from garmin_mcp.validation.pictographs import find_pictographs
-from garmin_mcp.validation.section_schemas import validate_section_data
-from garmin_mcp.validation.validators import check_run_note_grounding
+from garmin_mcp.database.inserters.section_analyses import (
+    insert_gated_section_analysis,
+)
 
 logger = logging.getLogger(__name__)
-
-#: ``analysis_data`` key under which a run_note keeps the report scenes it was
-#: written against (#1328). Only merge writes it; the web page renders these
-#: scenes when present and falls back to the live report's otherwise.
-REPORT_MOMENTS_KEY = "report_moments"
 
 
 def merge_section_analyses(temp_dir: Path, *, keep: bool = False) -> dict:
@@ -44,6 +40,7 @@ def merge_section_analyses(temp_dir: Path, *, keep: bool = False) -> dict:
         return {"succeeded": [], "failed": [], "errors": ["No .json files found"]}
 
     writer = GarminDBWriter()
+    reader = GarminDBReader()
     succeeded: list[str] = []
     failed: list[str] = []
     errors: list[str] = []
@@ -57,82 +54,23 @@ def merge_section_analyses(temp_dir: Path, *, keep: bool = False) -> dict:
         try:
             with open(json_file, encoding="utf-8") as f:
                 data = json.load(f)
-
-            activity_id = data["activity_id"]
-            activity_date = str(data["activity_date"])
-            analysis_data = data["analysis_data"]
-
-            # Guard 0: re-validate against the section schema. proofreader (haiku)
-            # may have edited the temp JSON after the analyst wrote it, and the
-            # grounding gate below only covers the claims. Reject schema-invalid
-            # payloads (missing required fields, unknown section_type from a stray
-            # filename) before they slip into DuckDB.
-            valid, schema_errors = validate_section_data(section_type, analysis_data)
-            if not valid:
-                failed.append(section_type)
-                errors.append(
-                    f"{section_type}: schema validation failed: {schema_errors}"
-                )
-                continue  # Do not insert a schema-invalid section.
-
-            # Guard 0b: the web app shows no emoji (Issue #1428). The writer
-            # refuses such prose too, but only this path can say where it is.
-            emoji_paths = find_pictographs(analysis_data)
-            if emoji_paths:
-                failed.append(section_type)
-                errors.append(
-                    f"{section_type}: emoji in prose at {', '.join(emoji_paths)}; "
-                    "write the word instead"
-                )
-                continue  # Do not insert prose the page would have to hide.
-
-            if section_type == "run_note":
-                # The coach review is the only LLM-written part of the redesigned
-                # single-run page (Epic #1247), so every claim in it is checked
-                # against the same deterministic report the page renders. An
-                # ungrounded section is never inserted: the page would then show
-                # prose that contradicts the figures beside it.
-                report = GarminDBReader().get_run_report(activity_id)
-                if not report:
-                    failed.append(section_type)
-                    errors.append(
-                        f"{section_type}: no run report for activity "
-                        f"{activity_id}; cannot verify the claims"
-                    )
-                    continue  # Do not insert an unverifiable coach review.
-                ok, reason = check_run_note_grounding(analysis_data, report)
-                if not ok:
-                    failed.append(section_type)
-                    errors.append(f"{section_type}: {reason}")
-                    continue  # Do not insert an ungrounded coach review.
-                # The note names its scenes by number (m1..m5) and the report
-                # recomputes them on every read, so a later change to scene
-                # detection would move the prose onto other scenes (#1328).
-                # Store the scenes the note was checked against with it; the
-                # page renders those. Merge's value always wins over anything
-                # the agent put under the same key.
-                analysis_data = {
-                    **analysis_data,
-                    REPORT_MOMENTS_KEY: report.get("moments") or [],
-                }
-
-            success = writer.insert_section_analysis(
-                activity_id=activity_id,
-                activity_date=activity_date,
+            error = insert_gated_section_analysis(
+                activity_id=data["activity_id"],
+                activity_date=str(data["activity_date"]),
                 section_type=section_type,
-                analysis_data=analysis_data,
+                analysis_data=data["analysis_data"],
+                reader=reader,
+                writer=writer,
                 run_id=run_id,
             )
-
-            if success:
-                succeeded.append(section_type)
-            else:
-                failed.append(section_type)
-                errors.append(f"{section_type}: insert returned False")
-
         except Exception as e:
+            error = f"{section_type}: {e}"
+
+        if error is None:
+            succeeded.append(section_type)
+        else:
             failed.append(section_type)
-            errors.append(f"{section_type}: {e}")
+            errors.append(error)
 
     if not failed and not keep:
         shutil.rmtree(temp_dir)

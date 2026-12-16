@@ -5,7 +5,7 @@ export const meta = {
   phases: [
     { title: 'Fetch', detail: 'catch-up ingest + ingest activity' },
     { title: 'Analyze', detail: 'run-note-analyst reads get_run_note_inputs and writes the one run_note section' },
-    { title: 'Finalize', detail: 'proofread run_note.json, merge into DuckDB' },
+    { title: 'Finalize', detail: 'proofread run_note.json, register it through the gated insert_section_analysis_dict' },
   ],
 }
 
@@ -152,13 +152,22 @@ function proofreadPrompt(ctx) {
   )
 }
 
+// The merge goes through the gated MCP tool rather than a local script, so the
+// same path registers a run at home and from a cloud session over the remote
+// MCP, where there is no DuckDB on disk (#1687). The tool runs the schema /
+// emoji / grounding gate the merge script used to run.
 function mergePrompt(ctx) {
   return (
-    `分析結果を DuckDB に登録します。Bash で次を順に実行し、merge の JSON 出力をそのまま schema で返してください:\n` +
-    `ls -1 ${ctx.tempDir}\n` +
-    `uv run --directory packages/garmin-mcp-server python -m garmin_mcp.scripts.merge_section_analyses ${ctx.tempDir}\n` +
-    `ls -1 の一覧に run_note.json があるか確認し、無い場合（およびディレクトリ自体が無い場合）はその旨を errors に列挙してください。\n` +
-    `出力は {succeeded:[...], failed:[...], errors:[...]} 形式。failed が空なら temp は自動削除されます。`
+    `分析結果を DuckDB に登録します。\n` +
+    `1. Read で ${ctx.tempDir}/run_note.json を読む。ファイルが無い・JSON として読めないときは登録せず、` +
+    `{succeeded:[], failed:["run_note"], errors:["run_note.json がありません（または読めません）"]} を返す。\n` +
+    `2. mcp__garmin-db__insert_section_analysis_dict を1回だけ呼ぶ: activity_id と activity_date はファイルの値、` +
+    `section_type は "run_note"、analysis_data はファイルの analysis_data を**一字一句そのまま**渡す` +
+    `（要約・言い換え・修正・キーの追加や削除をしない）。\n` +
+    `3. 返り値の success が true なら {succeeded:["run_note"], failed:[], errors:[]}、` +
+    `false なら {succeeded:[], failed:["run_note"], errors:<返り値の errors>} を schema で返す。` +
+    `拒否されても自分で直して再送しない。\n` +
+    `Bash や uv のスクリプトでは登録しない（スキーマ・grounding のゲートはこのツールが実行する）。`
   )
 }
 
@@ -248,11 +257,13 @@ async function runOneDay(date) {
   // ── Phase Finalize: proofread Japanese prose, then merge into DuckDB ──
   phase('Finalize')
   await agent(proofreadPrompt(ctx), { label: 'proofread', phase: 'Finalize', agentType: 'proofreader' })
-  // pure orchestration (runs the merge script, echoes its JSON) — haiku suffices.
+  // Re-sends run_note.json verbatim through one MCP call. Not haiku: haiku has
+  // skipped declared MCP calls before (#1366), and the payload must not change.
   const merge = await agent(mergePrompt(ctx), {
     label: 'merge',
     phase: 'Finalize',
-    model: 'haiku',
+    model: 'sonnet',
+    effort: 'low',
     schema: MERGE_SCHEMA,
   })
 

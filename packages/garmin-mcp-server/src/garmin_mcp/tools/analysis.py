@@ -162,18 +162,27 @@ class CompareSimilarWorkoutsParams(BaseModel):
 def _insert_section_analysis_dict(
     reader: GarminDBReader, p: InsertSectionAnalysisParams
 ) -> dict[str, Any]:
-    from garmin_mcp.database.inserters.section_analyses import insert_section_analysis
-
-    success = insert_section_analysis(
-        activity_id=p.activity_id,
-        activity_date=p.activity_date,
-        section_type=p.section_type,
-        analysis_data=p.analysis_data,
+    from garmin_mcp.database.db_writer import GarminDBWriter
+    from garmin_mcp.database.inserters.section_analyses import (
+        insert_gated_section_analysis,
     )
+
+    try:
+        error = insert_gated_section_analysis(
+            activity_id=p.activity_id,
+            activity_date=p.activity_date,
+            section_type=p.section_type,
+            analysis_data=p.analysis_data,
+            reader=reader,
+            writer=GarminDBWriter(db_path=str(reader.db_path)),
+        )
+    except Exception as e:  # noqa: BLE001 - reported to the caller, nothing written
+        error = f"{p.section_type}: {e}"
     return {
-        "success": success,
+        "success": error is None,
         "activity_id": p.activity_id,
         "section_type": p.section_type,
+        "errors": [] if error is None else [error],
     }
 
 
@@ -279,14 +288,17 @@ def _compare_similar_workouts(
 ANALYSIS_TOOLS: list[ToolDef] = [
     ToolDef(
         name="insert_section_analysis_dict",
+        remote=True,
         description=(
-            "Append one section_analyses row (activity_id, activity_date, "
-            "section_type, analysis_data) verbatim to DuckDB as a new version "
-            "(fresh run_id); readers treat the latest version as canonical and "
-            "prior versions are kept. Does NOT run the run_note schema or "
-            "grounding gate - the normal path is validate_section_json then "
-            "merge_section_analyses via the analyze-activity workflow. Use only "
-            "for manual repair."
+            "Register a run_note coach review: append it to section_analyses as "
+            "a new version (fresh run_id; readers treat the latest version as "
+            "canonical, prior versions are kept). The same gates as the "
+            "analyze-activity merge run first: the section schema (only "
+            "run_note passes), no emoji in the prose, and the grounding gate "
+            "(the run report must exist and every evidence key, moment and "
+            "signal must resolve against it); the report's scenes are stored "
+            "with the note. A rejected section writes nothing. Returns "
+            "{success, activity_id, section_type, errors}."
         ),
         params=InsertSectionAnalysisParams,
         handler=_insert_section_analysis_dict,
@@ -295,6 +307,7 @@ ANALYSIS_TOOLS: list[ToolDef] = [
     ),
     ToolDef(
         name="validate_section_json",
+        remote=True,
         description=(
             "Validate a run_note coach review against its Pydantic schema. "
             "Returns {valid: bool, errors: list[str]}. Only section_type "
@@ -309,6 +322,7 @@ ANALYSIS_TOOLS: list[ToolDef] = [
     ),
     ToolDef(
         name="get_analysis_contract",
+        remote=True,
         description=(
             "Get the analysis contract for the run_note coach review (output "
             "schema, evidence keys, writing criterion). The analyst calls this "
@@ -321,6 +335,7 @@ ANALYSIS_TOOLS: list[ToolDef] = [
     ),
     ToolDef(
         name="find_unanalyzed_activities",
+        remote=True,
         description=(
             "Find running activities without an analysis in a date range. An "
             "activity counts as analysed when it has a run_note row or the "

@@ -1,8 +1,10 @@
 [
   "catch_up_ingest",
+  "find_unanalyzed_activities",
   "get_activity_by_date",
   "get_activity_context",
   "get_acwr",
+  "get_analysis_contract",
   "get_athlete_profile",
   "get_coaching_rules",
   "get_current_standing",
@@ -17,6 +19,7 @@
   "get_race_readiness",
   "get_recovery_status",
   "get_recovery_trend",
+  "get_run_note_inputs",
   "get_run_report",
   "get_splits_comprehensive",
   "get_symptom_status",
@@ -26,6 +29,7 @@
   "get_weekly_review",
   "get_wellness_baseline_deviation",
   "ingest_activity",
+  "insert_section_analysis_dict",
   "prefetch_weekly_review_context",
   "query_db",
   "reconcile_prescriptions",
@@ -34,5 +38,6 @@
   "save_symptom",
   "save_weekly_prescriptions",
   "save_weekly_review",
-  "schedule_weekly_prescriptions"
+  "schedule_weekly_prescriptions",
+  "validate_section_json"
 ]

@@ -124,9 +124,10 @@ Key rules (path-scoped, under `.claude/rules/dev/`):
 2. **proofreader** (haiku): checks the Japanese of `run_note.json` before the merge.
 
 > The agent fetches the deterministic REPORT and the CONTEXT subset in one `get_run_note_inputs`
-> call (no file reads) and writes `run_note.json`, which `merge_section_analyses` validates against
-> the section schema and the grounding gate (every claim carries an evidence key that resolves
-> against the report) before inserting it into `section_analyses`.
+> call (no file reads) and writes `run_note.json`, which the workflow registers through
+> `insert_section_analysis_dict`: it validates against the section schema and the grounding gate
+> (every claim carries an evidence key that resolves against the report) before inserting it into
+> `section_analyses` (the same gate as `merge_section_analyses`, so it also works over the remote MCP).
 
 ### Critical Data Sources
 

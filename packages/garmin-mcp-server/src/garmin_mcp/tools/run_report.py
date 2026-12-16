@@ -140,6 +140,7 @@ RUN_REPORT_TOOLS: list[ToolDef] = [
     ),
     ToolDef(
         name="get_run_note_inputs",
+        remote=True,
         description=(
             "Get everything the run-note (coach review) agent writes from, in "
             "one call: report (exactly get_run_report) and context (the coach "
