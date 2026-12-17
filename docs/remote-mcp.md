@@ -101,6 +101,9 @@ goes into its claude.ai copy in the same PR, then the zip is uploaded again.
    ```
    Garmin ingest / calendar tools also need `GARMIN_EMAIL` / `GARMIN_PASSWORD` in
    `~/.config/garmin-remote/garmin.env` (chmod 600); without it, the other tools still work.
+   The local launcher (`scripts/start-mcp-server.sh`) reads the same file, so the desktop
+   app — which does not inherit `~/.zshrc` — gets the credentials from one place. A value
+   already in the environment wins; `GARMIN_CREDENTIALS_FILE` overrides the path.
 3. Service:
    ```bash
    cp deploy/remote/garmin-mcp-remote.service.example ~/.config/systemd/user/garmin-mcp-remote.service
