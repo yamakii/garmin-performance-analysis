@@ -69,6 +69,25 @@ Home-only in a cloud session — each skill says what it does instead:
 | `cleanup_generated_workouts` | registration already runs the same cleanup |
 | `trend-narration` (uv scripts) | skipped; the pending period is reported |
 
+## claude.ai skills (chat and Claude Duet routines)
+
+Outside a cloud session the repo is not cloned, so `.claude/skills/` and `.claude/rules/` are
+not loaded. Skills meant for claude.ai itself (a chat, or the morning check-in routine in
+Claude Duet) live in `docs/claude-ai-skills/<name>/SKILL.md`: self-contained copies that
+carry the coaching posture inline and name tools without the `mcp__garmin-db__` prefix.
+
+| Skill | Source in Claude Code | Starts with |
+|---|---|---|
+| [daily-checkin](claude-ai-skills/daily-checkin/SKILL.md) | `.claude/skills/daily-checkin/SKILL.md` | `catch_up_ingest(domains=["wellness", "energy"], end_date=<today>)` |
+
+Install: zip the skill folder (`cd docs/claude-ai-skills && zip -r daily-checkin.zip daily-checkin`)
+and upload it from **Plugins → Add → Upload plugin** (claude.ai/plugins; older layouts: Customize → Skills → + → Upload a skill). Skills need code execution enabled (Settings → Capabilities). The frontmatter `description` must stay within 200 characters. It needs the `garmin-db` connector from Setup
+step 4 enabled for the chat or routine. A routine run asks the leg-symptom question at the end
+of its answer instead of waiting for a reply first.
+
+**Keep the copies in step**: a change to a Claude Code coaching skill's steps or tool calls
+goes into its claude.ai copy in the same PR, then the zip is uploaded again.
+
 ## Setup (home machine)
 
 1. Cloudflare: a tunnel routing the public hostname to `http://127.0.0.1:<port>`, and an
