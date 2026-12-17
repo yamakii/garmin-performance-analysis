@@ -9,6 +9,24 @@ set -euo pipefail
 ROOT="${CLAUDE_PROJECT_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
 cd "$ROOT"
 
+# Garmin credentials. The desktop app spawns this server outside an
+# interactive shell, so GARMIN_EMAIL / GARMIN_PASSWORD exported in ~/.zshrc
+# never arrive. Read them from the same optional file the remote MCP unit
+# loads (EnvironmentFile=-…/garmin.env), so home and cloud share one secret.
+# A value already in the environment wins over the file.
+CREDS_FILE="${GARMIN_CREDENTIALS_FILE:-$HOME/.config/garmin-remote/garmin.env}"
+if [[ -r "$CREDS_FILE" ]]; then
+  _pre_email="${GARMIN_EMAIL-}"
+  _pre_password="${GARMIN_PASSWORD-}"
+  set -a
+  # shellcheck disable=SC1090
+  . "$CREDS_FILE"
+  set +a
+  [[ -n "$_pre_email" ]] && export GARMIN_EMAIL="$_pre_email"
+  [[ -n "$_pre_password" ]] && export GARMIN_PASSWORD="$_pre_password"
+  unset _pre_email _pre_password
+fi
+
 # Stable shim: always launch the bundled server package via a single exec.
 # Worktree development no longer relies on an override-dir mechanism — code
 # under development is validated in subprocess (`uv run --directory <worktree>`)
