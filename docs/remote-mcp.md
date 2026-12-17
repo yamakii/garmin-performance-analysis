@@ -81,7 +81,7 @@ carry the coaching posture inline and name tools without the `mcp__garmin-db__` 
 | [daily-checkin](claude-ai-skills/daily-checkin/SKILL.md) | `.claude/skills/daily-checkin/SKILL.md` | `catch_up_ingest(domains=["wellness", "energy"], end_date=<today>)` |
 
 Install: zip the skill folder (`cd docs/claude-ai-skills && zip -r daily-checkin.zip daily-checkin`)
-and upload it in claude.ai's skill settings. It needs the `garmin-db` connector from Setup
+and upload it from **Plugins → Add → Upload plugin** (claude.ai/plugins; older layouts: Customize → Skills → + → Upload a skill). Skills need code execution enabled (Settings → Capabilities). The frontmatter `description` must stay within 200 characters. It needs the `garmin-db` connector from Setup
 step 4 enabled for the chat or routine. A routine run asks the leg-symptom question at the end
 of its answer instead of waiting for a reply first.
 

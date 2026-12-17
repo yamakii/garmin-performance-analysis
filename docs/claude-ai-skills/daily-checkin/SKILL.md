@@ -1,6 +1,6 @@
 ---
 name: daily-checkin
-description: Pre-run morning check-in with the athlete's running coach, backed by the garmin-db connector. Ingests this morning's wellness first (catch_up_ingest), then reads recovery (HRV/RHR/readiness), load (ACWR), yesterday's run, leg symptoms and this week's prescription, and answers "how am I today / can I run X km today / should I rest". Use for the morning check-in routine, or when the athlete asks about today's condition or today's run before running (例:「おはよう、今日の状態は？」「今日 7km ジョグでいい？」「今日は休むべき？」「今週何 km にする？」). A date YYYY-MM-DD may be given; defaults to today.
+description: 朝のラン前チェックイン。garmin-db で今朝の wellness を取り込み、回復・負荷・脚の状態・今週の処方から「今日走れる？何km？休むべき？」に答える。朝のルーティンや今日の調子を聞かれたときに使う。
 ---
 
 # Daily Check-in（ラン前の今日のコンディション相談）
