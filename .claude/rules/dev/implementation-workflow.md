@@ -20,7 +20,7 @@ paths:
 ### 0-1. 設計済み Issue はそれ自体がプラン
 
 着手する Issue に `design-approved` が付いている（`/decompose` 由来を含む）なら、plan mode もプランの
-書き直しもしない。`issue_read` で Design / Test Plan を読み、コードと突き合わせて前提が崩れていなければ
+書き直しもしない。`gh api repos/yamakii/garmin-performance-analysis/issues/N` で Design / Test Plan を読み、コードと突き合わせて前提が崩れていなければ
 そのまま Phase 1 に進む。前提が崩れている（対象ファイル・シグネチャが消えた、Design と違う方針が要る）
 ときだけ、下の Tier 判定に戻ってプランを作り直し、Issue を更新する。
 
@@ -92,9 +92,9 @@ PR 作成・CI 待ち・マージ・後片付け（下記 5〜11）だけを行�
 4. **完了ゲート**: `packages/` を変えたら `uv run --directory <worktree> bash scripts/ci-check.sh` exit 0。`.claude/` `scripts/` `docker/` を変えたら `bash scripts/check-claude-scripts.sh` exit 0
 5. **commit**: Conventional Commits、本文に `Closes #<issue>`、ハーネス指定の attribution trailer
 6. **push**: `git.md` §2 の正典形。origin/main の事前取り込みはしない
-7. **PR**: `mcp__github__create_pull_request`（body: `Closes #<issue>` + `## Verification` に実行した検証コマンドと結果）
+7. **PR**: `gh api` で作成（`github-cli.md` の対応表。body: `Closes #<issue>` + `## Verification` に実行した検証コマンドと結果）
 8. **CI 待ち**: `bash scripts/wait-for-ci.sh <PR> --timeout 900`（メインセッションは `run_in_background` 可。サブエージェント内ならフォアグラウンド 1 回）
-9. **マージ**: `worktree-validation-protocol.md` §6 のゲートを満たせば `mcp__github__merge_pull_request(merge_method="merge")`。コンフリクトは `git.md` §2 で解消して 8 から。その他の例外（検証 FAIL / WARNING / CI 失敗）は PR URL と理由を報告して止まる
+9. **マージ**: `worktree-validation-protocol.md` §6 のゲートを満たせば `gh api -X PUT repos/yamakii/garmin-performance-analysis/pulls/N/merge -f merge_method=merge`。コンフリクトは `git.md` §2 で解消して 8 から。その他の例外（検証 FAIL / WARNING / CI 失敗）は PR URL と理由を報告して止まる
 10. **後片付け**: ローカル main 同期（`git.md` §2）→ `bash scripts/cleanup-merged-worktrees.sh`。MCP サーバコードを変えたら `mcp__garmin-db__reload_server()`。
     **背景ジョブ（`EnterWorktree` 中）でも必ず実行する**: worktree セッションの Bash guard は他 checkout への git 操作を拒むので、
     最後の PR をマージしたら `ExitWorktree(action="remove")`（未マージの変更が無いことが条件）で `/workspace` に戻り、
@@ -134,7 +134,7 @@ PR 作成・CI 待ち・マージ・後片付け（下記 5〜11）だけを行�
 
 - サブエージェントに委任した場合は、diff を Issue の Files / Interface / Test Plan と照合する（テスト名が全て存在するか）
 - Validation Level ごとの手順・完了条件は `worktree-validation-protocol.md` §1〜§5
-- マージ判定の根拠は報告文ではなく `pull_request_read` の check-runs と mergeable
+- マージ判定の根拠は報告文ではなく `gh api` で取った check-runs と mergeable
 
 ## Phase 3: Ship
 

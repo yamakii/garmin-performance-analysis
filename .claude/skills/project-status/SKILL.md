@@ -2,12 +2,12 @@
 name: project-status
 description: Show Epic progress as a dashboard with each sub-issue's status. Use when the user asks for project / Epic / issue progress. Optional argument is an Epic issue number; with none, shows all open Epics.
 argument-hint: [epic-number]
-allowed-tools: mcp__github__list_issues, mcp__github__issue_read
+allowed-tools: Bash, Read
 ---
 
 # /project-status — Epic Progress Dashboard
 
-Epic の進捗を Sub-issue の状態と共に表示します。
+Epic の進捗を Sub-issue の状態と共に表示します。GitHub は `gh api` で読む（`.claude/rules/dev/github-cli.md`）。
 
 ## Arguments
 
@@ -19,14 +19,14 @@ $ARGUMENTS — Optional Epic issue number. If not provided, show all open Epics.
 
 #### 引数なしの場合: 全 open Epic を表示
 
-```
-mcp__github__list_issues(owner="yamakii", repo="garmin-performance-analysis", state="OPEN", labels=["epic"])
+```bash
+gh api "repos/yamakii/garmin-performance-analysis/issues?state=open&labels=epic&per_page=100" --jq '.[] | select(.pull_request == null) | {number,title}'
 ```
 
 #### 引数ありの場合: 指定 Epic を取得
 
-```
-mcp__github__issue_read(method="get", owner="yamakii", repo="garmin-performance-analysis", issue_number=$ARGUMENTS)
+```bash
+gh api repos/yamakii/garmin-performance-analysis/issues/$ARGUMENTS --jq '{number,title,state,body}'
 ```
 
 ### Step 2: Sub-issue 番号の収集 + live state 取得
@@ -39,25 +39,25 @@ mcp__github__issue_read(method="get", owner="yamakii", repo="garmin-performance-
 ネイティブ sub-issue リンク（権威）と本文の `#N` 参照（移行期の旧 epic フォールバック）の
 **和集合**を取る:
 
-```
+```bash
 # ネイティブ sub-issue（権威）— 新しい epic はこれで全件返る
-mcp__github__issue_read(method="get_sub_issues", owner="yamakii", repo="garmin-performance-analysis", issue_number={Epic番号})
+gh api "repos/yamakii/garmin-performance-analysis/issues/{Epic番号}/sub_issues?per_page=100" --jq '.[] | {number,title,state}'
 
 # 本文の #N 参照（移行期: ネイティブ未リンクの旧 epic フォールバック）
 # Epic body から #番号 を抽出（checkbox の有無は問わない。プレーン参照 `#N` も拾う）
 ```
 
 両者を **issue 番号で和集合**にする（重複は1件に統合）。これで:
-- 新 epic: `get_sub_issues` が全件返す
+- 新 epic: `sub_issues` が全件返す
 - 旧 epic（本文参照のみ・未リンク）: 本文 `#N` フォールバックで拾う
 
 #### 2b: 各 issue を live fetch して state 判定
 
-和集合の各番号を **毎回 `issue_read(method="get")` で live fetch** し、`state` / `state_reason`
+和集合の各番号を **毎回 `gh api .../issues/{番号}` で live fetch** し、`state` / `state_reason`
 で完了判定する（`state="closed"` → 完了）。**本文 checkbox は読まない。**
 
-```
-mcp__github__issue_read(method="get", owner="yamakii", repo="garmin-performance-analysis", issue_number={番号})
+```bash
+gh api repos/yamakii/garmin-performance-analysis/issues/{番号} --jq '{number,title,state,state_reason,labels:[.labels[].name]}'
 ```
 
 #### 2c: 移行期の drift 検出

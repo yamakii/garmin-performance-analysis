@@ -38,7 +38,7 @@ worktree セッションではハーネスの静的ガードにより **1 Bash �
 | commit | Conventional Commits、単一関心、本文に `Closes #<issue>`、ハーネス指定の attribution trailer。`--no-verify` / `-n` は `guard-no-verify.sh` が止める |
 | push | `git -C <wt> -c credential.helper='!f(){ echo username=x-access-token; echo password=$GITHUB_TOKEN; };f' push -q -u origin <branch>`（`implement-tier.js` の `pushCmd` が正典） |
 | コンフリクト解消（PR が `mergeable=false` のときだけ） | `git -C <wt> fetch -q origin main` → `git -C <wt> merge -q --no-stat --no-edit origin/main` → 衝突ファイルは `git -C <wt> diff --name-only --diff-filter=U` で列挙して解消 → commit → 通常 push。解けないときは `git -C <wt> merge --abort` して報告 |
-| マージが「not up to date」で拒否されたとき | `mcp__github__update_pull_request_branch`（GitHub 側で merge、ローカル出力なし）→ CI 待ち → 再マージ |
+| マージが「not up to date」で拒否されたとき | `gh api -X PUT repos/yamakii/garmin-performance-analysis/pulls/N/update-branch`（GitHub 側で merge、ローカル出力なし）→ CI 待ち → 再マージ |
 | マージ後 | 上の「ローカル main 同期」→ `bash scripts/cleanup-merged-worktrees.sh`。worktree は `--force` なしで remove、ブランチは `-d`（`-D` 禁止） |
 
 ## 3. 読み出しの予算
@@ -53,5 +53,5 @@ worktree セッションではハーネスの静的ガードにより **1 Bash �
 | 状態 | `git status --short` | `git status` |
 | 同期・書き込み | `fetch` / `merge` / `checkout` / `push` に `-q`、`merge` に `--no-stat` | 進捗・diffstat・ref 一覧の垂れ流し |
 
-PR の差分レビューはローカル diff より `pull_request_read(method="get_files")` でファイル一覧 → 必要な
+PR の差分レビューはローカル diff より `gh api repos/yamakii/garmin-performance-analysis/pulls/N/files --jq '.[].filename'` でファイル一覧 → 必要な
 ファイルだけ diff を見る。

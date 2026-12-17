@@ -126,7 +126,7 @@ change; there is no Docker inside the sandbox, so CI is the only build check.
 ```bash
 # Python: audit exactly the locked set. -s osv includes GitHub advisories (GHSA);
 # the default PyPI service does not. The sandbox cannot reach api.osv.dev, so
-# check the Dependabot alerts tab (or mcp__github__list_dependabot_alerts) there.
+# check the Dependabot alerts tab (or `gh api repos/yamakii/garmin-performance-analysis/dependabot/alerts?state=open`) there.
 uv export --frozen --no-hashes --all-packages --no-emit-workspace \
   --format requirements-txt -o /tmp/req.txt
 uvx pip-audit -r /tmp/req.txt --no-deps --desc off -f columns -s osv

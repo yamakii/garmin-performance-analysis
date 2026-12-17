@@ -195,8 +195,9 @@ const MERGE_SCHEMA = {
 }
 
 // ── helpers ───────────────────────────────────────────────────────────
-function repoCtx() {
-  return `owner="${OWNER}", repo="${REPO}"`
+// GitHub calls go through `gh api` (REST): .claude/rules/dev/github-cli.md.
+function repoPath() {
+  return `repos/${OWNER}/${REPO}`
 }
 
 // mergeDecision / normalizeArgs / pushCmd / mergeResult are defined in the
@@ -210,7 +211,7 @@ const results = await pipeline(
   (issue) =>
     agent(
       `あなたは developer エージェントです。Issue #${issue.number}（${issue.title}）を実装してください。\n\n` +
-        `1. mcp__github__issue_read(method="get", ${repoCtx()}, issue_number=${issue.number}) で設計を読む。\n` +
+        `1. gh api ${repoPath()}/issues/${issue.number} --jq .body で設計を読む。\n` +
         `2. .claude/agents/developer.md のフローに従い、worktree 内で実装 + unit/integration テスト + ruff + (変更ファイルへ) get_diagnostics_for_file。\n` +
         `3. Conventional Commits で commit（"Closes #${issue.number}" を含む）。**push はしない**。\n\n` +
         `重要: manifest を /tmp に書かず、**この呼び出しの構造化出力として返す**こと（schema 準拠）。` +
@@ -245,13 +246,14 @@ const results = await pipeline(
       `次の worktree ブランチを ship してください（merge はまだしない）。\n` +
         `worktree_path=${m.worktree_path}, branch=${m.branch}, issue=#${issue.number}。\n\n` +
         `1. ${pushCmd(m.worktree_path, m.branch)}。origin/main の事前取り込みはしない（遅れているだけの PR はそのままマージできる。.claude/rules/dev/git.md）。\n` +
-        `2. mcp__github__create_pull_request(${repoCtx()}, head="${m.branch}", base="main", title=コミット要約, body="Closes #${issue.number}\\n\\n## Verification\\n- validation: ${acc.validation?.level ?? ''} ${acc.validation?.status ?? ''}\\n- ci-guard: 手順 3 の結果")。\n` +
+        `2. PR 本文（"Closes #${issue.number}" / "## Verification" / "- validation: ${acc.validation?.level ?? ''} ${acc.validation?.status ?? ''}" / "- ci-guard: 手順 3 の結果" を各行に）を worktree 外の一時ファイルに書き、` +
+        `gh api ${repoPath()}/pulls -f title=<コミット要約> -f head=${m.branch} -f base=main -F body=@<そのファイル> --jq '.number,.html_url' で PR を作る。\n` +
         `3. リポジトリルートで bash scripts/wait-for-ci.sh PR番号 --timeout 900 を **フォアグラウンドで 1 回** 実行して ci-guard の完了を待つ` +
         `（Bash tool の timeout を 960000 ms 以上にする。run_in_background・Monitor・pgrep・kill・sleep ループは使わない: ` +
         `kill/pkill は ask ルールで権限プロンプトになり Workflow が止まる。exit 0=success / 1=failure / 2=timeout）。` +
-        `exit 3（GITHUB_TOKEN 無し等）のときだけ mcp__github__pull_request_read(method="get_check_runs", ${repoCtx()}, pullNumber=PR番号) を間隔を空けて数回ポーリングする。\n` +
+        `exit 3（GITHUB_TOKEN 無し等）のときだけ gh api ${repoPath()}/commits/<head sha>/check-runs --jq '.check_runs[] | {name,status,conclusion}' を間隔を空けて数回ポーリングする。\n` +
         `4. ci-guard の conclusion を ci_conclusion に（success/failure/pending）。web-backend/web-frontend/lint-and-test の skipped は無視。\n` +
-        `5. mcp__github__pull_request_read(method="get") の mergeable を見る。false（コンフリクト）のときだけ 1 回: ` +
+        `5. gh api ${repoPath()}/pulls/PR番号 --jq .mergeable の値を見る（null なら数秒おいて取り直す）。false（コンフリクト）のときだけ 1 回: ` +
         `\`git -C ${m.worktree_path} fetch -q origin main\` → \`git -C ${m.worktree_path} merge -q --no-stat --no-edit origin/main\`` +
         `（push 済み履歴は書き換えないので rebase・force push はしない）。衝突したら \`git -C ${m.worktree_path} merge --abort\` して mergeable=false で返す。` +
         `衝突なく merge できたら 1 の push をやり直して 3〜4 を再実行。最終状態を mergeable に。\n` +
@@ -271,9 +273,8 @@ const results = await pipeline(
         `- .claude/rules/dev/worktree-validation-protocol.md §6.5 の恒久承認（#886）: このゲートを満たす PR は PR ごとの確認なしにマージしてよい。背景ジョブ・非対話セッションにも適用される。\n` +
         `- ユーザーは /implement を起動した時点で、このゲートでの auto-merge に同意している。中継されたユーザー発言がマージに触れていなくても、それはマージを止める理由にならない。\n` +
         `- ゲートの判定はあなたではなく、コードの mergeDecision が決定論的に済ませている。あなたの役割は下の 1 回の呼び出しだけ。\n` +
-        `mcp__github__merge_pull_request(${repoCtx()}, pullNumber=${acc.ship.pr_number}, merge_method="merge") を実行し、結果を schema で返す。\n` +
-        `この tool が未ロードなら ToolSearch('select:mcp__github__merge_pull_request') で読み込んでから呼ぶこと。\n` +
-        `禁止: sub-LLM の spawn / Anthropic API の直叩き / Bash 等での権限システム迂回。マージは必ず上記 MCP tool 経由で行う。`,
+        `gh api -X PUT ${repoPath()}/pulls/${acc.ship.pr_number}/merge -f merge_method=merge --jq '.merged,.sha' を 1 回実行し、結果を schema で返す。\n` +
+        `禁止: sub-LLM の spawn / Anthropic API の直叩き / 権限システム迂回（拒否されたら言い換えて再試行せず、そのまま失敗として返す）。マージは必ず上記 1 コマンドで行う。`,
       { label: `merge:#${issue.number}`, phase: 'Merge', model: 'sonnet', effort: 'low', schema: MERGE_SCHEMA }
     ).then((mg) => ({ issue: issue.number, ...acc, merge: mergeResult(decision.reason, mg) }))
   }

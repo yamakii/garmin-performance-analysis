@@ -114,7 +114,7 @@ over the same key in `.env`. This lets you keep secrets out of `.env`.
 - On first run, log in to Claude **inside the container** once — it persists in
   `~/.claude-docker` on the host, so later runs don't prompt again. (The host's
   own `~/.claude` login is intentionally not shared.)
-- Credentials for the `garmin-db` / `github` MCP servers, supplied **either** via a
+- Credentials for the `garmin-db` MCP server, `gh` and the CI-log `github` MCP server, supplied **either** via a
   populated `.env` (`cp .env.example .env` + fill in) **or** as host OS env vars
   (`GARMIN_EMAIL`, `GARMIN_PASSWORD`, …; `GITHUB_TOKEN` falls back to `gh auth token`).
 

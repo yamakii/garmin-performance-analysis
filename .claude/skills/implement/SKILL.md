@@ -2,7 +2,7 @@
 name: implement
 description: Parallel implementation orchestrator for an Epic whose design-approved sub-issues form two or more dependency tiers, or four or more independent issues with no shared files. Use only when the user wants the issues under an Epic auto-implemented in dependency order with worktree-isolated agents; a single issue or a few independent issues go through the single-session worktree→PR flow instead. Argument is the Epic number or a list of issue numbers with Blocked-by dependencies.
 argument-hint: <epic-number | issue-numbers>
-allowed-tools: Bash, Read, Glob, Grep, Task, Workflow, AskUserQuestion, mcp__github__issue_read, mcp__github__issue_write
+allowed-tools: Bash, Read, Glob, Grep, Task, Workflow, AskUserQuestion
 ---
 
 # /implement — Parallel Implementation Orchestrator
@@ -26,12 +26,12 @@ Examples:
 
 ### Step 1: Issue 取得と依存グラフ構築
 
-```
-# Epic の場合: ネイティブ sub-issue を取得（本文 checkbox は使わない）
-mcp__github__issue_read(method="get_sub_issues", owner="yamakii", repo="garmin-performance-analysis", issue_number={epic})
+```bash
+# Epic の場合: ネイティブ sub-issue を取得（本文 checkbox は使わない）。`.claude/rules/dev/github-cli.md`
+gh api "repos/yamakii/garmin-performance-analysis/issues/{epic}/sub_issues?per_page=100" --jq '.[] | {number,title,state}'
 
 # 各 sub-issue の情報を取得
-mcp__github__issue_read(method="get", owner="yamakii", repo="garmin-performance-analysis", issue_number={N})
+gh api repos/yamakii/garmin-performance-analysis/issues/{N} --jq '{number,title,state,labels:[.labels[].name],body}'
 ```
 
 ### Step 2: フィルタリング
@@ -39,7 +39,7 @@ mcp__github__issue_read(method="get", owner="yamakii", repo="garmin-performance-
 1. **State**: OPEN の Issue のみ対象（CLOSED はスキップ）
 2. **Label / 承認判定**:
    - **Epic 展開のサブ Issue**: `design-approved` ラベル必須。ラベルなし → スキップし報告: 「#{N} は design-approved がありません」（品質ゲート維持）
-   - **明示指定された Issue 番号**: `design-approved` が無くても、body に **Design ＋ Test Plan セクションがあれば対象**とし、その場で `mcp__github__issue_write` で `design-approved` を付与してから進む。**Design か Test Plan が欠落**している場合のみスキップし、補完を依頼する
+   - **明示指定された Issue 番号**: `design-approved` が無くても、body に **Design ＋ Test Plan セクションがあれば対象**とし、その場で `gh api repos/yamakii/garmin-performance-analysis/issues/{N}/labels -f 'labels[]=design-approved'` で付与してから進む。**Design か Test Plan が欠落**している場合のみスキップし、補完を依頼する
 3. **Dependencies**: Issue body の `Blocked by: #N` から依存関係を抽出
 4. **ファイル重複チェック**: 各 Issue body の Files to Create/Modify からパスを抽出し、同じティアに入る Issue 同士で
    重なるパスがあれば、番号の大きい方に暗黙の依存を足して次ティアへ送る（Step 3 のグラフ表示に
@@ -107,14 +107,14 @@ Workflow(
     "repo": "garmin-performance-analysis",
     "tierName": "Tier 0",
     "issues": [
-      {"number": 51, "title": "Extract ApiClient singleton", "body": "<Step 1 の issue_read で得た本文そのまま>"},
+      {"number": 51, "title": "Extract ApiClient singleton", "body": "<Step 1 の gh api で得た本文そのまま>"},
       {"number": 52, "title": "Extract RawDataFetcher", "body": "<同上>"}
     ]
   }
 )
 ```
 
-`body` には Step 1 の `issue_read(method="get")` で取得した本文を**加工せずそのまま**渡す。Workflow は本文の
+`body` には Step 1 の `gh api .../issues/{N}` で取得した本文を**加工せずそのまま**渡す。Workflow は本文の
 `## Merge gate` 節をコードで読み、節がある Issue は検証・CI が通っても auto-merge せず escalate する（#1425）。
 
 > Workflow は明示的なオプトイン機能。`/implement` の呼び出し自体がオプトインに該当する
@@ -129,7 +129,7 @@ Workflow 内部の流れ（`implement-tier.js`）:
    `ci-guard` の完了を待つ（`run_in_background` / Monitor / `pgrep` / `kill` は使わない — ask ルールで権限プロンプトが出て
    ティアが止まる）
 4. **Merge**（auto-merge ゲート）: **L1/L2 PASS かつ `ci-guard` success かつ mergeable** の PR のみ
-   `merge_pull_request` で自動マージ。条件を満たさないものは merge せず escalate
+   `gh api -X PUT .../pulls/N/merge` で自動マージ。条件を満たさないものは merge せず escalate
 
 ### Step 5: Workflow 結果の処理
 

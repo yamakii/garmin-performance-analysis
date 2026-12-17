@@ -2,12 +2,12 @@
 name: ship-pr
 description: Run the full ship workflow — commit, push, create or merge the PR, and close issues. Use when the user asks to ship / commit / push the current changes or to merge a specific PR. Optional argument is a commit message, or flags like --pr N / --close M.
 argument-hint: [commit message | --pr N --close M]
-allowed-tools: Bash, Read, Glob, Grep, mcp__github__list_pull_requests, mcp__github__pull_request_read, mcp__github__merge_pull_request, mcp__github__create_pull_request, mcp__github__issue_read, mcp__github__issue_write
+allowed-tools: Bash, Read, Write, Glob, Grep
 ---
 
 # /ship-pr — Commit & Push Workflow
 
-Run the full ship workflow for the current changes.
+Run the full ship workflow for the current changes. GitHub calls go through `gh api` (`.claude/rules/dev/github-cli.md`).
 
 ## Steps
 
@@ -15,7 +15,7 @@ Run the full ship workflow for the current changes.
 
    Check the following in order. Execute from the first incomplete step found:
 
-   a. **Open PR on current branch**: Use `mcp__github__list_pull_requests(owner="yamakii", repo="garmin-performance-analysis", head="yamakii:{branch}", state="open")`. If a PR exists and is open → go to Step 1-PR (PR flow).
+   a. **Open PR on current branch**: Use `gh api "repos/yamakii/garmin-performance-analysis/pulls?head=yamakii:{branch}&state=open" --jq '.[] | {number,title}'`. If a PR exists and is open → go to Step 1-PR (PR flow).
 
    b. **Uncommitted changes**: Run `git status --short`. If there are staged or unstaged changes → go to Step 1 (normal flow).
 
@@ -27,7 +27,7 @@ Run the full ship workflow for the current changes.
       ```bash
       git log -n 5 --format='%s %b' | grep -oE '#[0-9]+'
       ```
-      For each extracted number, check if the issue is still open using `mcp__github__issue_read(method="get", owner="yamakii", repo="garmin-performance-analysis", issue_number=N)`. If any issue state is "open" → execute Step 4 (Close Issue) with that number.
+      For each extracted number, check if the issue is still open using `gh api repos/yamakii/garmin-performance-analysis/issues/N --jq .state`. If any issue state is "open" → execute Step 4 (Close Issue) with that number.
 
    f. **All complete**: If none of the above apply → report 「全ステップ完了済みです。未完了の作業はありません。」 and stop.
 
@@ -39,21 +39,21 @@ Run the full ship workflow for the current changes.
 
 ### Step 1-PR: CI 確認
 
-まず **1 コマンドで ci-guard の完了を待つ**（`sleep` → `get_check_runs` の手動ループは使わない）:
+まず **1 コマンドで ci-guard の完了を待つ**（`sleep` → check-runs 取得の手動ループは使わない）:
 
 ```bash
 bash scripts/wait-for-ci.sh {PR_NUMBER} --timeout 900   # run_in_background=true 推奨（CI は 5〜10 分）
 ```
 
 exit 0 = `ci-guard` success、1 = failure 系、2 = timeout、3 = 環境エラー（`GITHUB_TOKEN` 無し等）。
-exit 3 のときだけ MCP でポーリングする:
+exit 3 のときだけ `gh api` でポーリングする:
 
-```
-mcp__github__pull_request_read(method="get_check_runs", owner="yamakii", repo="garmin-performance-analysis", pullNumber={PR_NUMBER})
-mcp__github__pull_request_read(method="get", owner="yamakii", repo="garmin-performance-analysis", pullNumber={PR_NUMBER})
+```bash
+gh api repos/yamakii/garmin-performance-analysis/pulls/{PR_NUMBER} --jq '{state,mergeable,head:.head.sha}'
+gh api repos/yamakii/garmin-performance-analysis/commits/{HEAD_SHA}/check-runs --jq '.check_runs[] | {name,status,conclusion}'
 ```
 
-`get_check_runs` は head commit の CI チェック（check-runs）を返す。required check `ci-guard` が `conclusion: "success"` ならマージ可。`web-backend` / `web-frontend` は `packages/garmin-web/**` 変更時のみ走り、それ以外は `conclusion: "skipped"`（正常）。
+check-runs は head commit の CI チェックを返す。required check `ci-guard` が `conclusion: "success"` ならマージ可。`web-backend` / `web-frontend` は `packages/garmin-web/**` 変更時のみ走り、それ以外は `conclusion: "skipped"`（正常）。
 
 **`--validated` フラグあり**（Validation Agent PASS 済み）:
 - 検証はやり直さない。マージ条件は `worktree-validation-protocol.md` §6 のゲート（`ci-guard` success + mergeable）のままで、pending なら完了を待ち、failure ならマージせずに報告する
@@ -64,8 +64,8 @@ mcp__github__pull_request_read(method="get", owner="yamakii", repo="garmin-perfo
 
 ### Step 2-PR: Merge (merge commit — reason in `.claude/rules/dev/git.md` §1)
 
-```
-mcp__github__merge_pull_request(owner="yamakii", repo="garmin-performance-analysis", pullNumber={PR_NUMBER}, merge_method="merge")
+```bash
+gh api -X PUT repos/yamakii/garmin-performance-analysis/pulls/{PR_NUMBER}/merge -f merge_method=merge --jq '.merged,.sha'
 ```
 
 Note: Branch deletion is handled by GitHub's auto-delete setting.
@@ -118,14 +118,14 @@ there is nothing to close: report the merge and stop.
 
 3. **Push**: the canonical push form in `.claude/rules/dev/git.md` §2 (no pre-push merge of origin/main).
    Pushing to `main` directly is blocked (branch protection + guard-push): a feature branch is merged only
-   through a PR (PR Flow above). If no PR exists yet, create one with `mcp__github__create_pull_request`
-   (body: `Closes #N` + `## Verification`) and continue with Step 1-PR.
+   through a PR (PR Flow above). If no PR exists yet, create one with `gh api repos/yamakii/garmin-performance-analysis/pulls -f title=… -f head=<branch> -f base=main -F body=@pr.md`
+   (body file in the scratchpad: `Closes #N` + `## Verification`) and continue with Step 1-PR.
 
 4. **Close Issue** (if `--close` specified): After the PR is merged (the body's `Closes #` closes it; this step only covers the Change Log guard and an Issue that stayed open):
 
-   a. **Change Log guard**: Check if the Issue body has a `## Change Log` section using `mcp__github__issue_read(method="get", owner="yamakii", repo="garmin-performance-analysis", issue_number={number})`.
+   a. **Change Log guard**: Check if the Issue body has a `## Change Log` section using `gh api repos/yamakii/garmin-performance-analysis/issues/{number} --jq .body`.
       - If Change Log exists → proceed to close
-      - If Change Log does NOT exist → append a minimal entry as fallback using `mcp__github__issue_write(method="update", ...)` with updated body containing:
+      - If Change Log does NOT exist → write the current body plus the entry below to a scratchpad file and `gh api -X PATCH repos/yamakii/garmin-performance-analysis/issues/{number} -F body=@<file>`. Entry:
         ```
         ## Change Log
         - YYYY-MM-DD (Ship): Closed via /ship-pr
@@ -133,11 +133,11 @@ there is nothing to close: report the merge and stop.
       - If update fails → warn and proceed (best-effort)
 
    b. **Close the Issue**:
-      ```
-      mcp__github__issue_write(method="update", owner="yamakii", repo="garmin-performance-analysis", issue_number={number}, state="closed")
+      ```bash
+      gh api -X PATCH repos/yamakii/garmin-performance-analysis/issues/{number} -f state=closed --jq .state
       ```
 
-   c. If the closed Issue is a sub-issue (has "Part of #XX" in body), show the Epic's updated progress using `mcp__github__issue_read(method="get", owner="yamakii", repo="garmin-performance-analysis", issue_number={epic-number})`.
+   c. If the closed Issue is a sub-issue (has "Part of #XX" in body), show the Epic's updated progress using `gh api repos/yamakii/garmin-performance-analysis/issues/{epic-number}/sub_issues --jq '.[] | {number,state}'`.
 
 ## Arguments
 

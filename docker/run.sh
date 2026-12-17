@@ -137,7 +137,7 @@ fi
 for v in GARMIN_EMAIL GARMIN_PASSWORD GITHUB_TOKEN; do
     [ -n "${!v:-}" ] && env_args+=( -e "$v" )
 done
-[ -n "${GITHUB_TOKEN:-}" ] || echo "WARN: GITHUB_TOKEN unset — github MCP won't authenticate." >&2
+[ -n "${GITHUB_TOKEN:-}" ] || echo "WARN: GITHUB_TOKEN unset — gh / github MCP won't authenticate." >&2
 
 # ---- run ----
 # Resource caps (#1009). Every live Claude session inside costs ~600 MB (the

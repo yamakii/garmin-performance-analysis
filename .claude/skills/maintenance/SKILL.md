@@ -2,13 +2,13 @@
 name: maintenance
 description: "Run the repository maintenance pass — audit dependencies for vulnerabilities and outdated versions, apply security + minor/patch updates in a worktree, sync pre-commit revs, verify with ci-check, and ship a PR; majors and runtime changes are reported for a human decision. Use when the user asks for maintenance / dependency updates / security check (例:「メンテナンスして」「依存を更新」「脆弱性チェック」), or when the weekly security-audit issue is open. Optional argument --dry-run (audit + report only)."
 argument-hint: [--dry-run]
-allowed-tools: Bash, Read, Edit, Write, Glob, Grep, mcp__github__issue_read, mcp__github__issue_write, mcp__github__list_issues, mcp__github__list_pull_requests, mcp__github__pull_request_read, mcp__github__create_pull_request, mcp__github__merge_pull_request, mcp__github__add_issue_comment, mcp__github__list_dependabot_alerts
+allowed-tools: Bash, Read, Edit, Write, Glob, Grep
 ---
 
 # /maintenance — Dependency & Security Maintenance Pass
 
 Policy: `.claude/rules/dev/maintenance-policy.md`. Runbook: `docs/maintenance.md`.
-Owner: `yamakii`, repo: `garmin-performance-analysis` (all `mcp__github__*` calls).
+GitHub calls go through `gh api` against `repos/yamakii/garmin-performance-analysis` (`.claude/rules/dev/github-cli.md`).
 
 The automated layer (Dependabot + `security-audit.yml` + `dependabot-auto-merge.yml`) handles
 routine bumps by itself. This skill is the **catch-all pass** for what automation cannot decide:
@@ -18,13 +18,13 @@ decisions (majors, upper-bound pins, runtime versions).
 ## Step 1 — Sync and audit (read-only)
 
 1. Sync local main per `.claude/rules/dev/git.md` §2 (quiet fetch + ff-only).
-2. Open automation state (GitHub MCP):
-   - `list_dependabot_alerts(state="open")` — **the source of truth for Python advisories** (pip-audit's
+2. Open automation state (`gh api`):
+   - `gh api "repos/yamakii/garmin-performance-analysis/dependabot/alerts?state=open&per_page=100"` — **the source of truth for Python advisories** (pip-audit's
      default PyPI service misses GHSA-only advisories; it stayed green through 13 filelock alerts, #1502).
-     The result exceeds the tool output limit and is saved to a file; summarise it with
-     `jq -r '.alerts[] | [.number, .security_advisory.severity, .dependency.package.name, (.security_vulnerability.first_patched_version|tostring), .security_advisory.ghsa_id] | @tsv' <file>`.
-   - `list_issues(state="OPEN", labels=["security-audit"])` — open audit issue?
-   - `list_pull_requests(state="open")` — Dependabot PRs waiting (majors need a decision; minors stuck = check `ci-guard`).
+     Summarise it inline with
+     `--jq '.[] | [.number, .security_advisory.severity, .dependency.package.name, (.security_vulnerability.first_patched_version|tostring), .security_advisory.ghsa_id] | @tsv'`.
+   - `gh api "repos/yamakii/garmin-performance-analysis/issues?state=open&labels=security-audit" --jq '.[] | {number,title}'` — open audit issue?
+   - `gh api "repos/yamakii/garmin-performance-analysis/pulls?state=open" --jq '.[] | {number,title,user:.user.login}'` — Dependabot PRs waiting (majors need a decision; minors stuck = check `ci-guard`).
 3. Python:
    ```bash
    uv lock --upgrade --dry-run                      # what would change (look for major bumps)
@@ -45,7 +45,7 @@ With `--dry-run`, stop here and report (Step 6 format).
 
 ## Step 2 — Issue
 
-Create (or reuse an open) `chore(deps)` Issue via `issue_write` listing the security findings and the
+Create (or reuse an open) `chore(deps)` Issue via `gh api repos/yamakii/garmin-performance-analysis/issues -F body=@<file>` listing the security findings and the
 planned minor/patch set, with `Validation Level: L2`. Majors go in an "out of scope — decision needed"
 section, not in the plan.
 
@@ -82,9 +82,9 @@ Commits (Conventional Commits, single concern each, Co-Authored-By trailer): e.g
 `chore(deps): upgrade Python lockfile (security: cryptography, mcp)`, `chore(deps): npm audit fix + minor updates`,
 `chore(pre-commit): sync ruff/black revs`.
 Push with the canonical form in `git.md` §2 (inline `GITHUB_TOKEN` credential helper; no pre-push merge of
-origin/main), `create_pull_request` with `Closes #<issue>` and a `## Verification` section
+origin/main), create the PR with `gh api repos/yamakii/garmin-performance-analysis/pulls` (`Closes #<issue>` and a `## Verification` section
 (ci-check exit 0, pip-audit 0, npm audit 0). Wait for `ci-guard` with `bash scripts/wait-for-ci.sh <PR> --timeout 900`
-(exit 3 only → poll `pull_request_read(method="get_check_runs")`, as in `ship/SKILL.md`). Merge via `merge_pull_request(merge_method="merge")` when ci-guard = success and
+(exit 3 only → poll the check-runs with `gh api`, as in `ship-pr/SKILL.md`). Merge via `gh api -X PUT repos/yamakii/garmin-performance-analysis/pulls/N/merge -f merge_method=merge` when ci-guard = success and
 mergeable (permanent approval #886 — L2 PASS + ci-guard green). Any other state → report, do not merge. After merge: sync local main (`git.md` §2) → `bash scripts/cleanup-merged-worktrees.sh`.
 
 ## Step 6 — Report
