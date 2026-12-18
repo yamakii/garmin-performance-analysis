@@ -1,19 +1,15 @@
 #!/bin/bash
 # 不可逆データ削除をブロックする。
 # data/ ・ result/ ・ *.duckdb は git 未管理で復元不可（dev-reference §7 / analysis-standards §5）。
-# DB 削除フラグ (--delete-db) と sensitive path への rm を明示 ack なしで止める。
+# DB 削除フラグ (--delete-db) と sensitive path への rm は人間の承認（"ask"）に回す。
+# 自己 ack の避難経路は持たない（#1704）。文字列一致なので python -c や sh -c は素通りする点に注意。
 
 set -euo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/lib-ask.sh"
 input=$(cat)
-command=$(echo "$input" | python3 -c "
-import sys, json
-print(json.load(sys.stdin).get('tool_input',{}).get('command',''))
-" 2>/dev/null) || exit 0
+command=$(printf '%s' "$input" | read_hook_command) || emit_ask "guard-data-deletion: hook がコマンドを解析できませんでした。内容を確認してください。"
 
 [ -z "$command" ] && exit 0
-
-# CONFIRM_DELETE=1 による明示 ack があれば通す（避難経路）
-echo "$command" | grep -q "CONFIRM_DELETE=1" && exit 0
 
 danger=0
 
@@ -31,6 +27,4 @@ fi
 
 [ "$danger" -eq 0 ] && exit 0
 
-echo "BLOCKED: data/・result/・*.duckdb は git 未管理で復元不可です（dev-reference §7 / analysis-standards §5）。" >&2
-echo "ls -la で中身を確認しユーザー確認の上、CONFIRM_DELETE=1 を付けて再実行してください: CONFIRM_DELETE=1 <元コマンド>" >&2
-exit 2
+emit_ask "data/・result/・*.duckdb の削除です。git 未管理で復元できません（analysis-standards §4）。削除してよいですか？"
