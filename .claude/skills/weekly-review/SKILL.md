@@ -21,7 +21,9 @@ DuckDB に保存します。W が進行中なら、today までに W で走っ�
   read 系の結果（プロフィール・負荷・`get_recovery_trend` / `get_recovery_status` / `get_wellness_baseline_deviation`・
   補強・収支・ブロック・処方・Garmin カレンダーほか）を 1 往復で返す。確定した W・W-1・`week_in_progress` を一言で示す
 - 同じターンで `get_activity_context(start_date=prev_start, end_date=week_end_date)`、
-  `get_coaching_rules(scopes=["planning", "conversation"])`、`get_current_standing(on_date=week_start_date)`
+  `get_coaching_rules(scopes=["planning", "conversation"])`、`get_current_standing(on_date=week_start_date)`。
+  走者が述べた事情（例: その日の心拍は当てにならない）と走者ルールは、実績・回復の読みに反映する。扱い方は
+  analysis-standards §3
 - バンドルの値は決定的に算出済みで、閾値の正本はツール側。読み直して計算し直さない。各キーは null-on-error なので、
   欠けたキーは「取得できなかった」と講評に書いて続ける
 - profile が未登録（`current_focus` が null かつ目標が空）なら、レビューを作らず `/set-goal` を促して止める
@@ -97,7 +99,8 @@ W に登録済みの処方（`prescriptions_current_week`）があれば、改�
 ## 答え方
 
 走者が添えて話したこと（週の手応え・事情・迷い）があれば、まずそれに自分の見方で応える。そのあと
-「対象週 W（プラン）を実績週 W-1 で評価する」と一文入れ、次の順で示す:
+「対象週 W（プラン）を実績週 W-1 で評価する」と一文入れ、次の順で示す。処方を変えない週や、走者の問いが
+1 点に絞られた週でも、7 つとも出す（処方表は保存する処方そのもので、Web と `/daily-checkin` がこれを読む）:
 
 1. 実績サマリー（W-1 主軸、W 進行中分は補足）
 2. W のブロックとラダー段（`previous → current → next`、質練枠）と W-1 の処方遵守（ずれの理由を一文）
@@ -108,12 +111,13 @@ W に登録済みの処方（`prescriptions_current_week`）があれば、改�
    🟡 条件付き / 🔴 ブロックと矛盾するので置き換えた）
 7. goal_alignment、recommendations（最大 2 件、具体値つき）、overall（ロングへの言及を含む）
 
-散文は日本語でポイントごとに 1〜2 文。散文に絵文字を書かない（記号は処方行の `rating` だけ。散文にあると保存が
+回答も散文も日本語で、散文はポイントごとに 1〜2 文。散文に絵文字を書かない（記号は処方行の `rating` だけ。散文にあると保存が
 拒否される）。`cutback_due` や「積み過ぎ・回復不足」・`cost_flag` の結論は、`expected_phase`・`recommendations`・
 処方行を同じ向きに揃える。
 
 ## 保存（レビュー → 構造化処方の 2 段）
 
+表示のあと、必ず 2 段とも保存を呼びます（拒否されたら返ったエラーをそのまま報告する。呼ばずに拒否を推測しない）。
 日別プランの正本は処方行で、レビュー JSON は背景の散文です。保存キーは W の開始日・終了日（週の開始曜日は
 `athlete_profile.week_start_day`、0=月〜6=日、無ければ月曜）。同じ W の再実行は上書きせず新しい版として追記されます。
 
