@@ -9,7 +9,7 @@ import duckdb
 import pytest
 
 from garmin_mcp.scripts import backup_duckdb
-from garmin_mcp.scripts.backup_duckdb import backup, main, prune
+from garmin_mcp.scripts.backup_duckdb import _attach_source, backup, main, prune
 
 TODAY = dt.date(2026, 12, 18)
 
@@ -109,3 +109,59 @@ def test_main_missing_db_returns_1(tmp_path: Path) -> None:
         main(["--db", str(tmp_path / "nope.duckdb"), "--dest", str(tmp_path / "b")])
         == 1
     )
+
+
+class _LockedConn:
+    """Fails ATTACH with a lock error ``failures`` times, then succeeds."""
+
+    def __init__(
+        self, failures: int, message: str = "Could not set lock on file"
+    ) -> None:
+        self.failures = failures
+        self.message = message
+        self.calls = 0
+
+    def execute(self, sql: str) -> None:
+        self.calls += 1
+        if self.calls <= self.failures:
+            raise duckdb.IOException(self.message)
+
+
+@pytest.mark.unit
+def test_attach_retries_on_lock() -> None:
+    conn = _LockedConn(failures=2)
+    sleeps: list[float] = []
+    _attach_source(conn, Path("/x.duckdb"), retries=3, backoff=5.0, sleep=sleeps.append)
+    assert conn.calls == 3
+    assert sleeps == [5.0, 10.0]
+
+
+@pytest.mark.unit
+def test_attach_gives_up_after_retries() -> None:
+    conn = _LockedConn(failures=10)
+    with pytest.raises(duckdb.IOException):
+        _attach_source(
+            conn, Path("/x.duckdb"), retries=2, backoff=0, sleep=lambda _: None
+        )
+    assert conn.calls == 3
+
+
+@pytest.mark.unit
+def test_attach_other_io_error_not_retried() -> None:
+    conn = _LockedConn(failures=1, message="Permission denied")
+    with pytest.raises(duckdb.IOException):
+        _attach_source(
+            conn, Path("/x.duckdb"), retries=3, backoff=0, sleep=lambda _: None
+        )
+    assert conn.calls == 1
+
+
+@pytest.mark.unit
+def test_main_duckdb_error_returns_1(
+    src_db: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def locked(*args, **kwargs):
+        raise duckdb.IOException("Could not set lock on file")
+
+    monkeypatch.setattr(backup_duckdb, "backup", locked)
+    assert main(["--db", str(src_db), "--dest", str(tmp_path / "b")]) == 1
