@@ -257,6 +257,17 @@ if [ -e scripts/tests/test-guard-hooks.sh ]; then
   fi
 fi
 
+# Self-test for the permissions.deny entries (#1710): credentials stay unreadable
+# and the files that decide what passes stay out of Claude's Edit/Write reach.
+if [ -e scripts/tests/test-settings-deny.sh ]; then
+  if bash scripts/tests/test-settings-deny.sh; then
+    echo "ok (script test): settings-deny"
+  else
+    echo "FAIL (script test): settings-deny" >&2
+    status=1
+  fi
+fi
+
 # Self-test for the owner-approved merge gate (#1705): issue-event fixtures →
 # approved / not approved, including removal-after-push and other actors.
 if [ -e scripts/tests/test-owner-gate.sh ]; then

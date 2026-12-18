@@ -1,4 +1,20 @@
 {
+  "permissions": {
+    "deny": [
+      "Read(/.env)",
+      "Read(**/.env)",
+      "Read(**/.env.local)",
+      "Read(**/.env.*.local)",
+      "Read(~/.garth/**)",
+      "Edit(/.claude/hooks/**)",
+      "Edit(/.claude/settings.json)",
+      "Edit(/.claude/settings.local.json)",
+      "Edit(/.github/workflows/**)",
+      "Edit(/.github/CODEOWNERS)",
+      "Edit(/scripts/ci-check.sh)",
+      "Edit(/scripts/owner-gate.sh)"
+    ]
+  },
   "hooks": {
     "SessionStart": [
       {
