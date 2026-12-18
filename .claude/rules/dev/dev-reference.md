@@ -72,8 +72,8 @@ Skip: Design セクションなし、Issue番号不明、dry-run時。
 
 ## 2. Git & Branching
 
-- **Serena**: シンボルの定義・参照・構造を追う調査は `mcp__serena__activate_project()` から始める（ファイル名・テキスト検索は Glob/Grep で足りる。`explore-agent-serena.md`）
-- **Stale recovery**: Serena → activate、garmin-db → `reload_server()`、それでもダメなら `/mcp`
+- **コード調査**: Glob / Grep / Read（ローカルとクラウドで同じ）。型・import エラーは `ruff` / `mypy`、フロントエンドは `tsc` で確かめる
+- **Stale recovery**: garmin-db → `reload_server()`、それでもダメなら `/mcp`
 - **全変更**: Issue → Plan → Worktree → PR（branch protection により Worktree + PR は必須。Issue は skip レベルの docs/rules 変更のみ省略可, §1）
 - **Planning**: main branch (read-only)
 - **PR**: 1 PR = 1 Sub-issue、title は Conventional Commits、body に `Closes #{issue}`。git の原則・正典コマンド・マージ方式は `git.md` が正本

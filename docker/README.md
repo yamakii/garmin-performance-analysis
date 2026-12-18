@@ -42,7 +42,7 @@ rate-limit fail-closed mode) is gone — `github.com` is simply an allowlisted n
 This container is where you deliberately loosen the leash. Two compromise vectors
 are assumed realistic:
 
-- **Supply chain** — `uv sync` (PyPI), `npm`, `uvx serena` (unpinned git), apt:
+- **Supply chain** — `uv sync` (PyPI), `npm`, apt:
   any dependency can run code at install/import time as the `claude` user and read
   whatever is mounted.
 - **Prompt injection** — agents read web pages, issues, PRs and file contents; a

@@ -85,6 +85,23 @@ uv run --directory <worktree> bash scripts/ci-check.sh
 
 = whole-package の `ruff` + `black --check` + `mypy` + `pytest -m "unit or integration" --cov-fail-under=60` + doc-guard、`packages/garmin-web/` 変更時は web-backend / web-frontend も。fresh worktree の dev 依存は ci-check.sh が自分で sync する。反復時は `--unit-only`。exit 非 0 は FAIL（失敗ステップ・テスト名を記録）。
 
+### 実データの無い環境の L1（クラウドセッション）: マージ後確認で代える
+
+クラウドセッション（Claude Code on the web）には `data/` も Garmin の認証情報も無く、リモート garmin-db は
+ホストの main checkout で動くため**未マージのコードを実データで呼べない**。この環境では L1 を次で代える
+（オーナー判断 2026-12-18, #1697）。
+
+- **判定**: `uv run --directory <worktree>/packages/garmin-mcp-server python -c "import os; from garmin_mcp.utils.paths import get_default_db_path as p; print(os.path.exists(p()))"` が `False`
+- **pre-merge**: L2（`ci-check.sh` exit 0）を回す。加えてリモート garmin-db の `query_db` で
+  `verification_activity_id` の期待値（変更ツールが返すはずの主要な数値）を作り、PR の `## Verification` に書く
+- **マージ**: ゲートは L2 PASS + `ci-guard` success + mergeable（§6）。validation-agent はこの場合 `warning`
+  を返すので Workflow は escalate する。受けたメインセッションが本節の手順でマージしてよい
+- **post-merge（必須の追跡義務）**: オーナーにホストで main 同期 + `bash scripts/remote-mcp.sh restart` を依頼し、
+  反映の連絡を受けたらリモート garmin-db で変更ツールを `verification_activity_id` で呼び、期待値と §3 L1 の
+  判定（非 null・型・値範囲）で確かめる。マージの報告には「L1 マージ後確認 未了」と明記し、未了の間は同じ
+  ツールへ変更を重ねない。不合格なら revert
+- 変更ツールが `remote=True` でない（リモートから呼べない）ときは、ローカルセッションで §3 L1 を実行するまで未了
+
 ## 4. L3: analyst agent 定義の変更
 
 agent 定義は本文ごとセッション開始時に登録され、セッション途中の変更は spawn に反映されない（#742 で実証）。したがって **pre-merge に同一セッションで挙動検証することは不可能**で、手順は次の 3 段だけ:
@@ -124,7 +141,7 @@ L3 検証基準:
 2. PR が `mergeable=false`（コンフリクト）のときだけ `git.md` §2 の手順で merge 取り込み → push し直す。
 3. `gh api` で PR 作成（`github-cli.md` の対応表。body に `Closes #{issue}` と `## Verification`）。
 4. `bash scripts/wait-for-ci.sh <PR> --timeout 900` を**フォアグラウンドで 1 回**（Bash timeout 960000 ms 以上）。サブエージェント / Workflow 内では `run_in_background` / Monitor / `pgrep` / `kill` / `sleep` ループを使わない（`kill` 系は ask ルールで止まる）。メインセッションは `run_in_background` 可。exit 3 のときだけ `gh api` の check-runs で数回ポーリング。
-5. **auto-merge ゲート**: 検証 PASS（L1/L2、または skip のレビュー、または L3 の diff レビュー）+ `ci-guard` success + mergeable。満たせば `gh api -X PUT repos/yamakii/garmin-performance-analysis/pulls/N/merge -f merge_method=merge`。
+5. **auto-merge ゲート**: 検証 PASS（L1/L2、または skip のレビュー、または L3 の diff レビュー、または実データの無い環境の L1 では L2 PASS — §3 末尾、マージ後確認が追跡義務）+ `ci-guard` success + mergeable。満たせば `gh api -X PUT repos/yamakii/garmin-performance-analysis/pulls/N/merge -f merge_method=merge`。
    **恒久承認（2026-08-09, #886）**: このゲートを満たす PR は PR ごとの確認なしにマージしてよい。背景ジョブ・非対話セッションにも適用。承認は PR のマージのみで、main への直接 push・force push・下記例外は対象外。
 6. **例外は人間ゲート**: 検証 FAIL / 内容チェック WARNING / CI 失敗 / コンフリクト。auto-merge せず PR URL と理由を報告する。`.claude/workflows` `.claude/hooks` は `meta-checks` がゲートするので green なら auto-merge。
 7. マージ後: ローカル main を同期し（`git.md` §2）、`bash scripts/cleanup-merged-worktrees.sh` で残留を掃除する。MCP サーバコードを変えたときは `mcp__garmin-db__reload_server()`（スキーマ形変更のみ `/mcp` 再接続）。

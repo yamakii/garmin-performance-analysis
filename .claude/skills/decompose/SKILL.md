@@ -2,7 +2,7 @@
 name: decompose
 description: Decompose a large development task into an Epic plus implementable sub-issues on GitHub. Use when a dev task is big enough to need splitting into multiple coordinated GitHub issues (e.g. リファクタリング全体・新機能の段階実装). Argument is the task description.
 argument-hint: <task description>
-allowed-tools: Bash, Read, Glob, Grep, mcp__serena__activate_project, mcp__serena__find_symbol, mcp__serena__get_symbols_overview, mcp__serena__find_referencing_symbols, mcp__serena__search_for_pattern, mcp__serena__read_file, mcp__serena__list_dir, Write, AskUserQuestion
+allowed-tools: Bash, Read, Glob, Grep, Write, AskUserQuestion
 ---
 
 # /decompose — Task Decomposition into GitHub Issues
@@ -15,15 +15,9 @@ $ARGUMENTS — タスクの説明（日本語 or 英語）。例: "ingestパイ�
 
 ## Steps
 
-### Step 1: Serena 活性化
+### Step 1: コードベース調査
 
-```
-mcp__serena__activate_project(<リポジトリルートの絶対パス>)  # checkout 位置は環境依存（sandbox では /workspace）
-```
-
-### Step 2: コードベース調査
-
-Serena のシンボル検索・参照検索で関連コードと依存を洗い出し、影響範囲と変更の複雑さを評価する。
+`Grep` / `Glob` / `Read` で関連コードと依存（定義・呼び出し元・import）を洗い出し、影響範囲と変更の複雑さを評価する。
 
 **Test Plan 作成時のルール:**
 - Design Interface に記載した各関数・メソッドに対して最低1ケース
@@ -33,14 +27,14 @@ Serena のシンボル検索・参照検索で関連コードと依存を洗い�
 - `[marker]` は `@pytest.mark.*` に直結（unit/integration/performance）
 - `--` の左 = Given/When (setup)、`→` の右 = Then (assertion)
 
-### Step 3: 分解判定
+### Step 2: 分解判定
 
 調査結果から規模を判定:
 
 - **小さいタスク** (1-2ファイル変更、明確なスコープ): 単発 Issue を作成（epicラベルなし）
 - **大きいタスク** (3+ファイル、複数の独立した作業単位): Epic + Sub-issues に分解
 
-### Step 4: 分解案の提示
+### Step 3: 分解案の提示
 
 ユーザーに以下を提示し、AskUserQuestion で承認を得る:
 
@@ -63,14 +57,14 @@ Serena のシンボル検索・参照検索で関連コードと依存を洗い�
 この分解で進めますか？
 ```
 
-### Step 5: GitHub Issues 作成
+### Step 4: GitHub Issues 作成
 
 承認後、`gh api`（`.claude/rules/dev/github-cli.md`）で Issues を一括作成する。本文は scratchpad にファイルとして書き、`-F body=@<file>` で渡す:
 
-#### 5a: Epic Issue 作成
+#### 4a: Epic Issue 作成
 
 > **checkbox を使わない。** sub-issue の open/closed state は GitHub のネイティブ sub-issue
-> リンク（Step 5c でリンク）が issue state から自動集計するため、本文 checkbox は state を
+> リンク（Step 4c でリンク）が issue state から自動集計するため、本文 checkbox は state を
 > 二重管理して必ず drift する（#516）。本文には **state を持たないプレーン参照リスト**のみ置く。
 
 ```bash
@@ -98,7 +92,7 @@ gh api repos/yamakii/garmin-performance-analysis/issues -f title='{Epic タイ�
 {コードベース調査で得た背景情報}
 ````
 
-#### 5b: Sub-issue Issues 作成
+#### 4b: Sub-issue Issues 作成
 
 各 Sub-issue を作成:
 
@@ -144,7 +138,7 @@ Part of #{Epic番号}: {Epic タイトル}
 > `## Merge gate` 節を書いた Issue は、`/implement` が検証・CI の通過後も auto-merge せずメインセッションに
 > escalate する（#1425）。条件が無い Issue では節ごと削除する（空の節は無視される）。
 
-#### 5c: ネイティブ sub-issue リンク + Epic 本文の参照更新
+#### 4c: ネイティブ sub-issue リンク + Epic 本文の参照更新
 
 Sub-issues の番号が確定したら、**各 sub-issue を GitHub のネイティブ sub-issue として
 Epic にリンク**する（checkbox の更新はしない）。これで Epic の "X of Y completed" が
@@ -181,7 +175,7 @@ gh api -X PATCH repos/yamakii/garmin-performance-analysis/issues/{Epic番号} -F
 #51 → #52 → ...
 ````
 
-### Step 6: 結果報告
+### Step 5: 結果報告
 
 ```
 Issues created:

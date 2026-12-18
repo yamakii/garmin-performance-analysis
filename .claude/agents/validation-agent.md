@@ -21,6 +21,18 @@ worktree コードの検証は **インプロセス import（subprocess 経由�
 
 ## 検証レベル
 
+### 実データが無いとき（クラウドセッション）
+
+最初に DB の有無を確かめる:
+
+```bash
+uv run --directory <worktree>/packages/garmin-mcp-server python -c "import os; from garmin_mcp.utils.paths import get_default_db_path as p; print(os.path.exists(p()))"
+```
+
+`False` なら L1 の値検証（下の Step 2〜3）は行わない。L2 の `ci-check.sh` だけを回し、exit 0 なら
+**WARNING** を返す（details: 「L1 実データ未検証: マージ後確認（worktree-validation-protocol.md §3 末尾）」）。
+exit 非 0 なら FAIL。L1 manifest でも同じく `ci-check.sh` を回す。
+
 ### L1: In-process Check（reload なし）
 
 worktree コードを **subprocess でインプロセス import** し、変更ツールの下層関数を直接呼び出して値を検証する。live MCP サーバの reload は行わない。
@@ -98,6 +110,7 @@ L2 は L1（in-process import check）に加え、**CI と対称な品質ゲー�
 
 - **L1**: 非 null・型一致・値範囲・`json.dumps` 可・exit 0 のどれかが欠ければ FAIL（import エラーを含む）
 - **L2**: L1 に加えて `ci-check.sh` が非 0 なら FAIL（integration も ci-check.sh が回す）
+- **実データが無いとき**: `ci-check.sh` exit 0 なら WARNING（L1 未検証・マージ後確認）、非 0 なら FAIL
 
 ## 出力
 

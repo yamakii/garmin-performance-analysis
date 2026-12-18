@@ -36,7 +36,7 @@ ENV TZ="${TZ}"
 #                             no init script trying to start a service at build time.
 #  dnsutils                 : `dig` for the firewall self-check + sandbox-smoke.sh
 #  jq                       : sandbox-smoke.sh JSON checks
-#  git/curl/ca-certificates : tooling + `uvx serena` (installs from git)
+#  git/curl/ca-certificates : tooling
 #  gh                       : `gh api` for every GitHub call (.claude/rules/dev/github-cli.md);
 #                             authenticates from the GITHUB_TOKEN docker/run.sh passes in
 # The `dnsmasq` system user is what the resolver drops to; iptables matches its uid

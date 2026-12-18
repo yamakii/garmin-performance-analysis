@@ -212,7 +212,7 @@ const results = await pipeline(
     agent(
       `あなたは developer エージェントです。Issue #${issue.number}（${issue.title}）を実装してください。\n\n` +
         `1. gh api ${repoPath()}/issues/${issue.number} --jq .body で設計を読む。\n` +
-        `2. .claude/agents/developer.md のフローに従い、worktree 内で実装 + unit/integration テスト + ruff + (変更ファイルへ) get_diagnostics_for_file。\n` +
+        `2. .claude/agents/developer.md のフローに従い、worktree 内で実装 + unit/integration テスト + (変更ファイルへ) ruff / mypy。\n` +
         `3. Conventional Commits で commit（"Closes #${issue.number}" を含む）。**push はしない**。\n\n` +
         `重要: manifest を /tmp に書かず、**この呼び出しの構造化出力として返す**こと（schema 準拠）。` +
         `worktree_path はこの worktree の絶対パス、branch は作成したブランチ名、commit_hash は HEAD の短縮 SHA。` +
