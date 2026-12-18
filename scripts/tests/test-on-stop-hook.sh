@@ -86,5 +86,24 @@ out="$(echo 'not json' | env CLAUDE_PROJECT_DIR="$proj" CLAUDE_CODE_REMOTE= bash
 if [ "$rc" -eq 2 ]; then echo "  ok: test_stop_malformed_input_still_checks"
 else fail "test_stop_malformed_input_still_checks: rc=$rc"; fi
 
+# test_stop_passes_failure_summary_not_tail — a long success log after the failure
+# must not push the cause out of what Claude reads
+cat >"$proj/scripts/check.sh" <<'STUB'
+#!/bin/bash
+echo "== check.sh: ci-check --unit-only"
+echo "x.py:1:8: F401 unused"
+echo "== check.sh: check-claude-scripts"
+for i in $(seq 1 300); do echo "ok (hook): $i"; done
+echo "== check.sh: failure summary"
+echo "check.sh: FAILED: ci-check --unit-only"
+echo "x.py:1:8: F401 unused"
+exit 1
+STUB
+run_hook s-summary
+if [ "$rc" -eq 2 ] && grep -q "FAILED: ci-check --unit-only" "$tmp/err" && grep -q F401 "$tmp/err" \
+  && ! grep -q "ok (hook): 300" "$tmp/err"; then
+  echo "  ok: test_stop_passes_failure_summary_not_tail"
+else fail "test_stop_passes_failure_summary_not_tail: rc=$rc"; fi
+
 if [ "$failures" -ne 0 ]; then echo "test-on-stop-hook: $failures failure(s)" >&2; exit 1; fi
 echo "All on-stop hook tests passed"

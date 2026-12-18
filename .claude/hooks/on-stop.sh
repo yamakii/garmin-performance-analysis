@@ -76,7 +76,14 @@ echo "$tries" >"$tries_file"
 {
   echo "scripts/check.sh が失敗しました（${tries}/${MAX_TRIES} 回目）。直してから終えてください。"
   echo "チェック自体が間違っている、または到達できない場合は、回避せずに何が阻んでいるかを書いてください。"
-  echo "--- check.sh の出力（末尾） ---"
-  printf '%s\n' "$out" | tail -n "$TAIL_LINES" | tail -c "$TAIL_CHARS"
+  echo "--- check.sh の失敗要約（無ければ出力の末尾） ---"
+  # check.sh ends a failed run with a summary of the failed steps and their error
+  # lines; pass that section (from its marker) rather than the raw tail, which can
+  # be another step's success log.
+  if grep -q '^== check.sh: failure summary' <<<"$out"; then
+    printf '%s\n' "$out" | sed -n '/^== check.sh: failure summary/,$p' | head -n "$TAIL_LINES" | head -c "$TAIL_CHARS"
+  else
+    printf '%s\n' "$out" | tail -n "$TAIL_LINES" | tail -c "$TAIL_CHARS"
+  fi
 } >&2
 exit 2
