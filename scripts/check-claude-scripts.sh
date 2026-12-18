@@ -257,6 +257,17 @@ if [ -e scripts/tests/test-guard-hooks.sh ]; then
   fi
 fi
 
+# Self-test for the owner-approved merge gate (#1705): issue-event fixtures →
+# approved / not approved, including removal-after-push and other actors.
+if [ -e scripts/tests/test-owner-gate.sh ]; then
+  if bash scripts/tests/test-owner-gate.sh; then
+    echo "ok (script test): owner-gate"
+  else
+    echo "FAIL (script test): owner-gate" >&2
+    status=1
+  fi
+fi
+
 # Behavioral self-test for the per-checkout uv venv mapping (#1047): the pure
 # helpers in docker/lib/uv-venv.sh and the /usr/local/bin/uv wrapper, run with
 # temp git repos and a fake real `uv` so no environment is ever synced.

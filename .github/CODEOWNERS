@@ -1,2 +1,16 @@
 # Code changes require PR + review
 /packages/ @yamakii
+
+# High-risk paths: what decides a PR passes, or runs with privileges (#1705).
+# Keep in step with the `risky` filter in .github/workflows/ci.yml, which is what
+# actually gates them (owner-gate needs @yamakii's `owner-approved` label).
+/.claude/settings*.json @yamakii
+/.claude/hooks/ @yamakii
+/.claude/workflows/ @yamakii
+/.github/ @yamakii
+/scripts/ci-check.sh @yamakii
+/scripts/owner-gate.sh @yamakii
+/docker/ @yamakii
+/pyproject.toml @yamakii
+/uv.lock @yamakii
+/REVIEW.md @yamakii
