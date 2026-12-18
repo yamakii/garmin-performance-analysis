@@ -127,3 +127,4 @@ For the dev server (auto-reload + Vite) and the full API reference, see
 - **Schema reference** → `docs/spec/duckdb_schema_mapping.md`
 - **Web app** → `docs/garmin-web.md`
 - **Development** → `CLAUDE.md` + `.claude/rules/`
+- **Safety settings for Claude Code** (sandbox, auto mode, what the repo enforces) → `docs/claude-code-safety.md`
