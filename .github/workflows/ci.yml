@@ -7,6 +7,8 @@ permissions:
 on:
   pull_request:
     branches: [main]
+    # labeled / unlabeled re-evaluate owner-gate when the owner approves (#1705)
+    types: [opened, synchronize, reopened, labeled, unlabeled]
   push:
     branches: [main]
 
@@ -25,6 +27,7 @@ jobs:
       web: ${{ steps.filter.outputs.web }}
       meta: ${{ steps.filter.outputs.meta }}
       docker: ${{ steps.filter.outputs.docker }}
+      risky: ${{ steps.filter.outputs.risky }}
     steps:
       - uses: actions/checkout@v7
       - uses: dorny/paths-filter@v4
@@ -73,6 +76,24 @@ jobs:
             docker:
               - 'docker/**'
               - '.github/workflows/**'
+            # Paths that decide what passes or what runs with privileges. A PR
+            # touching them needs the owner's `owner-approved` label (owner-gate,
+            # #1705): the session that wrote a change must not be the one that
+            # decides it is safe to merge.
+            risky:
+              - '.claude/settings*.json'
+              - '.claude/hooks/**'
+              - '.claude/workflows/**'
+              - '.github/**'
+              - 'scripts/ci-check.sh'
+              - 'scripts/owner-gate.sh'
+              - 'docker/**'
+              - 'pyproject.toml'
+              - 'uv.lock'
+              - 'packages/*/pyproject.toml'
+              - 'packages/garmin-web/frontend/package*.json'
+              - 'packages/garmin-mcp-server/src/garmin_mcp/database/migrations/**'
+              - 'REVIEW.md'
 
   lint-and-test:
     needs: changes
@@ -264,13 +285,69 @@ jobs:
             --security-opt no-new-privileges \
             garmin-claude-sandbox:ci sandbox-smoke.sh
 
+  # owner-gate (#1705): a PR touching `risky` paths passes only while it carries
+  # an `owner-approved` label added by the repository owner. A new push removes
+  # the label, so the approval always covers the current head. Dependabot PRs are
+  # exempt (they only bump versions, and dependabot-auto-merge.yml already keeps
+  # majors for a human). Runs on every PR event so ci-guard can read its result.
+  owner-gate:
+    needs: changes
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write          # remove the label on a new push
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check owner approval
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RISKY: ${{ needs.changes.outputs.risky }}
+          ACTION: ${{ github.event.action }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+          OWNER: ${{ github.repository_owner }}
+          PR: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+        run: |
+          if [ "$RISKY" != "true" ]; then
+            echo "No high-risk paths changed — owner approval not needed"
+            exit 0
+          fi
+          if [ "$AUTHOR" = "dependabot[bot]" ]; then
+            echo "Dependabot PR — exempt (majors are held by dependabot-auto-merge.yml)"
+            exit 0
+          fi
+          if [ "$ACTION" = "synchronize" ]; then
+            gh api -X DELETE "repos/$REPO/issues/$PR/labels/owner-approved" >/dev/null 2>&1 || true
+            echo "::error::New push on a high-risk PR — owner-approved was cleared. $OWNER must review the new head and add the label again."
+            exit 1
+          fi
+          : > events.json
+          page=1
+          while :; do
+            gh api "repos/$REPO/issues/$PR/events?per_page=100&page=$page" > page.json
+            [ "$(jq length page.json)" -eq 0 ] && break
+            cat page.json >> events.json
+            page=$((page + 1))
+          done
+          jq -s 'add // []' events.json > all-events.json
+          if ! bash scripts/owner-gate.sh all-events.json "$OWNER"; then
+            echo "::error::This PR touches high-risk paths (hooks, settings, CI, docker, dependency manifests, migrations). $OWNER must review it and add the owner-approved label."
+            exit 1
+          fi
+
   ci-guard:
-    needs: [changes, lint-and-test, docs-guard, web-backend, web-frontend, meta-checks, docker-build]
+    needs: [changes, lint-and-test, docs-guard, web-backend, web-frontend, meta-checks, docker-build, owner-gate]
     if: always()
     runs-on: ubuntu-latest
     steps:
       - name: Check CI result
         run: |
+          if [ "${{ github.event_name }}" == "pull_request" ] && [ "${{ needs.owner-gate.result }}" != "success" ]; then
+            echo "owner-gate failed: high-risk paths need the owner's owner-approved label"
+            exit 1
+          fi
           if [ "${{ needs.changes.outputs.code }}" == "false" ] && [ "${{ needs.changes.outputs.docs }}" == "false" ] && [ "${{ needs.changes.outputs.web }}" == "false" ] && [ "${{ needs.changes.outputs.meta }}" == "false" ] && [ "${{ needs.changes.outputs.docker }}" == "false" ]; then
             echo "No code/doc/meta/docker changes — skipping CI"
             exit 0
