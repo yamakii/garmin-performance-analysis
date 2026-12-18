@@ -14,7 +14,7 @@ paths:
 ## 1. Project Workflow
 
 - コードを変える開発タスクは Issue（Design + Test Plan）を作ってから実装する。設計が PR より先に残り、スレッドとレビューが Issue を基準にできるため
-- skip レベルの例外（#1051）: 変更が `.claude/rules/` `.claude/skills/` `docs/` `CLAUDE.md` だけ（`packages/` `scripts/` `docker/` `.github/` `.claude/agents/` `.claude/hooks/` `.claude/workflows/` を含まない）なら Issue は不要。Worktree + PR は変わらず要る（`main` は PR 経由でしか変わらない。skip レベルで省略できるのは Issue だけ）。PR 本文に Background / Change / Verification を書き、PR を設計記録にする。lessons.md の昇格もこの例外に入る
+- skip レベルの例外（#1051）: 変更が `.claude/rules/` `.claude/skills/` `docs/` `CLAUDE.md` だけ（`packages/` `scripts/` `docker/` `.github/` `.claude/agents/` `.claude/hooks/` `.claude/workflows/` を含まない）なら Issue は不要。Worktree + PR は変わらず要る（`main` は PR 経由でしか変わらない。skip レベルで省略できるのは Issue だけ）。PR 本文に Background / Change / Verification を書き、PR を設計記録にする
 - プランの要否と重さは `dev-flow.md` §1 が正本（`design-approved` の Issue はそれ自体がプラン / 条件に当たれば plan mode で承認 / それ以外は短い計画）
 - 軽量プラン構造:
   ```

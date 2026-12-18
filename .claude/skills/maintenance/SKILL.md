@@ -15,6 +15,15 @@ routine bumps by itself. This skill is the **catch-all pass** for what automatio
 audit the current state, apply everything that is safe, and hand the human a short list of
 decisions (majors, upper-bound pins, runtime versions).
 
+## What runs by itself
+
+| 経路 | トリガー | 役割 |
+|------|----------|------|
+| Dependabot (`.github/dependabot.yml`) | 毎週月曜 09:00 JST（actions/docker は月次） | uv / npm / GitHub Actions / Docker の更新 PR。minor+patch は ecosystem ごとに1 PR にグループ化、major は個別 PR |
+| `dependabot-auto-merge.yml` | Dependabot PR 作成時 | minor/patch PR に GitHub auto-merge を有効化（`ci-guard` green で自動マージ）。major と **update-type 不明**はコメントのみ（条件は許可リスト形式で fail-closed、#1112） |
+| `security-audit.yml` | 毎週月曜 + lockfile 変更 PR + 手動 | `pip-audit`（uv.lock、PyPI advisory DB と OSV の 2 サービス）+ `npm audit --audit-level=high`。検出時は `security-audit` ラベルの Issue を自動起票/更新 |
+| `/maintenance` skill | 人間 or 定期ルーチンが起動 | 上記で拾えない残り（major の判断材料整理、pre-commit rev 同期、上限ピンの見直し）を1セッションで処理 |
+
 ## Step 1 — Sync and audit (read-only)
 
 1. Sync local main per `.claude/rules/dev/git.md` §2 (quiet fetch + ff-only).
@@ -85,7 +94,7 @@ Push with the canonical form in `git.md` §2 (inline `GITHUB_TOKEN` credential h
 origin/main), create the PR with `gh api repos/yamakii/garmin-performance-analysis/pulls` (`Closes #<issue>` and a `## Verification` section
 (ci-check exit 0, pip-audit 0, npm audit 0). Wait for `ci-guard` with `bash scripts/wait-for-ci.sh <PR> --timeout 900`
 (exit 3 only → poll the check-runs with `gh api`, as in `ship-pr/SKILL.md`). Merge via `gh api -X PUT repos/yamakii/garmin-performance-analysis/pulls/N/merge -f merge_method=merge` when ci-guard = success and
-mergeable (permanent approval #886 — L2 PASS + ci-guard green). Any other state → report, do not merge. After merge: sync local main (`git.md` §2) → `bash scripts/cleanup-merged-worktrees.sh`.
+mergeable (permanent approval #886, `dev-flow.md` §4). Any other state → report, do not merge. After merge: sync local main (`git.md` §2) → `bash scripts/cleanup-merged-worktrees.sh`.
 
 ## Step 6 — Report
 

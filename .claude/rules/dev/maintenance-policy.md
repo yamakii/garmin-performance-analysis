@@ -10,16 +10,7 @@ paths:
 
 # Maintenance Policy（依存更新・セキュリティ）
 
-継続メンテナンスの仕組みと判断基準。運用ランブックは `docs/maintenance.md`、実行手順は `/maintenance` skill。
-
-## 仕組み（自動で回る部分）
-
-| 経路 | トリガー | 役割 |
-|------|----------|------|
-| Dependabot (`.github/dependabot.yml`) | 毎週月曜 09:00 JST（actions/docker は月次） | uv / npm / GitHub Actions / Docker の更新 PR。minor+patch は ecosystem ごとに1 PR にグループ化、major は個別 PR |
-| `dependabot-auto-merge.yml` | Dependabot PR 作成時 | minor/patch PR に GitHub auto-merge を有効化（`ci-guard` green で自動マージ）。major と **update-type 不明**はコメントのみ（条件は許可リスト形式で fail-closed、#1112） |
-| `security-audit.yml` | 毎週月曜 + lockfile 変更 PR + 手動 | `pip-audit`（uv.lock、PyPI advisory DB と OSV の 2 サービス）+ `npm audit --audit-level=high`。検出時は `security-audit` ラベルの Issue を自動起票/更新 |
-| `/maintenance` skill | 人間 or 定期ルーチンが起動 | 上記で拾えない残り（major の判断材料整理、pre-commit rev 同期、上限ピンの見直し）を1セッションで処理 |
+依存更新とセキュリティの判断基準。自動で回る仕組みと実行手順は `/maintenance` skill、運用ランブックは `docs/maintenance.md`。
 
 ## 判断基準
 
@@ -44,10 +35,3 @@ SIGKILL は解消済み。故障の無い改良は churn にしかならない�
 
 spike / 探索的な hardening は起こさない。提案したくなったら Issue に「観測した故障」を書いて止める。
 `docker-build` job と `sandbox-smoke.sh` は残すので、凍結によって回帰検知が減ることはない。
-
-## 実行時の注意（sandbox / worktree）
-
-- sandbox の `uv` は wrapper（`docker/uv-wrapper.sh` + `docker/lib/uv-venv.sh`）で、**checkout × package ごとに別の venv** を `/home/claude/uv-venvs/` 下に割り当てる（#1047）。`ci-check.sh` も同じ helper を使う。全体共通の `UV_PROJECT_ENVIRONMENT` を image や `.envrc` に置かないこと（置くと旧来の共有 venv 事故に戻る）。web と server の sync を並列に走らせても互いの extras は消えない
-- `uv lock --upgrade` は pyproject の制約内で最新に上げる。制約が `>=` のみのパッケージは major も上がるため、差分の `Update x vA -> vB` を必ず目視し major を分離判断する
-- pre-commit の `ruff-pre-commit` / `black` rev は uv.lock の ruff / black と同じバージョンに揃える（ローカル pre-commit と CI の lint 結果を一致させるため）
-- 変更後の検証は `scripts/ci-check.sh` exit 0 が完了条件。lockfile-only の PR でも CI は `uv.lock` をフィルタに含めているため lint-and-test が走る

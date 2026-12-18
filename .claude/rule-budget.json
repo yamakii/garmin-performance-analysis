@@ -1,5 +1,5 @@
 {
-  "_doc": "Size of the text that shapes the coach, watched as a signal (Epic #1544, #1666). `uv run python -m garmin_mcp.scripts.rule_budget` prints each layer against the size at the last review; growth past slack_bytes is a REVIEW notice to look for rules that have piled up, not a gate. Never reword to fit the number. Reset after a review with `--write` (.claude/rules/dev/coach-incident-protocol.md).",
+  "_doc": "Size of the text that shapes the coach, watched as a signal (Epic #1544, #1666). `uv run python -m garmin_mcp.scripts.rule_budget` prints each layer against the size at the last review; growth past slack_bytes is a REVIEW notice to look for rules that have piled up, not a gate. Never reword to fit the number. Reset after a review with `--write` (.claude/rules/dev/coach-incident-protocol.md). dev_rules covers .claude/rules/dev/ (path-scoped dev rules, aim about 30 KB after round 2, #1749); list a new dev rule file there when you add one.",
   "slack_bytes": 1024,
   "layers": {
     "always_loaded": {
@@ -32,6 +32,21 @@
         ".claude/skills/set-goal/SKILL.md"
       ],
       "reference_bytes": 65712
+    },
+    "dev_rules": {
+      "kind": "files",
+      "paths": [
+        ".claude/rules/dev/coach-incident-protocol.md",
+        ".claude/rules/dev/dev-flow.md",
+        ".claude/rules/dev/dev-reference.md",
+        ".claude/rules/dev/git.md",
+        ".claude/rules/dev/github-cli.md",
+        ".claude/rules/dev/maintenance-policy.md",
+        ".claude/rules/dev/workflow-model-gate.md",
+        ".claude/rules/dev/workflow-orchestration.md",
+        ".claude/rules/dev/worktree-commands.md"
+      ],
+      "reference_bytes": 42826
     }
   }
 }
