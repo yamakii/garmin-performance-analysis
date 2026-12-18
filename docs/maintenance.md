@@ -156,6 +156,34 @@ editable install. Do not set a global `UV_PROJECT_ENVIRONMENT` in the image or
 in `.envrc`; an explicit value in the environment overrides the wrapper for that
 one command only.
 
+## DuckDB backups (#1708)
+
+The DuckDB file is not in git, and the coach reviews stored in it cannot be
+regenerated. The `guard-data-deletion.sh` hook only matches command text, so a
+snapshot taken by the host is the protection that does not depend on how a
+delete is phrased.
+
+```bash
+uv run --directory packages/garmin-mcp-server python -m garmin_mcp.scripts.backup_duckdb
+# options: --keep N (default 14), --dest DIR, --db PATH
+```
+
+Snapshots go to `$GARMIN_BACKUP_DIR` (default `~/garmin-backups`) as
+`YYYY-MM-DD/garmin_performance.duckdb`, outside `GARMIN_DATA_DIR` on purpose.
+The copy is taken from a read-only attach and checked table by table for equal
+row counts; a failed copy leaves nothing behind and exits 1.
+
+Run it daily on the host, for example with cron:
+
+```cron
+30 3 * * * cd /path/to/garmin-performance-analysis && /path/to/uv run --directory packages/garmin-mcp-server python -m garmin_mcp.scripts.backup_duckdb >> ~/garmin-backups/backup.log 2>&1
+```
+
+(on macOS a launchd agent with `StartCalendarInterval` works the same way).
+
+Restore: stop the MCP server and the web app, copy the snapshot over the
+database file, and start them again.
+
 ## Sandbox freeze
 
 The Docker sandbox (`docker/**`, `managed-settings.json`, the hooks that touch
