@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Self-test for the permissions.deny entries in .claude/settings.json (#1710).
 # The deny list keeps Claude from reading credentials and from rewriting what
-# decides a change passes (hooks, settings, CI, ci-check, owner-gate). Dropping
+# decides a change passes (hooks, settings, CI, ci-check, owner-gate, acceptance tests). Dropping
 # an entry is a weaker gate, so this fails when a required one goes missing.
 #
 # Usage: bash scripts/tests/test-settings-deny.sh [settings.json]   (run from repo root)
@@ -18,6 +18,7 @@ REQUIRED = [
     "Edit(/.claude/hooks/**)", "Edit(/.claude/settings.json)", "Edit(/.claude/settings.local.json)",
     "Edit(/.github/workflows/**)", "Edit(/.github/CODEOWNERS)",
     "Edit(/scripts/ci-check.sh)", "Edit(/scripts/owner-gate.sh)",
+    "Edit(/packages/garmin-mcp-server/tests/acceptance/**)",
 ]
 try:
     deny = json.load(open(sys.argv[1])).get("permissions", {}).get("deny", [])

@@ -91,7 +91,7 @@ look.
   work if a check fails. After three failures in a row it lets Claude stop and
   says so. Cloud sessions skip it; CI is the check there.
 - `owner-gate` in CI: a PR touching hooks, settings, CI, `docker/`, dependency
-  manifests or migrations merges only after you add `owner-approved` at its
+  manifests, migrations or the acceptance tests (`tests/acceptance/`) merges only after you add `owner-approved` at its
   current head. Claude acts with your GitHub token, so it cannot be told apart
   from you on GitHub; the label is yours to add.
 - Daily DuckDB snapshots outside the data directory: see

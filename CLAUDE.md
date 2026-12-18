@@ -87,7 +87,7 @@ Four things hold before any file is opened (the detailed rules below load once y
 - Code investigation uses Glob / Grep / Read, locally and in cloud sessions alike.
 - `.claude/settings.json` denies reading `.env` / `~/.garth` and editing the files that decide what
   passes (`.claude/hooks/`, `.claude/settings*.json`, `.github/workflows/`, `CODEOWNERS`,
-  `scripts/ci-check.sh`, `scripts/owner-gate.sh`). A change there is the owner's to make: propose the
+  `scripts/ci-check.sh`, `scripts/owner-gate.sh`, `packages/garmin-mcp-server/tests/acceptance/`). A change there is the owner's to make: propose the
   diff in the Issue or PR instead of working around the deny (#1710). Cloud threads do not load these
   rules, so the same holds there by instruction.
 - Python always runs through uv — `uv run --directory <checkout> python <script>` — including throwaway

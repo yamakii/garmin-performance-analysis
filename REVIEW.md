@@ -29,6 +29,11 @@ Report these, each with the file and line that shows it:
 - **The gates get weaker.** A change that makes a guard hook pass where it used
   to ask, drops a path from the `risky` filter in `ci.yml`, skips a test, or
   lets `ci-guard` pass when a job it needs was skipped or failed.
+- **An acceptance test gets weaker.** Any change under
+  `packages/garmin-mcp-server/tests/acceptance/` is read for whether it still
+  checks what it checked before: a loosened tolerance, a dropped assertion or
+  case, or an expected value moved to match new output is a finding unless the
+  linked Issue says the behaviour was meant to change.
 - **The change does not do what its Issue says.** Compare against the Design
   and Test Plan of the linked Issue; a Test Plan name with no test is a finding.
 
