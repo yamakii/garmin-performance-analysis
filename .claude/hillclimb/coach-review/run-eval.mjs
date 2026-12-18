@@ -23,9 +23,10 @@
 //
 // Structural properties (as in trend-narration):
 //   - parameterized by --variant / --model / --reps; rep-aware filenames + resume
-//   - reads _state.json, never writes it, except --approve-harness recording `harness_sha`
+//   - reads _state.json, never writes it
 //   - refuses to run when the harness (this file + _state.json.harness_paths) changed since
-//     the sha a human last approved
+//     the sha a human last approved; --approve-harness records that sha in the gitignored
+//     harness.local.json, because the hash covers the gitignored cases.local.json (#1701)
 //   - rows land as cases complete; failed attempts go to errors.jsonl with a failure class
 //   - jittered exponential backoff on transient errors; hard per-case wall-clock ceiling
 //   - served-model family check on the main model of the headless run
@@ -449,8 +450,16 @@ function usage() {
 
 // Harness integrity gate (see trend-narration/run-eval.mjs for the rationale):
 // sha256 over this file plus `_state.json.harness_paths`; refuse on mismatch
-// unless a human passes --approve-harness, which records the new sha.
-function checkHarness(statePath, st, approve) {
+// unless a human passes --approve-harness, which records the new sha in
+// `approvalPath` (harness.local.json, gitignored: the sha covers the
+// gitignored cases.local.json, so it differs per checkout, #1701).
+function readApprovedSha(approvalPath) {
+  if (!existsSync(approvalPath)) return null
+  try { return JSON.parse(readFileSync(approvalPath, 'utf8'))?.harness_sha ?? null }
+  catch (e) { console.error(`${approvalPath} is not valid JSON (${e?.message || e}) - treated as no approval`); return null }
+}
+
+export function checkHarness(approvalPath, st, approve) {
   const self = fileURLToPath(import.meta.url)
   const listed = Array.isArray(st.harness_paths) ? st.harness_paths.map(String) : []
   const paths = [...new Set([self, ...listed.map((p) => resolve(p))])].sort()
@@ -467,18 +476,18 @@ function checkHarness(statePath, st, approve) {
     hashed.push(relative(process.cwd(), p))
   }
   const sha = h.digest('hex')
-  if (st.harness_sha === sha) return
+  const approved = readApprovedSha(approvalPath)
+  if (approved === sha) return
   if (approve) {
-    st.harness_sha = sha
-    writeFileSync(statePath, JSON.stringify(st, null, 2) + '\n')
-    console.error(`harness approved: sha256 ${sha.slice(0, 12)} over ${hashed.length} file(s) recorded in ${statePath}`)
+    writeFileSync(approvalPath, JSON.stringify({ harness_sha: sha }, null, 2) + '\n')
+    console.error(`harness approved: sha256 ${sha.slice(0, 12)} over ${hashed.length} file(s) recorded in ${approvalPath}`)
     return
   }
-  if (st.harness_sha == null) {
-    console.error(`no approved harness sha in ${statePath} (computed ${sha.slice(0, 12)} over: ${hashed.join(', ')}).`)
+  if (approved == null) {
+    console.error(`no approved harness sha in ${approvalPath} (computed ${sha.slice(0, 12)} over: ${hashed.join(', ')}).`)
     console.error('Review the harness, then run once with --approve-harness to record it.')
   } else {
-    console.error(`harness changed since last approved run (files: ${hashed.join(', ')}); approved ${String(st.harness_sha).slice(0, 12)}, now ${sha.slice(0, 12)}.`)
+    console.error(`harness changed since last approved run (files: ${hashed.join(', ')}); approved ${String(approved).slice(0, 12)}, now ${sha.slice(0, 12)}.`)
     console.error('Re-run with --approve-harness after reviewing the diff.')
   }
   process.exit(2)
@@ -519,7 +528,7 @@ async function main() {
     try { st = JSON.parse(readFileSync(statePath, 'utf8')) || {} }
     catch (e) { console.error(`${statePath} exists but is not valid JSON (${e?.message || e}) - fix it before spending a pass`); process.exit(2) }
   }
-  checkHarness(statePath, st, args.approveHarness)
+  checkHarness(join(args.flow, 'harness.local.json'), st, args.approveHarness)
 
   const { cases: all, path: casesPath, synthetic } = loadCases(args.flow)
   const unknown = args.only.filter((id) => !all.some((c) => c.id === id))

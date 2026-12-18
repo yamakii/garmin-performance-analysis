@@ -2,10 +2,14 @@
 // runner (.claude/hillclimb/coach-review/run-eval.mjs, #1566). Synthetic data
 // only; the `claude` CLI is stubbed, so no model is called.
 import assert from 'node:assert/strict'
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { test } from 'node:test'
 import { deterministicChecks, judge, judgeUserPrompt, O2_MULTI_TURN } from '../../hillclimb/coach-review/grade.mjs'
 import {
   buildTurnArgs,
+  checkHarness,
   mergeTurnTranscripts,
   runSession,
   sumTurnResults,
@@ -134,4 +138,44 @@ test('test_forbid_regex_covers_every_turn', () => {
   const kase = conversation({ turns: ['x'], expect: { forbid_regex: ['完全に撤回'] } })
   assert.equal(deterministicChecks(kase, '最終回答', null, { answers: ['完全に撤回します', '最終回答'] }).forbid_regex_ok, false)
   assert.equal(deterministicChecks(kase, '最終回答', null, { answers: ['方針は維持', '最終回答'] }).forbid_regex_ok, true)
+})
+
+// ── checkHarness: approval lives in the gitignored harness.local.json (#1701) ──
+function harnessFixture() {
+  const dir = mkdtempSync(join(tmpdir(), 'coach-harness-'))
+  const tracked = join(dir, 'tracked.txt')
+  writeFileSync(tracked, 'harness input')
+  const statePath = join(dir, '_state.json')
+  const st = { harness_paths: [tracked] }
+  writeFileSync(statePath, JSON.stringify(st, null, 2) + '\n')
+  return { dir, statePath, st, approvalPath: join(dir, 'harness.local.json') }
+}
+
+function withExitTrap(fn) {
+  const realExit = process.exit
+  const realError = console.error
+  let code = null
+  process.exit = (c) => { code = c; throw new Error('exit') }
+  console.error = () => {}
+  try { fn() } catch (e) { if (e.message !== 'exit') throw e } finally { process.exit = realExit; console.error = realError }
+  return code
+}
+
+test('test_check_harness_approve_writes_local_file', () => {
+  const { statePath, st, approvalPath } = harnessFixture()
+  const before = readFileSync(statePath, 'utf8')
+  assert.equal(withExitTrap(() => checkHarness(approvalPath, st, true)), null)
+  assert.match(JSON.parse(readFileSync(approvalPath, 'utf8')).harness_sha, /^[0-9a-f]{64}$/)
+  assert.equal(readFileSync(statePath, 'utf8'), before)
+})
+
+test('test_check_harness_matching_local_sha_passes', () => {
+  const { st, approvalPath } = harnessFixture()
+  withExitTrap(() => checkHarness(approvalPath, st, true))
+  assert.equal(withExitTrap(() => checkHarness(approvalPath, st, false)), null)
+})
+
+test('test_check_harness_missing_approval_refuses', () => {
+  const { st, approvalPath } = harnessFixture()
+  assert.equal(withExitTrap(() => checkHarness(approvalPath, st, false)), 2)
 })
