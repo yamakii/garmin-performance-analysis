@@ -257,6 +257,17 @@ if [ -e scripts/tests/test-guard-hooks.sh ]; then
   fi
 fi
 
+# Self-test for scripts/check.sh step selection (#1720): --plan-only with a
+# fixed file list, so no check actually runs.
+if [ -e scripts/tests/test-check-sh.sh ]; then
+  if bash scripts/tests/test-check-sh.sh; then
+    echo "ok (script test): check-sh"
+  else
+    echo "FAIL (script test): check-sh" >&2
+    status=1
+  fi
+fi
+
 # Self-test for the permissions.deny entries (#1710): credentials stay unreadable
 # and the files that decide what passes stay out of Claude's Edit/Write reach.
 if [ -e scripts/tests/test-settings-deny.sh ]; then
