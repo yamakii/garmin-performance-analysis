@@ -84,7 +84,7 @@ Four things hold before any file is opened (the detailed rules below load once y
 `packages/`, `.claude/`, `scripts/`, `docker/`, `.github/` or `docs/`):
 - Every code change needs an Issue with Design + Test Plan, a plan sized by the Phase 0 tier in `implementation-workflow.md` (a `design-approved` Issue is the plan; plan-mode approval only for risky changes; a light plan otherwise), and a worktree + PR (never commit on `main`).
 - GitHub is operated through `gh api` (REST), locally and in cloud sessions alike; the GitHub MCP is kept only for CI job-log bodies.
-- Code investigation uses Glob / Grep / Read (no Serena), locally and in cloud sessions alike.
+- Code investigation uses Glob / Grep / Read, locally and in cloud sessions alike.
 - Python always runs through uv — `uv run --directory <checkout> python <script>` — including throwaway
   scripts on transcripts or temp files; bare `python` / `python3` is blocked by `guard-bare-python.sh`.
 

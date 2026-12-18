@@ -109,7 +109,7 @@ export function validateCase(c) {
 const isReadOnlyTool = (name) =>
   name.startsWith('get_') || name === 'export' || name === 'query_db' || name.startsWith('prefetch_')
 const RUN_NOTE_TOOLS = ['get_run_note_inputs', 'get_analysis_contract', 'validate_section_json']
-const ALWAYS_DENY = ['Bash', 'NotebookEdit', 'Agent', 'Task', 'Workflow', 'WebFetch', 'WebSearch', 'mcp__github', 'mcp__serena']
+const ALWAYS_DENY = ['Bash', 'NotebookEdit', 'Agent', 'Task', 'Workflow', 'WebFetch', 'WebSearch', 'mcp__github']
 // File-editing tools are denied outright for a probe. A run_note run keeps them
 // out of the deny list (a bare Edit deny can cover every file-editing tool and
 // would block the one Write the analyst needs); the agent def grants Write only,
