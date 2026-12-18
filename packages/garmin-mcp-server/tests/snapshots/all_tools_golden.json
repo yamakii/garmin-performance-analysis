@@ -220,57 +220,6 @@
     }
   },
   {
-    "name": "analyze_performance_trends",
-    "description": "Linear trend of one metric across the activity_ids dated within start_date..end_date (omit activity_ids to use every run in the window): each activity contributes the unweighted mean of the metric over its laps, regressed on elapsed days. Returns metric, trend, slope (metric units per day), correlation, p_value, data_points, start_date, end_date. trend is stable when p>0.05 and insufficient_data under 3 points. Otherwise pace, ground_contact_time, vertical_oscillation and vertical_ratio (lower is better) read improving / declining, while heart_rate, power, cadence and elevation_gain, which are not comparable across runs at different paces, read only increasing / decreasing.",
-    "inputSchema": {
-      "type": "object",
-      "properties": {
-        "metric": {
-          "type": "string",
-          "description": "pace (s/km), heart_rate, cadence, power, vertical_oscillation, ground_contact_time, vertical_ratio or elevation_gain (mean per-lap gain); any other value returns an error listing these"
-        },
-        "start_date": {
-          "type": "string",
-          "description": "Inclusive start (YYYY-MM-DD); activities dated earlier are dropped"
-        },
-        "end_date": {
-          "type": "string",
-          "description": "Inclusive end (YYYY-MM-DD); activities dated later are dropped"
-        },
-        "activity_ids": {
-          "type": "array",
-          "description": "Activities to consider; only those dated in the window are used. Omit to use every run dated in the window",
-          "items": {
-            "type": "integer"
-          }
-        },
-        "temperature_range": {
-          "type": "array",
-          "description": "Keep only activities whose weather-station temperature (°C) is within [min, max]; runs without weather are dropped",
-          "items": {
-            "type": "number"
-          },
-          "minItems": 2,
-          "maxItems": 2
-        },
-        "distance_range": {
-          "type": "array",
-          "description": "Keep only activities whose total distance (km) is within [min, max]",
-          "items": {
-            "type": "number"
-          },
-          "minItems": 2,
-          "maxItems": 2
-        }
-      },
-      "required": [
-        "metric",
-        "start_date",
-        "end_date"
-      ]
-    }
-  },
-  {
     "name": "get_heat_adjusted_trend",
     "description": "Climate-neutral HR-at-pace trend: fits HR ~ pace + max(temp - ref_temp_c, 0) + days on whole-run averages (HR, pace, weather-station temperature) of the activity_ids dated within start_date..end_date. Returns status, coefficients (beta_heat = bpm per °C above ref, n, r_squared), neutral_hr_slope (bpm/day) with its p_value, and points[] {date, temp_c, raw_hr, heat_cost, neutral_hr}. Needs 10 complete runs, else status=insufficient_data. Workout types are mixed.",
     "inputSchema": {
@@ -348,22 +297,6 @@
     }
   },
   {
-    "name": "get_form_efficiency_summary",
-    "description": "Get raw form metric statistics (GCT, VO, VR averages, min/max, std) from the form_efficiency table. NOT AUTHORITATIVE for judging form: the star ratings here are absolute bands with no pace term, so the same runner reads worse at slow paces purely because ground contact and vertical ratio scale with speed. Use get_form_evaluations for the pace-corrected verdict, and get_form_baseline_trend for longitudinal comparison.",
-    "inputSchema": {
-      "type": "object",
-      "properties": {
-        "activity_id": {
-          "type": "integer",
-          "description": "Garmin activity ID (resolve one from a date with get_activity_by_date)"
-        }
-      },
-      "required": [
-        "activity_id"
-      ]
-    }
-  },
-  {
     "name": "get_form_evaluations",
     "description": "Pace-corrected form inputs for one activity: for GCT (ms), VO (cm), VR (%) and cadence (spm), the actual value, the value expected at that pace from the athlete's own baseline, the delta, a star score and evaluation text; power efficiency (W, W/kg, actual vs expected speed, a self-baseline label); integrated_score, training_mode and overall score/stars. Null when not evaluated. Stars are legacy display values; judge a run with get_run_report.",
     "inputSchema": {
@@ -376,37 +309,6 @@
       },
       "required": [
         "activity_id"
-      ]
-    }
-  },
-  {
-    "name": "get_form_baseline_trend",
-    "description": "Compare the athlete's form-baseline model coefficients for the period containing activity_date with the period one month earlier. Returns success and metrics keyed gct/vo/vr/cadence/power, each with current and previous {coef_d, coef_b, power_a, power_b, period} and deltas (delta_d/delta_b for the pace models, delta_power_a/delta_power_b for power). success=false with an error when either period has no baseline.",
-    "inputSchema": {
-      "type": "object",
-      "properties": {
-        "activity_id": {
-          "type": "integer",
-          "description": "Garmin activity ID; echoed only (the lookup uses activity_date)"
-        },
-        "activity_date": {
-          "type": "string",
-          "description": "Date (YYYY-MM-DD) whose baseline period is compared with the one a month earlier"
-        },
-        "user_id": {
-          "type": "string",
-          "description": "Baseline owner (default: 'default')",
-          "default": "default"
-        },
-        "condition_group": {
-          "type": "string",
-          "description": "Baseline condition group (default: 'flat_road', the group the baseline scripts train)",
-          "default": "flat_road"
-        }
-      },
-      "required": [
-        "activity_id",
-        "activity_date"
       ]
     }
   },
@@ -614,97 +516,6 @@
     }
   },
   {
-    "name": "detect_form_anomalies_summary",
-    "description": "Scan one activity's raw activity_details samples for sustained form deterioration: a sample counts when its z against a rolling 60-sample baseline exceeds z_threshold in the worse (higher) direction, passes a magnitude gate (GCT 10 ms, VO 0.5 cm, VR 0.3 %) and lasts 5 s. Returns anomalies_detected, counts per metric and per cause (elevation_change/pace_change/fatigue/isolated), severity bands, 5-minute clusters, the top 5 and Japanese recommendations.",
-    "inputSchema": {
-      "type": "object",
-      "properties": {
-        "activity_id": {
-          "type": "integer",
-          "description": "Garmin activity ID (resolve one from a date with get_activity_by_date)"
-        },
-        "metrics": {
-          "type": "array",
-          "description": "Garmin descriptor keys directGroundContactTime, directVerticalOscillation, directVerticalRatio (the default) or the short names GCT / VO / VR, case-insensitive. Unknown names return an error",
-          "items": {
-            "type": "string"
-          }
-        },
-        "z_threshold": {
-          "type": "number",
-          "description": "Minimum z versus the rolling baseline (default: 3.0)"
-        }
-      },
-      "required": [
-        "activity_id"
-      ]
-    }
-  },
-  {
-    "name": "get_form_anomaly_details",
-    "description": "Full records for the anomalies detect_form_anomalies_summary counts, after filters. Each has anomaly_id, timestamp (elapsed s), metric, value, baseline (rolling mean), z_score, probable_cause (elevation_change/pace_change/fatigue/isolated), cause_details and 30 s before/after context. Returns total_anomalies, returned_anomalies and anomalies ordered by sort_by (absolute z_score descending, or timestamp ascending), capped by limit.",
-    "inputSchema": {
-      "type": "object",
-      "properties": {
-        "activity_id": {
-          "type": "integer",
-          "description": "Garmin activity ID (resolve one from a date with get_activity_by_date)"
-        },
-        "anomaly_ids": {
-          "type": "array",
-          "description": "anomaly_id values from an earlier call with the same metrics and z_threshold",
-          "items": {
-            "type": "integer"
-          }
-        },
-        "time_range": {
-          "type": "array",
-          "description": "[start, end] elapsed seconds, inclusive",
-          "items": {
-            "type": "integer"
-          },
-          "minItems": 2,
-          "maxItems": 2
-        },
-        "metrics": {
-          "type": "array",
-          "description": "Form metrics to detect and return: descriptor keys directGroundContactTime, directVerticalOscillation, directVerticalRatio (the default) or GCT / VO / VR, case-insensitive. Unknown names return an error",
-          "items": {
-            "type": "string"
-          }
-        },
-        "z_threshold": {
-          "type": "number",
-          "description": "Detection threshold and minimum |z| filter (default: 3.0)"
-        },
-        "causes": {
-          "type": "array",
-          "description": "Keep only these: elevation_change, pace_change, fatigue, isolated",
-          "items": {
-            "type": "string"
-          }
-        },
-        "limit": {
-          "type": "integer",
-          "description": "Maximum number of results (default: 50)",
-          "default": 50
-        },
-        "sort_by": {
-          "type": "string",
-          "description": "z_score = |z_score| descending (default), timestamp = ascending; applied before limit",
-          "enum": [
-            "z_score",
-            "timestamp"
-          ],
-          "default": "z_score"
-        }
-      },
-      "required": [
-        "activity_id"
-      ]
-    }
-  },
-  {
     "name": "get_current_fitness_summary",
     "description": "Fitness snapshot over the last lookback_weeks up to today: vdot (latest Garmin VO2max x 0.98, or from the fastest 3 km+ run when none), Daniels pace_zones (s/km), Garmin hr_zones from the latest run, weekly_volume_km and runs_per_week (totals / weeks), training_type_distribution (shares of Garmin training-effect labels), gap fields for a 7+ day break, and body_composition when present. This vdot is Garmin-derived and runs optimistic; the objective one comes from get_objective_fitness_curve and is what get_race_readiness uses.",
     "inputSchema": {
@@ -740,7 +551,7 @@
   },
   {
     "name": "save_athlete_profile",
-    "description": "Save the athlete profile (current focus, race goals, and season retrospectives) as a single object to DuckDB. A save is a partial update: keys omitted from the payload keep their stored value, so sending only focus_notes leaves the goals and retrospectives intact. A present key replaces the stored value (goals / retrospectives are fully replaced per user_id; null / [] clears). Each save additionally appends a JSON snapshot of the whole merged profile as a new version, keeping overwritten content (e.g. the previous focus_notes) recoverable via list_athlete_profile_versions + get_athlete_profile_version. To add to focus_notes, prefer append_focus_notes over resending the whole text.",
+    "description": "Save the athlete profile (current focus, race goals, and season retrospectives) as a single object to DuckDB. A save is a partial update: keys omitted from the payload keep their stored value, so sending only focus_notes leaves the goals and retrospectives intact. A present key replaces the stored value (goals / retrospectives are fully replaced per user_id; null / [] clears). Each save additionally appends a JSON snapshot of the whole merged profile as a new version, keeping overwritten content (e.g. the previous focus_notes) recoverable via list_athlete_profile_versions + query_db on athlete_profile_versions. To add to focus_notes, prefer append_focus_notes over resending the whole text.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -793,7 +604,7 @@
   },
   {
     "name": "list_athlete_profile_versions",
-    "description": "List recent athlete profile snapshots as metadata only (newest first). Every save_athlete_profile appends the whole profile as a new version; this indexes that history without the bulky snapshot: each entry has version_id, user_id, created_at, current_focus, focus_notes_chars, n_goals, and n_retrospectives. Use get_athlete_profile_version to read one snapshot in full. Returns an empty list when no version exists.",
+    "description": "List recent athlete profile snapshots as metadata only (newest first). Every save_athlete_profile appends the whole profile as a new version; this indexes that history without the bulky snapshot: each entry has version_id, user_id, created_at, current_focus, focus_notes_chars, n_goals, and n_retrospectives. Use query_db on athlete_profile_versions (profile_data) to read one snapshot in full. Returns an empty list when no version exists.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -806,26 +617,6 @@
           "description": "Maximum number of versions to return (default: 5)"
         }
       }
-    }
-  },
-  {
-    "name": "get_athlete_profile_version",
-    "description": "Get one athlete profile snapshot in full: version_id, user_id, created_at, and profile_data (the snapshot decoded back into an object). Pick version_id from list_athlete_profile_versions; snapshots are large, so fetch one at a time. Returns null when no such version exists for the user.",
-    "inputSchema": {
-      "type": "object",
-      "properties": {
-        "version_id": {
-          "type": "integer",
-          "description": "Version identifier from list_athlete_profile_versions"
-        },
-        "user_id": {
-          "type": "string",
-          "description": "Profile owner identifier (default: 'default')"
-        }
-      },
-      "required": [
-        "version_id"
-      ]
     }
   },
   {
@@ -1428,25 +1219,6 @@
     }
   },
   {
-    "name": "get_weight_economy_coupling",
-    "description": "Couple easy runs (default training_type=aerobic_base) with body weight and fit a longitudinal running-economy model over the trailing window (default 52 weeks). Joins each easy run to its nearest body_composition weight (within max_gap_days, default 14) and derives the efficiency factor EF = avg_speed_ms / avg_heart_rate, then fits EF ~ weight + days (+ VO2max fitness) by OLS. Returns weeks, n_runs_total, n_matched, weight_spread_kg, a model block (weight/days/fitness coefficients with p-values and VIF, R^2, delta_ef_per_5kg_loss effect size, collinearity_flag, note) reported as an association rather than a clean causal coefficient, a date-ascending series ([{activity_id, run_date, weight_kg, ef, weight_gap_days}]), and a note. When too few runs match for the regression, model is null and a reason string is included (no error raised).",
-    "inputSchema": {
-      "type": "object",
-      "properties": {
-        "weeks": {
-          "type": "integer",
-          "description": "Trailing window length in weeks to analyze (default: 52).",
-          "default": 52
-        },
-        "max_gap_days": {
-          "type": "integer",
-          "description": "Maximum allowed absolute day gap between a run and the nearest body-composition weight measurement for the join (default: 14).",
-          "default": 14
-        }
-      }
-    }
-  },
-  {
     "name": "get_recovery_trend",
     "description": "Get the RHR / HRV recovery trend over the trailing window (default 8 weeks) from daily_wellness. Returns weeks, an rhr block (median_7d, median_30d, rhr_trend -- 'improving' when the 7-day median is >=2 bpm below the 30-day median, 'fatigued' when >=3 bpm above, else 'stable'), an hrv block (latest_ms, status, hrv_below_baseline_days, under_recovery -- true when >=2 consecutive nights are below HRV baseline; AND this with a high get_acwr to flag over-training), and a date-ascending series ([{date, resting_hr, hrv_overnight_ms}]). Medians / HRV fields are null when data is missing (device-off days are skipped).",
     "inputSchema": {
@@ -1640,27 +1412,6 @@
           "description": "Inclusive window end date (YYYY-MM-DD). Defaults to today when omitted."
         }
       }
-    }
-  },
-  {
-    "name": "get_hiking_sessions",
-    "description": "Get persisted hiking (山行) summaries with activity_date in [start_date, end_date] from the hiking_sessions table (no Garmin access). Returns a list (activity_date ascending) of summaries with activity_id, activity_date, start_time_local, activity_name, duration_seconds (moving) / elapsed_duration_seconds, distance_km, elevation_gain_m, elevation_loss_m, avg/max heart rate and calories. Use it for load/recovery context only — do not apply run pace or form interpretation. Returns an empty list when none match.",
-    "inputSchema": {
-      "type": "object",
-      "properties": {
-        "start_date": {
-          "type": "string",
-          "description": "Inclusive window start date (YYYY-MM-DD)."
-        },
-        "end_date": {
-          "type": "string",
-          "description": "Inclusive window end date (YYYY-MM-DD)."
-        }
-      },
-      "required": [
-        "start_date",
-        "end_date"
-      ]
     }
   },
   {

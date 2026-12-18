@@ -15,8 +15,8 @@ and the athlete's own normal ranges that a raw query does not.
   legacy display values. Reach for `get_splits_comprehensive(statistics_only=True)`,
   `get_form_evaluations`, `get_hr_efficiency_analysis` or `get_performance_trends` only for what
   the report does not carry.
-- Many runs: `analyze_performance_trends(metric, start_date, end_date)`, or
-  `compare_similar_workouts(activity_id)`.
+- Many runs: `compare_similar_workouts(activity_id)`, the trend tools (`get_load_trend`,
+  `get_heat_adjusted_trend`, `get_durability_trend`), or `query_db` for a quick look.
 - Statistics over 10+ activities: the export workflow (Plan → Export → Code → Result → Interpret)
   in `.claude/rules/analysis/analysis-standards.md`, examples in `docs/data-analysis-guide.md`.
 

@@ -7,7 +7,7 @@ handlers coalesce them to their runtime defaults.
 
 from __future__ import annotations
 
-from typing import Annotated, Any, Literal
+from typing import Any
 
 from pydantic import BaseModel, Field
 
@@ -90,62 +90,6 @@ class TimeRangeDetailParams(BaseModel):
     )
 
 
-class DetectFormAnomaliesSummaryParams(BaseModel):
-    """Arguments for ``detect_form_anomalies_summary``."""
-
-    activity_id: int = Field(description=ACTIVITY_ID_DESCRIPTION)
-    metrics: list[str] | None = Field(
-        default=None, description=_FORM_DESCRIPTOR_METRICS
-    )
-    z_threshold: float | None = Field(
-        default=None,
-        description="Minimum z versus the rolling baseline (default: 3.0)",
-    )
-
-
-class FormAnomalyDetailsParams(BaseModel):
-    """Arguments for ``get_form_anomaly_details``."""
-
-    activity_id: int = Field(description=ACTIVITY_ID_DESCRIPTION)
-    anomaly_ids: list[int] | None = Field(
-        default=None,
-        description=(
-            "anomaly_id values from an earlier call with the same metrics and "
-            "z_threshold"
-        ),
-    )
-    time_range: Annotated[list[int], Field(min_length=2, max_length=2)] | None = Field(
-        default=None, description="[start, end] elapsed seconds, inclusive"
-    )
-    metrics: list[str] | None = Field(
-        default=None,
-        description=(
-            "Form metrics to detect and return: descriptor keys "
-            "directGroundContactTime, directVerticalOscillation, "
-            "directVerticalRatio (the default) or GCT / VO / VR, "
-            "case-insensitive. Unknown names return an error"
-        ),
-    )
-    z_threshold: float | None = Field(
-        default=None,
-        description="Detection threshold and minimum |z| filter (default: 3.0)",
-    )
-    causes: list[str] | None = Field(
-        default=None,
-        description="Keep only these: elevation_change, pace_change, fatigue, isolated",
-    )
-    limit: int = Field(
-        default=50, description="Maximum number of results (default: 50)"
-    )
-    sort_by: Literal["z_score", "timestamp"] = Field(
-        default="z_score",
-        description=(
-            "z_score = |z_score| descending (default), timestamp = ascending; "
-            "applied before limit"
-        ),
-    )
-
-
 # ----------------------------------------------------------------------------
 # Handlers
 # ----------------------------------------------------------------------------
@@ -194,64 +138,6 @@ def _get_time_range_detail(reader: GarminDBReader, p: TimeRangeDetailParams) -> 
     )
 
 
-def _detect_form_anomalies_summary(
-    reader: GarminDBReader, p: DetectFormAnomaliesSummaryParams
-) -> Any:
-    from garmin_mcp.rag.queries.form_anomaly_detector import (
-        DEFAULT_Z_THRESHOLD,
-        FormAnomalyDetector,
-    )
-
-    detector = FormAnomalyDetector()
-    try:
-        return detector.detect_form_anomalies_summary(
-            activity_id=p.activity_id,
-            metrics=p.metrics,
-            z_threshold=(
-                p.z_threshold if p.z_threshold is not None else DEFAULT_Z_THRESHOLD
-            ),
-        )
-    except ValueError as e:
-        return {"error": str(e)}
-
-
-def _get_form_anomaly_details(
-    reader: GarminDBReader, p: FormAnomalyDetailsParams
-) -> Any:
-    from garmin_mcp.rag.queries.form_anomaly_detector import (
-        DEFAULT_Z_THRESHOLD,
-        FormAnomalyDetector,
-    )
-
-    detector = FormAnomalyDetector()
-
-    filters: dict[str, Any] = {}
-    if p.anomaly_ids is not None:
-        filters["anomaly_ids"] = p.anomaly_ids
-    if p.time_range is not None:
-        filters["time_range"] = tuple(p.time_range)
-    if p.metrics is not None:
-        filters["metrics"] = p.metrics
-    if p.z_threshold is not None:
-        filters["min_z_score"] = p.z_threshold
-    if p.causes is not None:
-        filters["causes"] = p.causes
-    filters["sort_by"] = p.sort_by
-    filters["limit"] = p.limit
-
-    try:
-        return detector.get_form_anomaly_details(
-            activity_id=p.activity_id,
-            metrics=p.metrics,
-            z_threshold=(
-                p.z_threshold if p.z_threshold is not None else DEFAULT_Z_THRESHOLD
-            ),
-            filters=filters,
-        )
-    except ValueError as e:
-        return {"error": str(e)}
-
-
 TIME_SERIES_TOOLS: list[ToolDef] = [
     ToolDef(
         name="get_split_time_series_detail",
@@ -286,40 +172,6 @@ TIME_SERIES_TOOLS: list[ToolDef] = [
         handler=_get_time_range_detail,
         cli_group="time-series",
         cli_name="time-range-detail",
-    ),
-    ToolDef(
-        name="detect_form_anomalies_summary",
-        remote=True,
-        description=(
-            "Scan one activity's raw activity_details samples for sustained form "
-            "deterioration: a sample counts when its z against a rolling "
-            "60-sample baseline exceeds z_threshold in the worse (higher) "
-            "direction, passes a magnitude gate (GCT 10 ms, VO 0.5 cm, VR 0.3 %) "
-            "and lasts 5 s. Returns anomalies_detected, counts per metric and per "
-            "cause (elevation_change/pace_change/fatigue/isolated), severity "
-            "bands, 5-minute clusters, the top 5 and Japanese recommendations."
-        ),
-        params=DetectFormAnomaliesSummaryParams,
-        handler=_detect_form_anomalies_summary,
-        cli_group="time-series",
-        cli_name="anomalies-summary",
-    ),
-    ToolDef(
-        name="get_form_anomaly_details",
-        remote=True,
-        description=(
-            "Full records for the anomalies detect_form_anomalies_summary counts, "
-            "after filters. Each has anomaly_id, timestamp (elapsed s), metric, "
-            "value, baseline (rolling mean), z_score, probable_cause "
-            "(elevation_change/pace_change/fatigue/isolated), cause_details and "
-            "30 s before/after context. Returns total_anomalies, "
-            "returned_anomalies and anomalies ordered by sort_by (absolute "
-            "z_score descending, or timestamp ascending), capped by limit."
-        ),
-        params=FormAnomalyDetailsParams,
-        handler=_get_form_anomaly_details,
-        cli_group="time-series",
-        cli_name="anomaly-details",
     ),
 ]
 

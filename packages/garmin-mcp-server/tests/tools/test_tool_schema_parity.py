@@ -8,19 +8,36 @@ route to the correct reader method.
 from unittest.mock import MagicMock
 
 import pytest
+from pydantic import BaseModel, Field
 
 import garmin_mcp.tool_schemas as tool_schemas
 from garmin_mcp.tools.physiology import (
     PHYSIOLOGY_TOOLS,
     PHYSIOLOGY_TOOLS_BY_NAME,
     ActivityIdParams,
-    FormBaselineTrendParams,
 )
 from garmin_mcp.tools.registry import (
     build_mcp_tools,
     dispatch,
     to_mcp_input_schema,
 )
+
+
+class _OptionalDefaultsParams(BaseModel):
+    """Required and defaulted fields, to pin how defaults surface in the schema."""
+
+    activity_id: int = Field(description="Garmin activity ID")
+    activity_date: str = Field(description="Date (YYYY-MM-DD)")
+    user_id: str = Field(
+        default="default", description="Baseline owner (default: 'default')"
+    )
+    condition_group: str = Field(
+        default="flat_road",
+        description=(
+            "Baseline condition group (default: 'flat_road', the group the "
+            "baseline scripts train)"
+        ),
+    )
 
 
 @pytest.mark.unit
@@ -43,7 +60,7 @@ def test_to_mcp_input_schema_activity_id() -> None:
 
 @pytest.mark.unit
 def test_to_mcp_input_schema_optional_defaults() -> None:
-    schema = to_mcp_input_schema(FormBaselineTrendParams)
+    schema = to_mcp_input_schema(_OptionalDefaultsParams)
 
     # Required: only fields without defaults.
     assert schema["required"] == ["activity_id", "activity_date"]

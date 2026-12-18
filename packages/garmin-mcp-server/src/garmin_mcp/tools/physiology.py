@@ -13,48 +13,7 @@ class ActivityIdParams(BaseModel):
     activity_id: int = Field(description=ACTIVITY_ID_DESCRIPTION)
 
 
-class FormBaselineTrendParams(BaseModel):
-    """Arguments for ``get_form_baseline_trend``."""
-
-    activity_id: int = Field(
-        description="Garmin activity ID; echoed only (the lookup uses activity_date)"
-    )
-    activity_date: str = Field(
-        description=(
-            "Date (YYYY-MM-DD) whose baseline period is compared with the one a "
-            "month earlier"
-        )
-    )
-    user_id: str = Field(
-        default="default", description="Baseline owner (default: 'default')"
-    )
-    condition_group: str = Field(
-        default="flat_road",
-        description=(
-            "Baseline condition group (default: 'flat_road', the group the "
-            "baseline scripts train)"
-        ),
-    )
-
-
 PHYSIOLOGY_TOOLS: list[ToolDef] = [
-    ToolDef(
-        name="get_form_efficiency_summary",
-        remote=True,
-        description=(
-            "Get raw form metric statistics (GCT, VO, VR averages, min/max, "
-            "std) from the form_efficiency table. NOT AUTHORITATIVE for "
-            "judging form: the star ratings here are absolute bands with no "
-            "pace term, so the same runner reads worse at slow paces purely "
-            "because ground contact and vertical ratio scale with speed. Use "
-            "get_form_evaluations for the pace-corrected verdict, and "
-            "get_form_baseline_trend for longitudinal comparison."
-        ),
-        params=ActivityIdParams,
-        handler=lambda r, p: r.get_form_efficiency_summary(p.activity_id),
-        cli_group="physiology",
-        cli_name="form-efficiency",
-    ),
     ToolDef(
         name="get_form_evaluations",
         remote=True,
@@ -71,28 +30,6 @@ PHYSIOLOGY_TOOLS: list[ToolDef] = [
         handler=lambda r, p: r.get_form_evaluations(p.activity_id),
         cli_group="physiology",
         cli_name="form-evaluations",
-    ),
-    ToolDef(
-        name="get_form_baseline_trend",
-        remote=True,
-        description=(
-            "Compare the athlete's form-baseline model coefficients for the "
-            "period containing activity_date with the period one month earlier. "
-            "Returns success and metrics keyed gct/vo/vr/cadence/power, each with "
-            "current and previous {coef_d, coef_b, power_a, power_b, period} and "
-            "deltas (delta_d/delta_b for the pace models, delta_power_a/"
-            "delta_power_b for power). success=false with an error when either "
-            "period has no baseline."
-        ),
-        params=FormBaselineTrendParams,
-        handler=lambda r, p: r.physiology.get_form_baseline_trend(
-            p.activity_id,
-            p.activity_date,
-            user_id=p.user_id,
-            condition_group=p.condition_group,
-        ),
-        cli_group="physiology",
-        cli_name="form-baseline-trend",
     ),
     ToolDef(
         name="get_hr_efficiency_analysis",

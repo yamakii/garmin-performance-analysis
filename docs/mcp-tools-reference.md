@@ -1,6 +1,6 @@
 # MCP Tools Reference
 
-Auto-generated from the `ToolDef` registry (`garmin_mcp.tools.ALL_DEFS`) — **86 tools** (84 domain + 2 server). Do not edit by hand.
+Auto-generated from the `ToolDef` registry (`garmin_mcp.tools.ALL_DEFS`) — **78 tools** (76 domain + 2 server). Do not edit by hand.
 
 Regenerate with:
 
@@ -11,26 +11,26 @@ uv run --directory packages/garmin-mcp-server \
 
 Tools are callable as MCP tools (`mcp__garmin-db__<name>`) and, for domain tools, via the reloadless `garmin-db` CLI. Return shapes are not captured by the registry — call a tool (or read its handler) for the response structure.
 
-81 domain tools are also served to Claude Code on the web cloud sessions through the remote connector; they are marked `Remote: yes` ([remote-mcp.md](remote-mcp.md)).
+73 domain tools are also served to Claude Code on the web cloud sessions through the remote connector; they are marked `Remote: yes` ([remote-mcp.md](remote-mcp.md)).
 
 ## Contents
 
 - [Export](#export) (1)
 - [Metadata](#metadata) (3)
 - [Splits](#splits) (2)
-- [Analysis](#analysis) (9)
-- [Physiology](#physiology) (14)
+- [Analysis](#analysis) (8)
+- [Physiology](#physiology) (11)
 - [Performance](#performance) (4)
-- [Time Series](#time-series) (4)
+- [Time Series](#time-series) (2)
 - [Training Plan](#training-plan) (2)
-- [Athlete](#athlete) (18)
+- [Athlete](#athlete) (17)
 - [Race](#race) (1)
 - [Training Load](#training-load) (4)
 - [Durability](#durability) (3)
 - [strength](#strength) (2)
 - [ingest](#ingest) (2)
 - [Workout Scheduling](#workout-scheduling) (4)
-- [hiking](#hiking) (2)
+- [hiking](#hiking) (1)
 - [Training Plan Ledger](#training-plan-ledger) (6)
 - [gear](#gear) (1)
 - [query](#query) (2)
@@ -172,23 +172,6 @@ Find running activities without an analysis in a date range. An activity counts 
 | `end_date` | string | **required** | End date (inclusive) in YYYY-MM-DD format |
 | `required_sections` | integer | optional (default `5`) | Legacy section count considered complete (default 5) |
 
-### `analyze_performance_trends`
-
-CLI: `garmin-db analysis performance-trends`
-
-Remote: yes (served to cloud sessions, see remote-mcp.md)
-
-Linear trend of one metric across the activity_ids dated within start_date..end_date (omit activity_ids to use every run in the window): each activity contributes the unweighted mean of the metric over its laps, regressed on elapsed days. Returns metric, trend, slope (metric units per day), correlation, p_value, data_points, start_date, end_date. trend is stable when p>0.05 and insufficient_data under 3 points. Otherwise pace, ground_contact_time, vertical_oscillation and vertical_ratio (lower is better) read improving / declining, while heart_rate, power, cadence and elevation_gain, which are not comparable across runs at different paces, read only increasing / decreasing.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `metric` | string | **required** | pace (s/km), heart_rate, cadence, power, vertical_oscillation, ground_contact_time, vertical_ratio or elevation_gain (mean per-lap gain); any other value returns an error listing these |
-| `start_date` | string | **required** | Inclusive start (YYYY-MM-DD); activities dated earlier are dropped |
-| `end_date` | string | **required** | Inclusive end (YYYY-MM-DD); activities dated later are dropped |
-| `activity_ids` | array[integer] | optional | Activities to consider; only those dated in the window are used. Omit to use every run dated in the window |
-| `temperature_range` | array[number] | optional | Keep only activities whose weather-station temperature (°C) is within [min, max]; runs without weather are dropped |
-| `distance_range` | array[number] | optional | Keep only activities whose total distance (km) is within [min, max] |
-
 ### `get_heat_adjusted_trend`
 
 CLI: `garmin-db analysis heat-adjusted-trend`
@@ -248,18 +231,6 @@ Get everything the run-note (coach review) agent writes from, in one call: repor
 
 ## Physiology
 
-### `get_form_efficiency_summary`
-
-CLI: `garmin-db physiology form-efficiency`
-
-Remote: yes (served to cloud sessions, see remote-mcp.md)
-
-Get raw form metric statistics (GCT, VO, VR averages, min/max, std) from the form_efficiency table. NOT AUTHORITATIVE for judging form: the star ratings here are absolute bands with no pace term, so the same runner reads worse at slow paces purely because ground contact and vertical ratio scale with speed. Use get_form_evaluations for the pace-corrected verdict, and get_form_baseline_trend for longitudinal comparison.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `activity_id` | integer | **required** | Garmin activity ID (resolve one from a date with get_activity_by_date) |
-
 ### `get_form_evaluations`
 
 CLI: `garmin-db physiology form-evaluations`
@@ -271,21 +242,6 @@ Pace-corrected form inputs for one activity: for GCT (ms), VO (cm), VR (%) and c
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
 | `activity_id` | integer | **required** | Garmin activity ID (resolve one from a date with get_activity_by_date) |
-
-### `get_form_baseline_trend`
-
-CLI: `garmin-db physiology form-baseline-trend`
-
-Remote: yes (served to cloud sessions, see remote-mcp.md)
-
-Compare the athlete's form-baseline model coefficients for the period containing activity_date with the period one month earlier. Returns success and metrics keyed gct/vo/vr/cadence/power, each with current and previous {coef_d, coef_b, power_a, power_b, period} and deltas (delta_d/delta_b for the pace models, delta_power_a/delta_power_b for power). success=false with an error when either period has no baseline.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `activity_id` | integer | **required** | Garmin activity ID; echoed only (the lookup uses activity_date) |
-| `activity_date` | string | **required** | Date (YYYY-MM-DD) whose baseline period is compared with the one a month earlier |
-| `user_id` | string | optional (default `default`) | Baseline owner (default: 'default') |
-| `condition_group` | string | optional (default `flat_road`) | Baseline condition group (default: 'flat_road', the group the baseline scripts train) |
 
 ### `get_hr_efficiency_analysis`
 
@@ -346,19 +302,6 @@ Get the body-composition trend over the trailing window (default 12 weeks). Deco
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
 | `weeks` | integer | optional (default `12`) | Trailing window length in weeks to analyze (default: 12). |
-
-### `get_weight_economy_coupling`
-
-CLI: `garmin-db physiology weight-economy-coupling`
-
-Remote: yes (served to cloud sessions, see remote-mcp.md)
-
-Couple easy runs (default training_type=aerobic_base) with body weight and fit a longitudinal running-economy model over the trailing window (default 52 weeks). Joins each easy run to its nearest body_composition weight (within max_gap_days, default 14) and derives the efficiency factor EF = avg_speed_ms / avg_heart_rate, then fits EF ~ weight + days (+ VO2max fitness) by OLS. Returns weeks, n_runs_total, n_matched, weight_spread_kg, a model block (weight/days/fitness coefficients with p-values and VIF, R^2, delta_ef_per_5kg_loss effect size, collinearity_flag, note) reported as an association rather than a clean causal coefficient, a date-ascending series ([{activity_id, run_date, weight_kg, ef, weight_gap_days}]), and a note. When too few runs match for the regression, model is null and a reason string is included (no error raised).
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `weeks` | integer | optional (default `52`) | Trailing window length in weeks to analyze (default: 52). |
-| `max_gap_days` | integer | optional (default `14`) | Maximum allowed absolute day gap between a run and the nearest body-composition weight measurement for the join (default: 14). |
 
 ### `get_recovery_trend`
 
@@ -508,39 +451,6 @@ Recorded samples of chosen metrics for one activity between start_time_s and end
 | `metrics` | array[string] | optional | time_series_metrics column names, e.g. heart_rate, speed (m/s), cadence (spm, both feet), power, ground_contact_time, vertical_oscillation, vertical_ratio, stride_length, elevation, grade_adjusted_speed, air_temperature (device sensor); default: heart_rate, speed, cadence, power, vertical_oscillation, ground_contact_time, vertical_ratio. Unknown names return an error |
 | `statistics_only` | boolean | optional | If true, only return statistics (mean, std, min, max) without time series data. Default: false |
 
-### `detect_form_anomalies_summary`
-
-CLI: `garmin-db time-series anomalies-summary`
-
-Remote: yes (served to cloud sessions, see remote-mcp.md)
-
-Scan one activity's raw activity_details samples for sustained form deterioration: a sample counts when its z against a rolling 60-sample baseline exceeds z_threshold in the worse (higher) direction, passes a magnitude gate (GCT 10 ms, VO 0.5 cm, VR 0.3 %) and lasts 5 s. Returns anomalies_detected, counts per metric and per cause (elevation_change/pace_change/fatigue/isolated), severity bands, 5-minute clusters, the top 5 and Japanese recommendations.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `activity_id` | integer | **required** | Garmin activity ID (resolve one from a date with get_activity_by_date) |
-| `metrics` | array[string] | optional | Garmin descriptor keys directGroundContactTime, directVerticalOscillation, directVerticalRatio (the default) or the short names GCT / VO / VR, case-insensitive. Unknown names return an error |
-| `z_threshold` | number | optional | Minimum z versus the rolling baseline (default: 3.0) |
-
-### `get_form_anomaly_details`
-
-CLI: `garmin-db time-series anomaly-details`
-
-Remote: yes (served to cloud sessions, see remote-mcp.md)
-
-Full records for the anomalies detect_form_anomalies_summary counts, after filters. Each has anomaly_id, timestamp (elapsed s), metric, value, baseline (rolling mean), z_score, probable_cause (elevation_change/pace_change/fatigue/isolated), cause_details and 30 s before/after context. Returns total_anomalies, returned_anomalies and anomalies ordered by sort_by (absolute z_score descending, or timestamp ascending), capped by limit.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `activity_id` | integer | **required** | Garmin activity ID (resolve one from a date with get_activity_by_date) |
-| `anomaly_ids` | array[integer] | optional | anomaly_id values from an earlier call with the same metrics and z_threshold |
-| `time_range` | array[integer] | optional | [start, end] elapsed seconds, inclusive |
-| `metrics` | array[string] | optional | Form metrics to detect and return: descriptor keys directGroundContactTime, directVerticalOscillation, directVerticalRatio (the default) or GCT / VO / VR, case-insensitive. Unknown names return an error |
-| `z_threshold` | number | optional | Detection threshold and minimum |z| filter (default: 3.0) |
-| `causes` | array[string] | optional | Keep only these: elevation_change, pace_change, fatigue, isolated |
-| `limit` | integer | optional (default `50`) | Maximum number of results (default: 50) |
-| `sort_by` | enum: `z_score`, `timestamp` | optional (default `z_score`) | z_score = |z_score| descending (default), timestamp = ascending; applied before limit |
-
 ## Training Plan
 
 ### `get_current_fitness_summary`
@@ -576,7 +486,7 @@ CLI: `garmin-db athlete save-profile`
 
 Remote: yes (served to cloud sessions, see remote-mcp.md)
 
-Save the athlete profile (current focus, race goals, and season retrospectives) as a single object to DuckDB. A save is a partial update: keys omitted from the payload keep their stored value, so sending only focus_notes leaves the goals and retrospectives intact. A present key replaces the stored value (goals / retrospectives are fully replaced per user_id; null / [] clears). Each save additionally appends a JSON snapshot of the whole merged profile as a new version, keeping overwritten content (e.g. the previous focus_notes) recoverable via list_athlete_profile_versions + get_athlete_profile_version. To add to focus_notes, prefer append_focus_notes over resending the whole text.
+Save the athlete profile (current focus, race goals, and season retrospectives) as a single object to DuckDB. A save is a partial update: keys omitted from the payload keep their stored value, so sending only focus_notes leaves the goals and retrospectives intact. A present key replaces the stored value (goals / retrospectives are fully replaced per user_id; null / [] clears). Each save additionally appends a JSON snapshot of the whole merged profile as a new version, keeping overwritten content (e.g. the previous focus_notes) recoverable via list_athlete_profile_versions + query_db on athlete_profile_versions. To add to focus_notes, prefer append_focus_notes over resending the whole text.
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
@@ -614,25 +524,12 @@ CLI: `garmin-db athlete list-profile-versions`
 
 Remote: yes (served to cloud sessions, see remote-mcp.md)
 
-List recent athlete profile snapshots as metadata only (newest first). Every save_athlete_profile appends the whole profile as a new version; this indexes that history without the bulky snapshot: each entry has version_id, user_id, created_at, current_focus, focus_notes_chars, n_goals, and n_retrospectives. Use get_athlete_profile_version to read one snapshot in full. Returns an empty list when no version exists.
+List recent athlete profile snapshots as metadata only (newest first). Every save_athlete_profile appends the whole profile as a new version; this indexes that history without the bulky snapshot: each entry has version_id, user_id, created_at, current_focus, focus_notes_chars, n_goals, and n_retrospectives. Use query_db on athlete_profile_versions (profile_data) to read one snapshot in full. Returns an empty list when no version exists.
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
 | `user_id` | string | optional | Profile owner identifier (default: 'default') |
 | `limit` | integer | optional | Maximum number of versions to return (default: 5) |
-
-### `get_athlete_profile_version`
-
-CLI: `garmin-db athlete get-profile-version`
-
-Remote: yes (served to cloud sessions, see remote-mcp.md)
-
-Get one athlete profile snapshot in full: version_id, user_id, created_at, and profile_data (the snapshot decoded back into an object). Pick version_id from list_athlete_profile_versions; snapshots are large, so fetch one at a time. Returns null when no such version exists for the user.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `version_id` | integer | **required** | Version identifier from list_athlete_profile_versions |
-| `user_id` | string | optional | Profile owner identifier (default: 'default') |
 
 ### `save_weekly_review`
 
@@ -1047,19 +944,6 @@ Discover hiking (山行) activities from the Garmin Connect API in a date window
 |-----------|------|----------|-------------|
 | `start_date` | string | optional | Inclusive window start date (YYYY-MM-DD). When omitted, catch-up resolution is used: the latest stored hiking date, or end_date - 30 days when no hiking session exists yet. |
 | `end_date` | string | optional | Inclusive window end date (YYYY-MM-DD). Defaults to today when omitted. |
-
-### `get_hiking_sessions`
-
-CLI: `garmin-db hiking list`
-
-Remote: yes (served to cloud sessions, see remote-mcp.md)
-
-Get persisted hiking (山行) summaries with activity_date in [start_date, end_date] from the hiking_sessions table (no Garmin access). Returns a list (activity_date ascending) of summaries with activity_id, activity_date, start_time_local, activity_name, duration_seconds (moving) / elapsed_duration_seconds, distance_km, elevation_gain_m, elevation_loss_m, avg/max heart rate and calories. Use it for load/recovery context only — do not apply run pace or form interpretation. Returns an empty list when none match.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `start_date` | string | **required** | Inclusive window start date (YYYY-MM-DD). |
-| `end_date` | string | **required** | Inclusive window end date (YYYY-MM-DD). |
 
 ## Training Plan Ledger
 

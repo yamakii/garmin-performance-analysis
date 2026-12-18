@@ -1,7 +1,6 @@
 """Tests for the physiology tools (dispatched via the single-source registry)."""
 
 import json
-from typing import Any
 from unittest.mock import MagicMock
 
 import pytest
@@ -14,9 +13,7 @@ from tests.handlers.conftest import dispatch_tool
 # ---------------------------------------------------------------------------
 
 EXPECTED_TOOL_NAMES = [
-    "get_form_efficiency_summary",
     "get_form_evaluations",
-    "get_form_baseline_trend",
     "get_hr_efficiency_analysis",
     "get_heart_rate_zones_detail",
     "get_vo2_max_data",
@@ -34,11 +31,10 @@ class TestToolRegistration:
 
 
 # ---------------------------------------------------------------------------
-# Simple method tests (6 methods, all same db_reader delegation pattern)
+# Simple method tests (5 methods, all same db_reader delegation pattern)
 # ---------------------------------------------------------------------------
 
 SIMPLE_METHODS = [
-    ("get_form_efficiency_summary", "get_form_efficiency_summary"),
     ("get_form_evaluations", "get_form_evaluations"),
     ("get_hr_efficiency_analysis", "get_hr_efficiency_analysis"),
     ("get_heart_rate_zones_detail", "get_heart_rate_zones_detail"),
@@ -47,12 +43,6 @@ SIMPLE_METHODS = [
 ]
 
 SAMPLE_DATA = {
-    "get_form_efficiency_summary": {
-        "activity_id": 12345,
-        "gct_mean": 245.3,
-        "vo_mean": 8.2,
-        "vr_mean": 7.1,
-    },
     "get_form_evaluations": {
         "activity_id": 12345,
         "evaluations": [
@@ -86,7 +76,7 @@ SAMPLE_DATA = {
 
 @pytest.mark.unit
 class TestSimpleMethods:
-    """Test the 6 simple delegation methods that call db_reader and return JSON."""
+    """Test the 5 simple delegation methods that call db_reader and return JSON."""
 
     @pytest.mark.asyncio
     @pytest.mark.parametrize("tool_name,reader_method", SIMPLE_METHODS)
@@ -137,66 +127,3 @@ class TestSimpleMethods:
         assert len(result) == 1
         parsed = json.loads(result[0].text)
         assert parsed == {}
-
-
-# ---------------------------------------------------------------------------
-# get_form_baseline_trend — handler now delegates to PhysiologyReader
-# ---------------------------------------------------------------------------
-
-
-@pytest.mark.unit
-class TestFormBaselineTrendDelegation:
-    """Handler is a thin delegator to PhysiologyReader.get_form_baseline_trend.
-
-    The baseline trend logic was extracted to the reader in Issue #235;
-    these tests verify the handler forwards arguments and serializes the
-    reader's result without modification.
-    """
-
-    BASE_ARGS = {"activity_id": 12345, "activity_date": "2025-10-15"}
-
-    def _reader_with_physiology(self, return_value: Any) -> MagicMock:
-        reader = MagicMock()
-        reader.physiology.get_form_baseline_trend.return_value = return_value
-        return reader
-
-    @pytest.mark.asyncio
-    async def test_delegates_and_serializes(self) -> None:
-        expected = {
-            "success": True,
-            "activity_id": 12345,
-            "activity_date": "2025-10-15",
-            "metrics": {"GCT": {"current": {"coef_d": -0.15}}},
-        }
-        reader = self._reader_with_physiology(expected)
-
-        result = dispatch_tool(reader, "get_form_baseline_trend", self.BASE_ARGS)
-
-        assert json.loads(result[0].text) == expected
-        reader.physiology.get_form_baseline_trend.assert_called_once_with(
-            12345, "2025-10-15", user_id="default", condition_group="flat_road"
-        )
-
-    @pytest.mark.asyncio
-    async def test_custom_user_id_and_condition_group(self) -> None:
-        reader = self._reader_with_physiology({"success": True, "metrics": {}})
-
-        args = {
-            **self.BASE_ARGS,
-            "user_id": "runner1",
-            "condition_group": "hilly",
-        }
-        dispatch_tool(reader, "get_form_baseline_trend", args)
-
-        reader.physiology.get_form_baseline_trend.assert_called_once_with(
-            12345, "2025-10-15", user_id="runner1", condition_group="hilly"
-        )
-
-    @pytest.mark.asyncio
-    async def test_error_result_passed_through(self) -> None:
-        error = {"success": False, "error": "No baseline found for 2025-10-15"}
-        reader = self._reader_with_physiology(error)
-
-        result = dispatch_tool(reader, "get_form_baseline_trend", self.BASE_ARGS)
-
-        assert json.loads(result[0].text) == error

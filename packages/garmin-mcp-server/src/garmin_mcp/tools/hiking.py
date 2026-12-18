@@ -1,13 +1,13 @@
 """Hiking (山行) tool definitions.
 
-Exposes two tools for the hiking summary workflow (issue #921):
+Exposes the ingest tool for the hiking summary workflow (issue #921):
 
 - ``ingest_hiking_sessions(start_date, end_date)``: discover hiking activities
   from the Garmin API in a date window and insert summary rows into the
   ``hiking_sessions`` table. Delegates to ``ingest.hiking_ingest``.
-- ``get_hiking_sessions(start_date, end_date)``: read persisted summaries from
-  the ``hiking_sessions`` table (no Garmin access). Delegates to
-  ``HikingSessionsReader``.
+
+Persisted summaries are read through ``GarminDBReader.get_hiking_sessions``
+(weekly-review bundle) or ``query_db``; the read tool was dropped in #1733.
 """
 
 from __future__ import annotations
@@ -39,19 +39,8 @@ class IngestHikingSessionsParams(BaseModel):
     end_date: str | None = Field(
         default=None,
         description=(
-            "Inclusive window end date (YYYY-MM-DD). Defaults to today when " "omitted."
+            "Inclusive window end date (YYYY-MM-DD). Defaults to today when omitted."
         ),
-    )
-
-
-class GetHikingSessionsParams(BaseModel):
-    """Arguments for ``get_hiking_sessions``."""
-
-    start_date: str = Field(
-        description="Inclusive window start date (YYYY-MM-DD).",
-    )
-    end_date: str = Field(
-        description="Inclusive window end date (YYYY-MM-DD).",
     )
 
 
@@ -65,10 +54,6 @@ def _ingest_hiking_sessions(
         end_date=p.end_date,
         db_path=str(reader.db_path),
     )
-
-
-def _get_hiking_sessions(reader: GarminDBReader, p: GetHikingSessionsParams) -> Any:
-    return reader.get_hiking_sessions(p.start_date, p.end_date)
 
 
 HIKING_TOOLS: list[ToolDef] = [
@@ -91,24 +76,6 @@ HIKING_TOOLS: list[ToolDef] = [
         handler=_ingest_hiking_sessions,
         cli_group="hiking",
         cli_name="ingest",
-    ),
-    ToolDef(
-        name="get_hiking_sessions",
-        remote=True,
-        description=(
-            "Get persisted hiking (山行) summaries with activity_date in "
-            "[start_date, end_date] from the hiking_sessions table (no Garmin "
-            "access). Returns a list (activity_date ascending) of summaries "
-            "with activity_id, activity_date, start_time_local, activity_name, "
-            "duration_seconds (moving) / elapsed_duration_seconds, distance_km, "
-            "elevation_gain_m, elevation_loss_m, avg/max heart rate and "
-            "calories. Use it for load/recovery context only — do not apply run "
-            "pace or form interpretation. Returns an empty list when none match."
-        ),
-        params=GetHikingSessionsParams,
-        handler=_get_hiking_sessions,
-        cli_group="hiking",
-        cli_name="list",
     ),
 ]
 
