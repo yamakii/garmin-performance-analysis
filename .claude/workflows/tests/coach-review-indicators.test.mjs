@@ -1,7 +1,12 @@
 // Unit tests for the Epic #1544 indicators (.claude/hillclimb/coach-review/indicators.mjs).
 // Synthetic cases only - no athlete data.
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { test } from 'node:test'
+import { fileURLToPath } from 'node:url'
 import { coverage, evalRegressions, incidentIndicators, logProblem, logWarning, uncoveredSurfaces, weekOf } from '../../hillclimb/coach-review/indicators.mjs'
 
 const CASES = [
@@ -88,4 +93,20 @@ test('evalRegressions ignores ungraded rows and single-variant cases', () => {
     { name: 'v2', rows: [{ prompt_id: 'x', grade: { case_pass: false } }, { prompt_id: 'w', grade: { case_pass: false } }] },
   ]
   assert.deepEqual(evalRegressions(variants), [])
+})
+
+test('test_report_runs_to_the_end_with_a_retired_recurs_of', () => {
+  const flow = mkdtempSync(join(tmpdir(), 'indicators-'))
+  try {
+    writeFileSync(join(flow, 'cases.local.json'), JSON.stringify([
+      { id: 'a', logged: '2026-11-10', source: 'owner', triage: 'principle', surface: 'run_note', pattern: 'x', recurs_of: 'retired' },
+    ]))
+    const script = fileURLToPath(new URL('../../hillclimb/coach-review/indicators.mjs', import.meta.url))
+    const r = spawnSync(process.execPath, [script, flow], { encoding: 'utf8' })
+    assert.equal(r.status, 0, r.stderr)
+    assert.match(r.stderr, /warning: a: recurs_of "retired"/)
+    assert.match(r.stdout, /recurrence rate 1\.00/)
+  } finally {
+    rmSync(flow, { recursive: true, force: true })
+  }
 })
