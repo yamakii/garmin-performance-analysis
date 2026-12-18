@@ -5,6 +5,7 @@ deterministic report; one that does not is refused and nothing is written.
 """
 
 import copy
+import json
 from pathlib import Path
 
 import pytest
@@ -47,6 +48,19 @@ def _run_note_rows(db_path: Path) -> int:
         ).fetchone()
     assert row is not None
     return int(row[0])
+
+
+def _latest_run_note(db_path: Path) -> dict:
+    with get_connection(str(db_path)) as conn:
+        row = conn.execute(
+            "SELECT analysis_data FROM section_analyses "
+            "WHERE activity_id = ? AND section_type = 'run_note' "
+            "ORDER BY analysis_id DESC LIMIT 1",
+            [FIXTURE_ACTIVITY_ID],
+        ).fetchone()
+    assert row is not None
+    stored: dict = json.loads(row[0])
+    return stored
 
 
 def _insert(call_tool, analysis_data: dict) -> dict:
@@ -98,3 +112,8 @@ def test_grounded_run_note_inserted(call_tool, verification_db_path: Path) -> No
         "errors": [],
     }
     assert _run_note_rows(verification_db_path) == before + 1
+    # Read back: what the page will show is the note as written (the gate adds
+    # only the report's scenes beside it).
+    stored = _latest_run_note(verification_db_path)
+    for key, value in _GROUNDED_RUN_NOTE.items():
+        assert stored[key] == value, key
