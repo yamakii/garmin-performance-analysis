@@ -52,6 +52,7 @@ Consolidated reference for all analysis rules.
 - 削除前: `ls -la` で中身確認 → ユーザーデータ有無判断 → ユーザー確認
 - `rm -rf` をファイル有無未確認で実行禁止
 - 誤配置ファイル → 正しいパスに移動してから削除
+- DuckDB は `backup_duckdb` の日次スナップショット（`$GARMIN_BACKUP_DIR`、既定 `~/garmin-backups`）から戻せる場合がある。手順は `docs/maintenance.md`。スナップショットがあっても削除前の確認は省かない
 
 ## 5. 過去の型を確かめるときの比較
 
