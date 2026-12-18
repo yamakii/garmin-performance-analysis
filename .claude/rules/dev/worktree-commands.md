@@ -18,10 +18,10 @@ paths:
 | `cmd 2>&1 \| tail; echo "EXIT=${PIPESTATUS[0]}"` | ✗ |
 | `mkdir -p X && cat > X/f <<EOF` | ✗ |
 | `bash scripts/foo.sh` | ✓ |
-| `git fetch … && git checkout …`（git を 2 回以上） | ✗（「names git more than once」で拒否されることがある。1 コマンド 1 git にする） |
+| `git -C <wt> fetch … && git -C <wt> checkout …` | ✓（2026-12 の確認で通る。拒否されるのは worktree の外を指す git。#1730） |
 
 **ファイルの作成・編集は Write/Edit tool で行う**（auto mode の「Bash を優先」はここでは譲る）。Bash は
-単一コマンドか heredoc を含まない単純な `&&` 連結（git は 1 回まで）に留める。`cd` は不要（セッションの cwd が既に worktree）。
+単一コマンドか heredoc を含まない単純な `&&` 連結に留める。`cd` は不要（セッションの cwd が既に worktree）。
 同じ worktree から 2 本目の PR を出すときは、1 本目を push 後に
 `git.md` §2「同じ worktree で 2 本目」（`EnterWorktree` は二度呼べない）。
 
