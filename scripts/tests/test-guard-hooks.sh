@@ -180,6 +180,19 @@ else
   fail "test_settings_wires_git_quiet_config: SessionStart hook not in settings.json"
 fi
 
+# test_settings_wires_stop_hook (#1721) — Stop runs on-stop.sh within the 10-minute limit
+if python3 -c '
+import json, sys
+d = json.load(open(sys.argv[1]))
+hs = [h for e in d["hooks"].get("Stop", []) for h in e.get("hooks", [])]
+ok = any("hooks/on-stop.sh" in h["command"] and 0 < h.get("timeout", 0) <= 600 for h in hs)
+sys.exit(0 if ok else 1)
+' "$ROOT/.claude/settings.json"; then
+  echo "  ok: test_settings_wires_stop_hook"
+else
+  fail "test_settings_wires_stop_hook: on-stop.sh not wired under Stop with timeout <= 600"
+fi
+
 if [ "$failures" -ne 0 ]; then
   echo "test-guard-hooks: $failures failure(s)" >&2
   exit 1

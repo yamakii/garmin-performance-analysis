@@ -17,8 +17,12 @@
 #   --plan-only  print the steps that would run, one per line, and exit 0
 # exit 0 = pass, 1 = a check failed or timed out, 2 = bad usage
 #
-# CHECK_SH_TIMEOUT (seconds, default 540) bounds the whole run.
+# CHECK_SH_TIMEOUT (seconds, default 540) bounds each step.
 # CHECK_SH_FILES (newline-separated) replaces change detection, for tests.
+# CHECK_SH_STUB_DIR runs <dir>/<first word of step>.sh instead of each check, for tests.
+#
+# On failure the output ends with a summary: one line naming the failed steps,
+# then each failed step's error lines and last lines.
 set -uo pipefail
 
 PLAN_ONLY=0
@@ -83,6 +87,11 @@ if [ ${#steps[@]} -eq 0 ]; then
 fi
 
 run_step() {
+  if [ -n "${CHECK_SH_STUB_DIR:-}" ]; then
+    # Tests: run a stub per step instead of the real check.
+    bash "$CHECK_SH_STUB_DIR/${1%% *}.sh"
+    return
+  fi
   case "$1" in
     "ci-check --unit-only") bash "$ROOT/scripts/ci-check.sh" --unit-only ;;
     "check-claude-scripts") (cd "$ROOT" && bash scripts/check-claude-scripts.sh) ;;
@@ -90,21 +99,50 @@ run_step() {
   esac
 }
 
+# Lines that usually name the cause: linters' rule codes and locations, pytest
+# FAILED/Error lines, and our own scripts' FAIL lines.
+ERROR_PATTERN='(FAIL|FAILED|ERROR|Error|error:|^[A-Z]{1,3}[0-9]{3,4} |--> |would reformat|Traceback)'
+
 export -f run_step
 export ROOT
-failed=0
+logs="$(mktemp -d)"
+trap 'rm -rf "$logs"' EXIT
+failed_steps=()
+i=0
 for s in "${steps[@]}"; do
+  i=$((i + 1))
   echo "== check.sh: $s"
-  timeout "${CHECK_SH_TIMEOUT:-540}" bash -c 'run_step "$1"' _ "$s"
-  rc=$?
+  timeout "${CHECK_SH_TIMEOUT:-540}" bash -c 'run_step "$1"' _ "$s" 2>&1 | tee "$logs/$i.log"
+  rc=${PIPESTATUS[0]}
   if [ "$rc" -eq 124 ]; then
-    echo "check.sh: '$s' timed out after ${CHECK_SH_TIMEOUT:-540}s (move slow checks to CI)" >&2
-    failed=1
+    echo "check.sh: '$s' timed out after ${CHECK_SH_TIMEOUT:-540}s (move slow checks to CI)" | tee -a "$logs/$i.log" >&2
+    failed_steps+=("$i|$s|timed out")
   elif [ "$rc" -ne 0 ]; then
     echo "check.sh: '$s' failed (exit $rc)" >&2
-    failed=1
+    failed_steps+=("$i|$s|exit $rc")
   fi
 done
 
-[ "$failed" -eq 0 ] && echo "check.sh: all checks passed"
-exit "$failed"
+if [ ${#failed_steps[@]} -eq 0 ]; then
+  echo "check.sh: all checks passed"
+  exit 0
+fi
+
+# Failure summary last, so a reader of only the tail (the Stop hook) sees which
+# step failed and why, even when a later step printed a long success log.
+echo "== check.sh: failure summary"
+names=""
+for entry in "${failed_steps[@]}"; do IFS='|' read -r _ name _ <<<"$entry"; names="$names${names:+, }$name"; done
+echo "check.sh: FAILED: $names"
+for entry in "${failed_steps[@]}"; do
+  IFS='|' read -r n name why <<<"$entry"
+  echo "-- FAILED step: $name ($why)"
+  errs="$(grep -E "$ERROR_PATTERN" "$logs/$n.log" | head -n 25)"
+  if [ -n "$errs" ]; then
+    echo "   error lines:"
+    printf '%s\n' "$errs"
+  fi
+  echo "   last lines:"
+  tail -n 15 "$logs/$n.log"
+done
+exit 1

@@ -86,6 +86,10 @@ look.
   `data/` / `result/` / `*.duckdb`, `git commit --no-verify`, and any `gh`
   command touching the `owner-approved` label ask you first. Commits on `main`
   are refused. A hook that cannot parse its input stops instead of passing.
+- Stop hook (`.claude/hooks/on-stop.sh`): when Claude tries to finish a local
+  session, it runs `scripts/check.sh` on what changed and sends Claude back to
+  work if a check fails. After three failures in a row it lets Claude stop and
+  says so. Cloud sessions skip it; CI is the check there.
 - `owner-gate` in CI: a PR touching hooks, settings, CI, `docker/`, dependency
   manifests or migrations merges only after you add `owner-approved` at its
   current head. Claude acts with your GitHub token, so it cannot be told apart
