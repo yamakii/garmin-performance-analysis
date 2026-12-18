@@ -122,8 +122,8 @@ def test_kept_tools_present() -> None:
 
 @pytest.mark.unit
 def test_tool_count_is_78() -> None:
-    """The live MCP surface is exactly 86 tools (74 after #1378, +2 in #1434,
-    +1 in #1468, +5 in #1520, +1 in #1569, +1 in #1591, +2 in #1604)."""
+    """The live MCP surface is exactly 78 tools (74 after #1378, +2 in #1434,
+    +1 in #1468, +5 in #1520, +1 in #1569, +1 in #1591, +2 in #1604, -8 in #1733)."""
     assert len(ALL_DEFS) + len(_SERVER_TOOLS) == 78
     golden = json.loads(_GOLDEN_PATH.read_text(encoding="utf-8"))
     assert len(golden) == 78

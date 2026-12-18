@@ -1,43 +1,4 @@
 {
-  "detect_form_anomalies_summary": {
-    "activity_id": "int",
-    "anomalies_detected": "int",
-    "recommendations": [
-      "list"
-    ],
-    "summary": {
-      "elevation_related": "int",
-      "fatigue_related": "int",
-      "gct_anomalies": "int",
-      "isolated_related": "int",
-      "max_material_cluster": "int",
-      "pace_related": "int",
-      "severity_distribution": {
-        "high": "int",
-        "low": "int",
-        "medium": "int"
-      },
-      "temporal_clusters": [
-        "list",
-        {
-          "count": "int",
-          "end": "int",
-          "start": "int"
-        }
-      ],
-      "vo_anomalies": "int",
-      "vr_anomalies": "int"
-    },
-    "top_anomalies": [
-      "list",
-      {
-        "metric": "str",
-        "probable_cause": "str",
-        "timestamp": "int",
-        "z_score": "float"
-      }
-    ]
-  },
   "get_performance_trends": {
     "cooldown_phase": {
       "avg_hr": "NoneType",

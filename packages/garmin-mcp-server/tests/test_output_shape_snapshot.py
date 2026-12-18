@@ -111,12 +111,7 @@ def test_output_shape_snapshot_physiology(real_reader: GarminDBReader) -> None:
     snapshot = json.loads(_SNAPSHOT_PATH.read_text(encoding="utf-8"))
 
     invocations: dict[str, dict[str, Any]] = {
-        "get_form_efficiency_summary": {"activity_id": FIXTURE_ACTIVITY_ID},
         "get_form_evaluations": {"activity_id": FIXTURE_ACTIVITY_ID},
-        "get_form_baseline_trend": {
-            "activity_id": FIXTURE_ACTIVITY_ID,
-            "activity_date": FIXTURE_ACTIVITY_DATE,
-        },
         "get_hr_efficiency_analysis": {"activity_id": FIXTURE_ACTIVITY_ID},
         "get_heart_rate_zones_detail": {"activity_id": FIXTURE_ACTIVITY_ID},
         "get_vo2_max_data": {"activity_id": FIXTURE_ACTIVITY_ID},
@@ -233,7 +228,6 @@ def test_output_shape_snapshot_all(
             "activity_id": FIXTURE_ACTIVITY_ID,
             "split_number": 1,
         },
-        "detect_form_anomalies_summary": {"activity_id": FIXTURE_ACTIVITY_ID},
     }
 
     assert set(invocations) == set(snapshot)
