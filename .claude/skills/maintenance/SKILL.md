@@ -46,7 +46,7 @@ With `--dry-run`, stop here and report (Step 6 format).
 ## Step 2 — Issue
 
 Create (or reuse an open) `chore(deps)` Issue via `gh api repos/yamakii/garmin-performance-analysis/issues -F body=@<file>` listing the security findings and the
-planned minor/patch set, with `Validation Level: L2`. Majors go in an "out of scope — decision needed"
+planned minor/patch set. Majors go in an "out of scope — decision needed"
 section, not in the plan.
 
 ## Step 3 — Apply in a worktree

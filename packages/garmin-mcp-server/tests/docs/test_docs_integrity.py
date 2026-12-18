@@ -180,7 +180,7 @@ def test_all_referenced_repo_paths_exist():
 # repo root so the guard is path-portable across worktrees.
 _RELOAD_MODEL_DOCS: tuple[str, ...] = (
     "docs/architecture.md",
-    ".claude/rules/dev/worktree-validation-protocol.md",
+    ".claude/rules/dev/dev-flow.md",
     ".claude/rules/dev/dev-reference.md",
 )
 

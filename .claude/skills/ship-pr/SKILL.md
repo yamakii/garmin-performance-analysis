@@ -55,10 +55,7 @@ gh api repos/yamakii/garmin-performance-analysis/commits/{HEAD_SHA}/check-runs -
 
 check-runs は head commit の CI チェックを返す。required check `ci-guard` が `conclusion: "success"` ならマージ可。`web-backend` / `web-frontend` は `packages/garmin-web/**` 変更時のみ走り、それ以外は `conclusion: "skipped"`（正常）。
 
-**`--validated` フラグあり**（Validation Agent PASS 済み）:
-- 検証はやり直さない。マージ条件は `worktree-validation-protocol.md` §6 のゲート（`ci-guard` success + mergeable）のままで、pending なら完了を待ち、failure ならマージせずに報告する
-
-**`--validated` フラグなし**:
+マージ条件は `dev-flow.md` §4:
 - `ci-guard` の conclusion が success でなければマージしない（`web-*` の `skipped` は正常）
 - checks が failing → report to user and stop (do not merge)
 
@@ -166,7 +163,7 @@ there is nothing to close: report the merge and stop.
 
 ## Arguments
 
-$ARGUMENTS — Optional commit message and/or `--close <issue-number>` and/or `--pr <pr-number>` and/or `--validated`.
+$ARGUMENTS — Optional commit message and/or `--close <issue-number>` and/or `--pr <pr-number>`.
 
 Examples:
 - `/ship-pr` — auto-diagnose state and execute appropriate step
@@ -175,5 +172,3 @@ Examples:
 - `/ship-pr feat: extract ApiClient --close 51` — use message, push, close #51
 - `/ship-pr --pr 42` — merge PR #42 via merge commit, sync local, cleanup worktree
 - `/ship-pr --pr 42 --close 51` — merge PR #42 + close Issue #51
-- `/ship-pr --pr 42 --validated` — merge PR #42 (Validation Agent PASS 済み。ci-guard success を待ってマージ)
-- `/ship-pr --pr 42 --validated --close 51` — merge + close (validated)

@@ -19,7 +19,10 @@ $ARGUMENTS — タスクの説明（日本語 or 英語）。例: "ingestパイ�
 
 `Grep` / `Glob` / `Read` で関連コードと依存（定義・呼び出し元・import）を洗い出し、影響範囲と変更の複雑さを評価する。
 
-**Test Plan 作成時のルール:**
+**Test Plan 作成時のルール**（テストから書く。`dev-flow.md` §2）:
+- 受け入れテストを先頭に置く。挙動が変わるなら MCP を通る end-to-end（`call_tool` 経由）を 1 本以上
+- MCP ツールの入出力か DB スキーマが変わる Issue は、Test Plan に「受け入れテストだけを先に commit し、オーナーが読んでから実装」と書く
+- 集計・判定のロジックには property テスト、書き換え・移行には新旧を比べる differential テストを検討する
 - Design Interface に記載した各関数・メソッドに対して最低1ケース
 - happy path + error/edge case を各1つ以上
 - テスト関数名は `test_{what}` 形式で明示
@@ -34,7 +37,7 @@ $ARGUMENTS — タスクの説明（日本語 or 英語）。例: "ingestパイ�
 - **小さいタスク** (1-2ファイル変更、明確なスコープ): 単発 Issue を作成（epicラベルなし）
 - **大きいタスク** (3+ファイル、複数の独立した作業単位): Epic + Sub-issues に分解
 
-実装の流し方: Claude Code の Projects で作業しているなら、Sub-issue ごとにスレッドを分けてコーディネーターが並べる方が、`/implement` より進み具合が見えやすく、PC でしか確かめられない手順も PC のセッションに回せる。ローカルの単独セッションで依存ティアが 2 段以上あるときは `/implement`（起動条件は `implementation-workflow.md`）。
+実装の流し方: 1 Sub-issue = 1 スレッド（またはセッション）= 1 PR（`dev-flow.md` §1）。Projects ではコーディネーターが同じファイルを触らない 3 本までを並べ、PC でしか確かめられない手順は PC のセッションに回す。
 
 ### Step 3: 分解案の提示
 
@@ -83,8 +86,8 @@ gh api repos/yamakii/garmin-performance-analysis/issues -f title='{Epic タイ�
 > ステータスは GitHub のネイティブ sub-issue 欄（"X of Y completed"）と
 > `/project-status` の live fetch が権威。下記は参照用で state を持たない。
 
-- #{sub-issue-1 — 作成後に番号で更新} — {一言目的} — {Level}
-- #{sub-issue-2} — {一言目的} — {Level}
+- #{sub-issue-1 — 作成後に番号で更新} — {一言目的}
+- #{sub-issue-2} — {一言目的}
 ...
 
 ## 依存関係
@@ -108,8 +111,6 @@ gh api repos/yamakii/garmin-performance-analysis/issues -f title='{Sub-issue タ
 ## Summary
 {何をするか}
 
-Validation Level: {L1|L2|L3|skip}
-
 ## Parent
 Part of #{Epic番号}: {Epic タイトル}
 
@@ -121,6 +122,9 @@ Part of #{Epic番号}: {Epic タイトル}
 {主要なクラス・関数のシグネチャ}
 
 ## Test Plan
+
+### Acceptance（先に書く）
+- [ ] `test_acceptance_scenario` [integration] -- {MCP tool 呼び出しと入力} → {返る値}
 
 ### `ClassName.method_name()`
 - [ ] `test_scenario_happy_path` [unit] -- {setup/input} → {expected outcome}
@@ -137,8 +141,7 @@ Part of #{Epic番号}: {Epic タイトル}
 - Blocked by: #{依存元のsub-issue番号}
 ````
 
-> `## Merge gate` 節を書いた Issue は、`/implement` が検証・CI の通過後も auto-merge せずメインセッションに
-> escalate する（#1425）。条件が無い Issue では節ごと削除する（空の節は無視される）。
+> `## Merge gate` 節を書いた Issue は、CI の通過後もその条件を満たすまでマージしない（`dev-flow.md` §4、#1425）。条件が無い Issue では節ごと削除する（空の節は無視される）。
 
 #### 4c: ネイティブ sub-issue リンク + Epic 本文の参照更新
 
@@ -169,8 +172,8 @@ gh api -X PATCH repos/yamakii/garmin-performance-analysis/issues/{Epic番号} -F
 ## Sub-issues
 > ステータスは GitHub のネイティブ sub-issue 欄と /project-status の live fetch が権威。
 
-- #51 Extract ApiClient singleton — シングルトン化 — L1
-- #52 Extract RawDataFetcher — キャッシュ優先取得 — L2
+- #51 Extract ApiClient singleton — シングルトン化
+- #52 Extract RawDataFetcher — キャッシュ優先取得
 ...
 
 ## 依存関係
@@ -205,8 +208,6 @@ gh api repos/yamakii/garmin-performance-analysis/issues -f title='{タイトル}
 ## Summary
 {何をするか}
 
-Validation Level: {L1|L2|L3|skip}
-
 ## Design
 {簡潔な設計}
 
@@ -214,6 +215,9 @@ Validation Level: {L1|L2|L3|skip}
 - `path/to/file.py` -- new | modify
 
 ## Test Plan
+
+### Acceptance（先に書く）
+- [ ] `test_acceptance_scenario` [integration] -- {MCP tool 呼び出しと入力} → {返る値}
 
 ### `function_or_class()`
 - [ ] `test_happy_path` [unit] -- {setup/input} → {expected outcome}

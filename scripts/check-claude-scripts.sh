@@ -8,7 +8,7 @@
 # - .claude/hooks/*.sh      : `bash -n` (no-exec parse).
 #
 # This catches syntax/parse breakage. It does NOT verify behavior — see the
-# mandatory pre-merge e2e rule in .claude/rules/dev/implementation-workflow.md.
+# environment-specific checks in .claude/rules/dev/dev-flow.md §3.
 #
 # Usage: scripts/check-claude-scripts.sh   (run from repo root)
 set -uo pipefail
@@ -333,16 +333,6 @@ if [ -e scripts/tests/test-harness-docs-phrases.sh ]; then
     echo "ok (script test): harness-docs-phrases"
   else
     echo "FAIL (script test): harness-docs-phrases" >&2
-    status=1
-  fi
-fi
-
-# The default implementation checklist must only name scripts that exist (#1046).
-if [ -e scripts/tests/test-implementation-checklist.sh ]; then
-  if bash scripts/tests/test-implementation-checklist.sh; then
-    echo "ok (script test): implementation-checklist"
-  else
-    echo "FAIL (script test): implementation-checklist" >&2
     status=1
   fi
 fi

@@ -62,10 +62,10 @@ def test_nested_claude_worktrees_ignored() -> None:
 @pytest.mark.parametrize(
     "path",
     [
-        ".claude/agents/developer.md",
-        ".claude/skills/implement/SKILL.md",
+        ".claude/agents/reviewer.md",
+        ".claude/skills/ship-pr/SKILL.md",
         ".claude/rules/dev/dev-reference.md",
-        ".claude/workflows/implement-tier.js",
+        ".claude/workflows/trend-narration.js",
         "packages/garmin-mcp-server/.claude/agents/some-agent.md",
     ],
 )

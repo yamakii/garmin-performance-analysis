@@ -67,5 +67,5 @@ worktree 内でコマンドを実行する際、`cd <path> && <cmd>` は compoun
 | web も触る場合 | `uv sync --directory <path>/packages/garmin-web`（+ frontend は `npm --prefix <path>/packages/garmin-web/frontend ci`） |
 
 - **`scripts/ci-check.sh` は self-bootstrap する**（冒頭で上記 `uv sync` 等を実行）。
-  ci-check.sh を回す経路（developer の完了ゲート / validation-agent の L2）では追加 sync 不要。
+  ci-check.sh を回す経路では追加 sync 不要。
 - 個別に `uv run pytest` 等を ci-check.sh より先に回す場合のみ、上表の sync を先に実行する。

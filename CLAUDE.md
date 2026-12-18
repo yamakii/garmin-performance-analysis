@@ -34,8 +34,8 @@ Reading the athlete's intent: `.claude/rules/intent-disambiguation.md`.
 
 ## Changing the code
 
-Workflow: Issue (Design + Test Plan) → worktree → PR. The plan's size follows the Phase 0 tier in
-`implementation-workflow.md`; a `design-approved` Issue is itself the plan. Changes only to
+Workflow: one Issue = one thread (or session) = one PR, tests first (`dev-flow.md`). A
+`design-approved` Issue is itself the plan. Changes only to
 `.claude/rules/`, `.claude/skills/`, `docs/` or `CLAUDE.md` need no Issue (the PR body records them)
 but still go through a worktree and a PR, because `main` takes changes only through PRs.
 
@@ -53,9 +53,8 @@ Things that hold everywhere, including cloud threads, which do not load `.claude
 - `scripts/check.sh` is the fast pre-finish check for what changed; locally the Stop hook runs it.
 
 The detailed rules load once you touch `packages/`, `.claude/`, `scripts/`, `docker/`, `.github/` or
-`docs/` (path-scoped files under `.claude/rules/dev/`): `implementation-workflow.md` (the
-worktree → PR checklist), `worktree-validation-protocol.md` (validation and merge),
-`dev-reference.md` (testing and architecture reference), `git.md`, `github-cli.md`,
+`docs/` (path-scoped files under `.claude/rules/dev/`): `dev-flow.md` (the flow, how to
+check a change in each environment, and when a PR may merge), `dev-reference.md` (testing and architecture reference), `git.md`, `github-cli.md`,
 `workflow-orchestration.md`.
 
 ### Commands

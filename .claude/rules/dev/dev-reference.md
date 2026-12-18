@@ -9,17 +9,16 @@ paths:
 ---
 # Development Reference
 
-参照用辞書。手順は `implementation-workflow.md`、検証とマージは `worktree-validation-protocol.md`、git は `git.md` が正本。
+参照用辞書。流れ・確かめ方・マージ条件は `dev-flow.md`、git は `git.md` が正本。
 
 ## 1. Project Workflow
 
-- コードを変える開発タスクは Issue（Design + Test Plan）を作ってから実装する。設計が PR より先に残り、`/implement` やレビューが Issue を基準にできるため
+- コードを変える開発タスクは Issue（Design + Test Plan）を作ってから実装する。設計が PR より先に残り、スレッドとレビューが Issue を基準にできるため
 - skip レベルの例外（#1051）: 変更が `.claude/rules/` `.claude/skills/` `docs/` `CLAUDE.md` だけ（`packages/` `scripts/` `docker/` `.github/` `.claude/agents/` `.claude/hooks/` `.claude/workflows/` を含まない）なら Issue は不要。Worktree + PR は変わらず要る（`main` は PR 経由でしか変わらない。skip レベルで省略できるのは Issue だけ）。PR 本文に Background / Change / Verification を書き、PR を設計記録にする。lessons.md の昇格もこの例外に入る
-- プランの要否と粒度は `implementation-workflow.md` Phase 0 の Tier 判定が正本（`design-approved` の Issue はそれ自体がプラン / リスク条件に当たればフル / それ以外は軽量）
+- プランの要否と重さは `dev-flow.md` §1 が正本（`design-approved` の Issue はそれ自体がプラン / 条件に当たれば plan mode で承認 / それ以外は短い計画）
 - 軽量プラン構造:
   ```
   Issue: #{number} | TBD
-  Validation Level: L1 | L2 | L3 | skip
   目的: {何を・なぜ 1〜2 行}
 
   ### Files to Create/Modify
@@ -28,11 +27,10 @@ paths:
   ### Test Plan
   - [ ] test_method_handles_null [unit] -- None → []
   ```
-- フルプラン構造（thin plan は Phase 0 で差し戻す）:
+- フルプラン構造（中身の薄いプランは承認しない）:
   ```
   Issue: #{number} | TBD
   Type: Implementation | Roadmap
-  Validation Level: L1 | L2 | L3 | skip
 
   ### Files to Create/Modify
   - `packages/.../foo.py` -- new | modify
@@ -50,12 +48,12 @@ paths:
   - [ ] test_method_edge_case [unit] -- x=-1 → raises ValueError
   ```
 - Garmin API の値（`typeKey`、フィールド名、単位）に依存する設計は、プラン前に対象アクティビティの実データで値を確かめ、観測値を Risks に `[検証済]` で書く。確かめられないうちは `[未検証]` のまま実装しない。hiking を `typeKey=="hiking"` 前提で作り、実際は `"mountaineering"` で 0 件になった（#921）
-- プラン確定後（フルは承認、軽量は提示）: Issue 作成（TBD のとき）→ `design-approved` 付与 → そのセッションが worktree で実装して PR（`implementation-workflow.md` Phase 1）。`/implement <epic>` の起動条件も同じ節にある
+- プラン確定後（フルは承認、軽量は提示）: Issue 作成（TBD のとき）→ `design-approved` 付与 → そのスレッド（セッション）がブランチか worktree で実装して PR（`dev-flow.md` §1）
 
 ### Issue Sync
 
 Issue body の Design / Test Plan は最新に保ち、Change Log に `(Plan):` `(Build):` `(Done):` `(Ship):` で追記する。
-プラン確定時、Design / Test Plan が下の品質基準を満たす Issue に `design-approved` を付けてから実装に入る（単発 Issue でも付ける。`/implement` はこのラベルで絞り込む）。Design 節が無い・番号不明・dry-run のときは省く。
+プラン確定時、Design / Test Plan が下の品質基準を満たす Issue に `design-approved` を付けてから実装に入る（単発 Issue でも付ける）。Design 節が無い・番号不明・dry-run のときは省く。
 
 ### design-approved 品質基準
 - Test Plan に test_xxx 形式の関数名がある
@@ -97,5 +95,5 @@ Issue body の Design / Test Plan は最新に保ち、Change Log に `(Plan):` 
 
 ## 5. Real Data Validation
 
-- worktree コードは subprocess（`uv run --directory <worktree> ...`）で検証し、`reload_server` は使わない。reload モデルと live 確認は `worktree-validation-protocol.md` §7
+- worktree コードは subprocess（`uv run --directory <worktree> ...`）で検証し、`reload_server` は使わない。reload モデルと live 確認は `dev-flow.md` §5
 - MCP tool を変えたら実 activity_id で `statistics_only=True/False` の両方を確かめる

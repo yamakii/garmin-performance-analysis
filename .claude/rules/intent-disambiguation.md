@@ -12,7 +12,7 @@
 - **Issue 番号なし**: → `Issue: TBD` でプラン作成 → 承認後に Issue 作成
 - **分解が必要** (複数の独立した作業単位): → プラン内で `/decompose` を推奨
 
-プランの粒度・確定後の実装フロー・`/implement` の起動条件は `implementation-workflow.md`（Phase 0/1）が正本。プラン確定時に Issue へ `design-approved` を付与する。
+プランの重さ・確定後の実装フローは `dev-flow.md` §1 が正本。プラン確定時に Issue へ `design-approved` を付与する。
 
 詳細は `.claude/rules/dev/dev-reference.md` を参照。
 

@@ -50,4 +50,4 @@ spike / 探索的な hardening は起こさない。提案したくなったら 
 - sandbox の `uv` は wrapper（`docker/uv-wrapper.sh` + `docker/lib/uv-venv.sh`）で、**checkout × package ごとに別の venv** を `/home/claude/uv-venvs/` 下に割り当てる（#1047）。`ci-check.sh` も同じ helper を使う。全体共通の `UV_PROJECT_ENVIRONMENT` を image や `.envrc` に置かないこと（置くと旧来の共有 venv 事故に戻る）。web と server の sync を並列に走らせても互いの extras は消えない
 - `uv lock --upgrade` は pyproject の制約内で最新に上げる。制約が `>=` のみのパッケージは major も上がるため、差分の `Update x vA -> vB` を必ず目視し major を分離判断する
 - pre-commit の `ruff-pre-commit` / `black` rev は uv.lock の ruff / black と同じバージョンに揃える（ローカル pre-commit と CI の lint 結果を一致させるため）
-- 変更後の検証は `scripts/ci-check.sh` exit 0 が完了条件（`worktree-validation-protocol.md` の L2 相当）。lockfile-only の PR でも CI は `uv.lock` をフィルタに含めているため lint-and-test が走る
+- 変更後の検証は `scripts/ci-check.sh` exit 0 が完了条件。lockfile-only の PR でも CI は `uv.lock` をフィルタに含めているため lint-and-test が走る
