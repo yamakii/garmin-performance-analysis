@@ -44,7 +44,8 @@ Things that hold everywhere, including cloud threads, which do not load `.claude
 - The files that decide what passes are the owner's to change: `.claude/hooks/`,
   `.claude/settings*.json`, `.github/workflows/`, `CODEOWNERS`, `scripts/ci-check.sh`,
   `scripts/owner-gate.sh`, `packages/garmin-mcp-server/tests/acceptance/`. Locally they are denied
-  for Edit, and `.env` / `~/.garth` for Read (#1710). Propose a change there in a PR; the owner adds
+  for Edit, `.env` / `~/.garth` for Read (#1710), and git commands that discard work
+  (`reset --hard`, `checkout --`, `clean`, `stash`, `restore`) for Bash (#1741). Propose a change there in a PR; the owner adds
   `owner-approved`, which Claude never adds because it acts with the owner's token.
 - GitHub goes through `gh api` (REST). The GitHub MCP is kept only for CI job-log bodies.
 - Python runs through uv (`uv run --directory <checkout> python …`), throwaway scripts included,

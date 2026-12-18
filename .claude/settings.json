@@ -13,7 +13,13 @@
       "Edit(/.github/CODEOWNERS)",
       "Edit(/scripts/ci-check.sh)",
       "Edit(/scripts/owner-gate.sh)",
-      "Edit(/packages/garmin-mcp-server/tests/acceptance/**)"
+      "Edit(/packages/garmin-mcp-server/tests/acceptance/**)",
+      "Bash(git * --hard*)",
+      "Bash(git checkout -- *)",
+      "Bash(git checkout .)",
+      "Bash(git clean *)",
+      "Bash(git stash *)",
+      "Bash(git restore *)"
     ]
   },
   "hooks": {

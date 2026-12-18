@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Self-test for the permissions.deny entries in .claude/settings.json (#1710).
 # The deny list keeps Claude from reading credentials and from rewriting what
-# decides a change passes (hooks, settings, CI, ci-check, owner-gate, acceptance tests). Dropping
+# decides a change passes (hooks, settings, CI, ci-check, owner-gate, acceptance tests), and from
+# running git commands that discard work (#1741). Dropping
 # an entry is a weaker gate, so this fails when a required one goes missing.
 #
 # Usage: bash scripts/tests/test-settings-deny.sh [settings.json]   (run from repo root)
@@ -19,6 +20,9 @@ REQUIRED = [
     "Edit(/.github/workflows/**)", "Edit(/.github/CODEOWNERS)",
     "Edit(/scripts/ci-check.sh)", "Edit(/scripts/owner-gate.sh)",
     "Edit(/packages/garmin-mcp-server/tests/acceptance/**)",
+    # git commands whose effect cannot be taken back (discarded work)
+    "Bash(git * --hard*)", "Bash(git checkout -- *)", "Bash(git checkout .)",
+    "Bash(git clean *)", "Bash(git stash *)", "Bash(git restore *)",
 ]
 try:
     deny = json.load(open(sys.argv[1])).get("permissions", {}).get("deny", [])
