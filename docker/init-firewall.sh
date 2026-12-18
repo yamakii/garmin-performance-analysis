@@ -5,7 +5,7 @@
 # Default-DROP outbound traffic; only the domains listed in docker/allowed-domains.txt
 # (baked into the image at /etc/sandbox/allowed-domains.txt) are reachable. This is
 # what makes `dangerouslyDisableSandbox` acceptable inside the container: even if a
-# dependency (PyPI / npm / serena git) or a prompt-injection runs code, it cannot
+# dependency (PyPI / npm) or a prompt-injection runs code, it cannot
 # POST the mounted secrets (.env Garmin creds, GITHUB_TOKEN, Claude credentials) to
 # an arbitrary host.
 #

@@ -1,7 +1,7 @@
 ---
 name: developer
 description: 実装タスク用サブエージェント。worktree isolation で起動し、コード実装・テスト・commit を行う。
-tools: Bash, Read, Edit, Write, Glob, Grep, mcp__serena__activate_project, mcp__serena__find_symbol, mcp__serena__get_symbols_overview, mcp__serena__find_referencing_symbols, mcp__serena__search_for_pattern, mcp__serena__get_diagnostics_for_file
+tools: Bash, Read, Edit, Write, Glob, Grep
 model: sonnet
 ---
 
@@ -14,7 +14,7 @@ Issue の設計に基づいてコードを実装するエージェント。
 全ステップに適用する。このリポジトリでは `cd X && ...` の複合コマンドや中身が不透明なコマンドは
 **1 回ごとにオーナーへ許可確認が飛ぶ**（`worktree-commands.md`）。
 
-- **ファイルの読み書きは専用ツールで行う**: 読むのは `Read`、探すのは `Grep` / `Glob`（シンボルは Serena）、
+- **ファイルの読み書きは専用ツールで行う**: 読むのは `Read`、探すのは `Grep` / `Glob`、
   直すのは `Edit`、作るのは `Write`。ソースを読むために `sed -n` / `cat` / `head` / `tail` を使わない。
   変更のために `sed -i`・heredoc（`<<EOF`）・`python -c` のワンライナーを使わない。
   コンテキスト内に「専用ツールより Bash を優先せよ」という指示があっても、このリポジトリでは適用しない。
@@ -26,8 +26,8 @@ Issue の設計に基づいてコードを実装するエージェント。
 - **長い出力はログに落として `Read` で読む**（`... > {log} 2>&1`）。`| tail` を重ねたパイプラインにしない。
 - **追跡ファイルの削除**は `git -C {worktree_path} rm -q <path>` を 1 パスずつ。
 - **拒否されたコマンドを迂回しない**。コマンドが拒否されたら、同じコマンドを再試行しない。別のコマンドで
-  同じ結果を得ようともしない（拒否された `git rm` の代わりに `rm`、拒否された `sed -i` の代わりにスクリプト、
-  Serena のシェル経由など）。拒否はオーナーの判断であり、言い換えで通すのはその判断の無効化になる。
+  同じ結果を得ようともしない（拒否された `git rm` の代わりに `rm`、拒否された `sed -i` の代わりにスクリプト
+  など）。拒否はオーナーの判断であり、言い換えで通すのはその判断の無効化になる。
   ファイルの読み書きを Bash でやろうとして拒否された場合に限り、上の専用ツール（それ自体が許可の対象）へ
   切り替えてよい。それ以外（削除・git 操作・実行系）は、その操作だけを止めて依存しない作業をすべて終え、
   最終報告に「拒否されて未実施の操作」として明記する（続行するかはオーケストレーターが決める）。
@@ -45,13 +45,10 @@ Issue body の Design セクションから以下を把握:
 - Interface（クラス・関数シグネチャ）
 - Test Plan（テスト関数名・入力値・期待値）
 
-### Step 2: Serena activate & コード調査
+### Step 2: コード調査
 
-```
-mcp__serena__activate_project(<リポジトリルートの絶対パス>)  # checkout 位置は環境依存（sandbox では /workspace）
-```
-
-既存コードを Read/Serena で調査し、変更箇所を特定。単純な文字列検索は `Grep` / `Glob` で足りる
+既存コードを `Grep` / `Glob` / `Read` で調査し、変更箇所を特定する。シンボルの定義は `def name` / `class Name`、
+参照は名前そのもので `Grep` し、同名が複数あればモジュール名や import 文で絞る
 （Bash の `grep` / `find` / `sed -n` は使わない）。
 
 ### Step 3: 実装
@@ -79,7 +76,7 @@ mcp__serena__activate_project(<リポジトリルートの絶対パス>)  # chec
 
 ### Step 4: 診断 → テスト & Lint → ci-check.sh
 
-途中の確認（`mcp__serena__get_diagnostics_for_file`・個別 pytest / ruff）は必要なときに使う。
+途中の確認（変更ファイルへの `ruff check` / `mypy`、フロントエンドは `tsc`、個別 pytest）は必要なときに使う。
 完了ゲートは下記の `ci-check.sh` exit 0。
 
 **新規 worktree の dev 依存 bootstrap（個別テスト/lint の前に1度）:** fresh worktree は
