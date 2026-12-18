@@ -157,7 +157,8 @@ this setting it starts with no garmin-db tools and writes nothing (#1532). A run
 never calls a `mcp__garmin-db__*` tool is recorded as `failure_class: "harness"` and is not graded.
 
 **This spends Max usage (Claude Code login).** Every case is one headless session plus
-one judge call. Ask the athlete before a full run. The first run after any harness
+one judge call. One evaluation may use up to 20 runs (cases × reps) without asking
+(owner decision 2026-12-19); ask the athlete before anything larger, such as a full run. The first run after any harness
 change must be started by a human with `--approve-harness`. The harness covers this
 runner plus `_state.json` → `harness_paths`, which include `cases.local.json`.
 Because of that, the approved sha differs per checkout and is recorded in the gitignored
@@ -183,3 +184,17 @@ Runs resume at the (case, rep) key. A variant directory is one configuration
 deterministic graders or a case's deterministic `expect` fields,
 `node $F/regrade.mjs <variant>` re-scores stored outputs without any model calls.
 `--rejudge` re-runs the judge.
+
+### Asking the PC thread for a run
+
+Cloud threads have no `cases.local.json` and no garmin-db writes, so they ask the PC session (through the
+coordinator) with a request that names everything the run needs:
+
+- the PR or branch to check out, and the text it changes (contract, agent, skill or rule);
+- the case kind (`run_note` or `conversation`, per `coach-incident-protocol.md` §3) and the case ids,
+  starting with the paired cases and the ones that failed last time;
+- the run count, at most 20 without asking (`--reps 2` only for the cases whose result decides);
+- the variant name, always `v<N>` (the next free number; `baseline` for the unchanged text), because
+  `compare.mjs` and `indicators.mjs` only read `baseline` and `v<N>` directories;
+- what to send back: `compare.mjs` output, per-case pass/fail with the judge's one-line reason, and
+  `indicators.mjs` output.

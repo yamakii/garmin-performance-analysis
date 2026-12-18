@@ -21,12 +21,21 @@ const SOURCES = ['owner', 'self', 'eval']
 const TRIAGES = ['code', 'principle', 'missing_principle', 'variance']
 
 // Problems with the incident-log fields of one case (null when fine or absent).
-export function logProblem(c, ids) {
+// These stop the report: the field is malformed.
+export function logProblem(c) {
   if (c.logged != null && !/^\d{4}-\d{2}-\d{2}$/.test(c.logged)) return 'logged must be YYYY-MM-DD'
   if (c.source != null && !SOURCES.includes(c.source)) return `source must be one of ${SOURCES.join('/')}`
   if (c.triage != null && !TRIAGES.includes(c.triage)) return `triage must be one of ${TRIAGES.join('/')}`
-  if (c.recurs_of != null && !ids.has(c.recurs_of)) return `recurs_of ${JSON.stringify(c.recurs_of)} is not a case id`
   if (c.recurs_of === c.id) return 'recurs_of points at itself'
+  return null
+}
+
+// A recurs_of that names a case no longer in the set (it was retired or merged)
+// is still a recurrence, so it is reported as a warning and counted, not a stop
+// (#1748: one retired case halted the whole report).
+export function logWarning(c, ids) {
+  if (c.recurs_of != null && c.recurs_of !== c.id && !ids.has(c.recurs_of))
+    return `recurs_of ${JSON.stringify(c.recurs_of)} is not a current case id (counted as a recurrence)`
   return null
 }
 
@@ -143,8 +152,10 @@ function main(argv) {
   const ids = new Set(cases.map((c) => c.id))
   let bad = 0
   for (const c of cases) {
-    const p = logProblem(c, ids)
+    const p = logProblem(c)
     if (p) { console.error(`${c.id}: ${p}`); bad += 1 }
+    const w = logWarning(c, ids)
+    if (w) console.error(`warning: ${c.id}: ${w}`)
   }
   if (bad) return 1
 

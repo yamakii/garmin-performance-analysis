@@ -2,7 +2,7 @@
 // Synthetic cases only - no athlete data.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { coverage, evalRegressions, incidentIndicators, logProblem, uncoveredSurfaces, weekOf } from '../../hillclimb/coach-review/indicators.mjs'
+import { coverage, evalRegressions, incidentIndicators, logProblem, logWarning, uncoveredSurfaces, weekOf } from '../../hillclimb/coach-review/indicators.mjs'
 
 const CASES = [
   { id: 'a', logged: '2026-11-03', source: 'owner', triage: 'principle' },
@@ -36,14 +36,21 @@ test('incidentIndicators honours --since', () => {
   assert.equal(r.recurrence_rate, 0.5)
 })
 
-test('logProblem rejects bad fields and dangling recurs_of', () => {
+test('logProblem rejects malformed fields', () => {
+  assert.equal(logProblem({ id: 'a' }), null)
+  assert.match(logProblem({ id: 'a', logged: '11/10' }), /logged/)
+  assert.match(logProblem({ id: 'a', source: 'coach' }), /source/)
+  assert.match(logProblem({ id: 'a', triage: 'rule' }), /triage/)
+  assert.match(logProblem({ id: 'a', recurs_of: 'a' }), /itself/)
+})
+
+test('test_dangling_recurs_of_warns_and_still_counts', () => {
   const ids = new Set(['a', 'b'])
-  assert.equal(logProblem({ id: 'a' }, ids), null)
-  assert.match(logProblem({ id: 'a', logged: '11/10' }, ids), /logged/)
-  assert.match(logProblem({ id: 'a', source: 'coach' }, ids), /source/)
-  assert.match(logProblem({ id: 'a', triage: 'rule' }, ids), /triage/)
-  assert.match(logProblem({ id: 'a', recurs_of: 'zz' }, ids), /not a case id/)
-  assert.match(logProblem({ id: 'a', recurs_of: 'a' }, ids), /itself/)
+  assert.equal(logProblem({ id: 'a', recurs_of: 'zz' }), null)
+  assert.match(logWarning({ id: 'a', recurs_of: 'zz' }, ids), /not a current case id/)
+  assert.equal(logWarning({ id: 'a', recurs_of: 'b' }, ids), null)
+  const r = incidentIndicators([{ id: 'a', logged: '2026-11-10', recurs_of: 'zz' }])
+  assert.equal(r.recurrence_rate, 1)
 })
 
 test('test_coverage_counts_surface_by_pattern', () => {
