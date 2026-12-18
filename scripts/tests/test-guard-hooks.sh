@@ -104,6 +104,13 @@ cases=(
   "guard-bare-python.sh|onfeat|0|grep python3 f"
   "guard-bare-python.sh|onfeat|0|git commit -m python3-fix"
   "guard-bare-python.sh|onfeat|0|ls pythonic"
+  # test_guard_owner_label (#1706): Claude must not approve its own high-risk PR
+  "guard-owner-label.sh|onfeat|ask|gh api repos/o/r/issues/1/labels -f 'labels[]=owner-approved'"
+  "guard-owner-label.sh|onfeat|ask|gh pr edit 1 --add-label owner-approved"
+  "guard-owner-label.sh|onfeat|ask|cd /x && gh api -X DELETE repos/o/r/issues/1/labels/owner-approved"
+  "guard-owner-label.sh|onfeat|0|gh api repos/o/r/issues/1/labels -f 'labels[]=bug'"
+  "guard-owner-label.sh|onfeat|0|grep -rn owner-approved .github"
+  "guard-owner-label.sh|onfeat|0|git commit -m 'gate on owner-approved'"
 )
 
 for c in "${cases[@]}"; do
@@ -118,7 +125,7 @@ done
 
 # test_malformed_json_fails_closed (#1704): a hook that cannot read its input
 # must not wave the call through.
-for hook in guard-push.sh guard-data-deletion.sh guard-no-verify.sh; do
+for hook in guard-push.sh guard-data-deletion.sh guard-no-verify.sh guard-owner-label.sh; do
   got="$(run_hook_raw "$hook" "$tmp/onfeat" 'not json')"
   if [ "$got" = "ask" ]; then echo "  ok: test_malformed_json_fails_closed: $hook"
   else fail "test_malformed_json_fails_closed: $hook expected ask, got $got"; fi
@@ -144,7 +151,7 @@ else
 fi
 
 # test_settings_wires_every_guard_hook — each guard tested above is actually installed
-for hook in block-commit-on-main guard-no-verify guard-data-deletion guard-push guard-bare-python; do
+for hook in block-commit-on-main guard-no-verify guard-data-deletion guard-push guard-bare-python guard-owner-label; do
   if grep -q "hooks/$hook.sh" "$ROOT/.claude/settings.json"; then
     echo "  ok: test_settings_wires_every_guard_hook: $hook"
   else
