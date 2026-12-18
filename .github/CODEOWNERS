@@ -13,4 +13,5 @@
 /docker/ @yamakii
 /pyproject.toml @yamakii
 /uv.lock @yamakii
+/packages/garmin-mcp-server/tests/acceptance/ @yamakii
 /REVIEW.md @yamakii

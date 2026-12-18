@@ -93,6 +93,7 @@ jobs:
               - 'packages/*/pyproject.toml'
               - 'packages/garmin-web/frontend/package*.json'
               - 'packages/garmin-mcp-server/src/garmin_mcp/database/migrations/**'
+              - 'packages/garmin-mcp-server/tests/acceptance/**'
               - 'REVIEW.md'
 
   lint-and-test:
