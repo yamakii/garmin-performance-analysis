@@ -34,6 +34,8 @@ $ARGUMENTS — タスクの説明（日本語 or 英語）。例: "ingestパイ�
 - **小さいタスク** (1-2ファイル変更、明確なスコープ): 単発 Issue を作成（epicラベルなし）
 - **大きいタスク** (3+ファイル、複数の独立した作業単位): Epic + Sub-issues に分解
 
+実装の流し方: Claude Code の Projects で作業しているなら、Sub-issue ごとにスレッドを分けてコーディネーターが並べる方が、`/implement` より進み具合が見えやすく、PC でしか確かめられない手順も PC のセッションに回せる。ローカルの単独セッションで依存ティアが 2 段以上あるときは `/implement`（起動条件は `implementation-workflow.md`）。
+
 ### Step 3: 分解案の提示
 
 ユーザーに以下を提示し、AskUserQuestion で承認を得る:
