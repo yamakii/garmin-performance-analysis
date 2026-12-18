@@ -82,7 +82,7 @@ Risks セクション（任意）:
 実装だけを委譲する場合: 変更ファイルが概ね 15 以上、またはページ / モジュール丸ごとの書き換えは、
 そのセッションが `Agent(subagent_type="developer", isolation="worktree")` に実装（下記 3〜4）を委譲する。
 メインセッションは Issue の Design / Test Plan との照合・diff レビュー・push（developer は push しない）・
-PR 作成・CI 待ち・マージ・後片付け（下記 5〜11）だけを行い、実装や全ソース読み込みでコンテキストを消費しない。
+PR 作成・CI 待ち・マージ・後片付け（下記 5〜7）だけを行い、実装や全ソース読み込みでコンテキストを消費しない。
 委譲しても経路は同じ「1 セッション = 1 worktree = 1 PR」。
 複数 Issue をまとめて流すかどうかは下の「`/implement` の起動条件」で決める。
 
@@ -90,18 +90,14 @@ PR 作成・CI 待ち・マージ・後片付け（下記 5〜11）だけを行�
 2. worktree: 背景ジョブは `EnterWorktree`、対話セッションは `git.md` §2 の `git worktree add`（パス・ブランチ名もそこ）
 3. 実装 + テスト: Issue の Design / Test Plan どおりに実装。`worktree-commands.md` の `--directory` / `-C` 形式でコマンドを打つ
 4. 完了ゲート: `packages/` を変えたら `uv run --directory <worktree> bash scripts/ci-check.sh` exit 0。`.claude/` `scripts/` `docker/` を変えたら `bash scripts/check-claude-scripts.sh` exit 0。ローカルでは終える前に Stop hook（`.claude/hooks/on-stop.sh`）が `scripts/check.sh` で同じ範囲を確かめ、失敗なら差し戻す（3 回で打ち切り、クラウドは CI が担う）
-5. commit: Conventional Commits、本文に `Closes #<issue>`、ハーネス指定の attribution trailer
-6. push: `git.md` §2 の正典形。origin/main の事前取り込みはしない
-7. PR: `gh api` で作成（`github-cli.md` の対応表。body: `Closes #<issue>` + `## Verification` に実行した検証コマンドと結果）
-8. CI 待ち: `bash scripts/wait-for-ci.sh <PR> --timeout 900`（メインセッションは `run_in_background` 可。サブエージェント内ならフォアグラウンド 1 回）
-9. マージ: `worktree-validation-protocol.md` §6 のゲートを満たせば `gh api -X PUT repos/yamakii/garmin-performance-analysis/pulls/N/merge -f merge_method=merge`。コンフリクトは `git.md` §2 で解消して 8 から。その他の例外（検証 FAIL / WARNING / CI 失敗）は PR URL と理由を報告して止まる
-10. 後片付け: ローカル main 同期（`git.md` §2）→ `bash scripts/cleanup-merged-worktrees.sh`。MCP サーバコードを変えたら `mcp__garmin-db__reload_server()`。
+5. Ship: commit → push → PR → CI 待ち → マージは `/ship-pr` が行う（コマンドは `git.md` §2 と `github-cli.md`、マージしてよい条件は `worktree-validation-protocol.md` §6）。PR 本文には `Closes #<issue>` と、実行した検証コマンドと結果の `## Verification` を書く（レビューする人が手元で再現できるように）。例外（検証 FAIL / WARNING / CI 失敗）は PR URL と理由を報告して止まる
+6. 後片付け: ローカル main 同期（`git.md` §2）→ `bash scripts/cleanup-merged-worktrees.sh`。MCP サーバコードを変えたら `mcp__garmin-db__reload_server()`。
     背景ジョブ（`EnterWorktree` 中）でも実行する: worktree セッションの Bash guard は他 checkout への git 操作を拒むので、
     最後の PR をマージしたら `ExitWorktree(action="remove")`（未マージの変更が無いことが条件）で `/workspace` に戻り、
     そこで上の 2 コマンドを実行する。「worktree からは同期できない」と報告して人に回さない（オーナー指摘 2026-09-08）
-11. 報告: PR 番号、マージ SHA、実行した検証、未了の追跡義務（L3 の post-merge E2E など）
+7. 報告: PR 番号、マージ SHA、実行した検証、未了の追跡義務（L3 の post-merge E2E など）
 
-複数 Issue を続けて扱うときは Issue ごとに 2〜11 を繰り返す。同じ worktree で次のブランチを切るなら
+複数 Issue を続けて扱うときは Issue ごとに 2〜7 を繰り返す。同じ worktree で次のブランチを切るなら
 `git.md` §2「同じ worktree で 2 本目」（前の PR がマージ済みの場合）。
 
 ### `/implement` の起動条件
@@ -139,4 +135,4 @@ PR 作成・CI 待ち・マージ・後片付け（下記 5〜11）だけを行�
 ## Phase 3: Ship
 
 手順・auto-merge ゲート・例外・恒久承認（#886）の範囲は `worktree-validation-protocol.md` §6 が正本。
-既定経路では Phase 1 の 6〜10 がそれに当たる。`/implement` 経由では Workflow が同じゲートを内包する。
+既定経路では Phase 1 の 5〜6 がそれに当たる。`/implement` 経由では Workflow が同じゲートを内包する。

@@ -49,23 +49,7 @@ Issue / Plan / Worktree / PR を省く許可ではない。
 
 ### Manifest
 
-developer agent は commit 後に manifest を構造化出力で返す（`/tmp` へのファイル書き出しはしない）。
-`validation_level` は developer が申告せず、Workflow が `changed_files` から §1 の表で決めて書き込んでから
-validation-agent にインラインで渡す。
-
-```json
-{
-  "branch": "feat/123-xxx",
-  "worktree_path": "/absolute/path/to/worktree",
-  "server_dir": "/absolute/path/to/worktree/packages/garmin-mcp-server",
-  "issue_number": 123,
-  "validation_level": "L1|L2|L3|skip",
-  "change_category": "tool|handler|reader|agent|reporting|ingest|schema|other",
-  "changed_files": ["src/garmin_mcp/tools/performance.py"],
-  "test_results": {"unit": "pass", "integration": "pass"},
-  "verification_activity_id": 20636804823
-}
-```
+`/implement` の経路では developer agent が commit 後に manifest を構造化出力で返す（形は `.claude/agents/developer.md` Step 5.5）。`validation_level` は developer に申告させず、Workflow が `changed_files` から §1 の表で決めて validation-agent に渡す（書いた側が自分の検証レベルを選ばないため）。
 
 ### L1: In-process check
 
