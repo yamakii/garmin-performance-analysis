@@ -8,7 +8,7 @@ input=$(cat)
 command=$(echo "$input" | python3 -c "
 import sys, json
 print(json.load(sys.stdin).get('tool_input',{}).get('command',''))
-" 2>/dev/null) || exit 0
+" 2>/dev/null) || { echo "BLOCKED: hook がコマンドを解析できませんでした（fail closed, #1704）" >&2; exit 2; }
 
 [ -z "$command" ] && exit 0
 
