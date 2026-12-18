@@ -66,13 +66,10 @@ check-runs は head commit の CI チェックを返す。required check `ci-gua
 
 `packages/` か高リスクパス（`ci.yml` の `risky`）を含む PR は、マージ前に**実装の経緯を知らない**レビュアーを 1 回走らせる。
 書いたセッションは自分の前提に引っ張られて同じ見落としを繰り返すため、diff と `REVIEW.md` だけを渡す
-（プラン・実装の説明・自分の懸念は渡さない）。docs / rules / skills だけの PR は CI 通過で足りるので省く。
+（プラン・実装の説明・自分の懸念は渡さない）。基準と進め方は `.claude/agents/reviewer.md` にある。docs / rules / skills だけの PR は CI 通過で足りるので省く。
 
 ```
-Agent(subagent_type="general-purpose", prompt=
-  "yamakii/garmin-performance-analysis の PR #{PR_NUMBER} をレビューしてください。
-   リポジトリ直下の REVIEW.md が基準です。差分は gh api repos/yamakii/garmin-performance-analysis/pulls/{PR_NUMBER}/files で取得し、
-   必要なファイルだけ Read してください。指摘は REVIEW.md の Format どおりに返し、ファイルは変更しないこと。")
+Agent(subagent_type="reviewer", prompt="PR #{PR_NUMBER} をレビューしてください。")
 ```
 
 役割は 3 つに分ける: レビュアーは見つける、このセッションは直す（push → Step 1 に戻る）、マージの可否は
