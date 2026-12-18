@@ -9,6 +9,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
 
@@ -54,3 +55,17 @@ def test_dev_flow_scripts_exist() -> None:
     assert named, "dev-flow.md should name the scripts its steps run"
     missing = sorted(p for p in named if not (_REPO_ROOT / p).exists())
     assert missing == []
+
+
+@pytest.mark.unit
+def test_dev_rules_budget_lists_every_dev_rule() -> None:
+    """rule_budget's dev_rules layer covers every file under .claude/rules/dev/ (#1749)."""
+    budget = json.loads(
+        (_REPO_ROOT / ".claude" / "rule-budget.json").read_text(encoding="utf-8")
+    )
+    listed = set(budget["layers"]["dev_rules"]["paths"])
+    on_disk = {
+        str(p.relative_to(_REPO_ROOT))
+        for p in (_REPO_ROOT / ".claude" / "rules" / "dev").glob("*.md")
+    }
+    assert listed == on_disk

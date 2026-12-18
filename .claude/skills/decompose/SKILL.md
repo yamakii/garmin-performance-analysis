@@ -41,7 +41,7 @@ $ARGUMENTS — タスクの説明（日本語 or 英語）。例: "ingestパイ�
 
 ### Step 3: 分解案の提示
 
-ユーザーに以下を提示し、AskUserQuestion で承認を得る:
+ユーザーに以下を提示し、AskUserQuestion で承認を得る。ただし、ユーザーが承認済みのプラン（優先度マトリクスか推奨順つき）から呼ばれたときは確認せずに Step 4 へ進み、Step 5 で結果を見せる（`intent-disambiguation.md` の Plan Approval Routing。Issue は閉じれば戻せる）:
 
 ```
 ## 分解案: {タスク名}

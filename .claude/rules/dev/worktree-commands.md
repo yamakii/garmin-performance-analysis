@@ -1,7 +1,7 @@
 ---
 paths:
   - "packages/**"
-  - ".worktrees/**"
+  - ".claude/worktrees/**"
 ---
 
 # Worktree Commands

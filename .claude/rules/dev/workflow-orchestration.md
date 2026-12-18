@@ -16,16 +16,9 @@ paths:
 - 計画（plan mode で承認を取るもの）には検証手順（どう確かめるか）も含める
 - 全変更で Worktree（またはブランチ）→ PR が必須。docs/rules だけの変更で省略できるのは Issue だけ（`dev-reference.md` §1）
 
-## Self-Improvement Loop
-- After ANY user correction: append to `.claude/tasks/lessons.md`
-- Format: `- [YYYY-MM-DD] {mistake} -> {correct approach}`
-- lessons.md はルール昇格前の一時バッファ（恒久ルールの正本ではない）。溜めっぱなしにせず定期的に triage する:
-  再発防止をルール化できる教訓は `.claude/rules/` に昇格させ、一度きり・陳腐化したものは破棄する。
-  棚卸しの手順は `/project-status` の Step 5 に組み込まれている
-- lessons.md / settings.local.json は git 管理外。背景ジョブでは bg-isolation guard が shared checkout への
-  Edit/Write を拒否するため、これらの追記・削除は Bash 経由の `uv run python` で行う（python 直叩き・Edit は不可）
-- Write rules in `.claude/rules/` that prevent the same mistake from recurring
-- 開発作業に入るとき（このルールが読み込まれたとき）: lessons.md の関連項目を確認する
+## 訂正から学ぶ
+- 訂正のたびにルールを書き足さない（ルールが積もって読まれなくなる）。コーチ出力の誤りは `coach-incident-protocol.md` の評価ケースにする
+- 開発の誤りは、月 1 回の fix 系 PR の振り返り（定期タスク）で掘り起こし、型として繰り返しているものだけをテストか hook かルールにする
 
 ## Bug Fix Autonomy
 - バグ報告と CI 失敗は確認を待たずに根本原因を調べ、修正・検証まで進めてよい（外部副作用は下の Autonomy Boundaries に従う）
