@@ -72,6 +72,17 @@ check-runs は head commit の CI チェックを返す。required check `ci-gua
 Agent(subagent_type="reviewer", prompt="PR #{PR_NUMBER} をレビューしてください。")
 ```
 
+指摘があれば、直す前に別のエージェントで 1 回だけ確かめる。レビュアーも間違えるので、実在しない指摘で
+コードを変えないためで、指摘の一覧（ファイル・行・主張）だけを渡す:
+
+```
+Agent(subagent_type="Explore", prompt="次の各指摘について、該当ファイルと行を読み、主張が実際のコードに当てはまるかを
+confirmed / not_confirmed と 1 行の根拠で答えてください。推測で補わないこと。\n{指摘の一覧}")
+```
+
+直すのは confirmed の指摘だけ。not_confirmed は根拠と一緒に PR コメントに残す。確かめは 1 往復で止め、
+直したあとにレビューを回し直さない。
+
 役割は 3 つに分ける: レビュアーは見つける、このセッションは直す（push → Step 1 に戻る）、マージの可否は
 ブランチルール（`ci-guard` と `owner-gate`）が決める。指摘に同意できないときは直さずに理由を PR コメントに残す。
 nit は直してもよいが、直すと CI が回り直すことを踏まえて選ぶ。
