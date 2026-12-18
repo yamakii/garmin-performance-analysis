@@ -71,6 +71,5 @@
     ".claude/workflows/analyze-activity.js",
     "packages/garmin-mcp-server/src/garmin_mcp/scripts/check_run_note.py",
     "packages/garmin-mcp-server/tests/snapshots/all_tools_golden.json"
-  ],
-  "harness_sha": null
+  ]
 }

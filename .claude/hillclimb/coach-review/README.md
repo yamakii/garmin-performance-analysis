@@ -54,6 +54,7 @@ The repository is public, so the repo carries only the mechanism:
 | `cases.schema.json` | yes | the case shape |
 | `cases.example.json` | yes | two synthetic cases (one per kind) |
 | `cases.local.json` | **no** (gitignored) | the real cases: activity ids, the athlete's wording, expectations derived from incidents |
+| `harness.local.json` | **no** (gitignored) | the `harness_sha` this checkout approved with `--approve-harness` |
 | `<variant>/` | **no** (gitignored) | results, traces, outputs, report copies |
 
 The runner uses `cases.local.json` when it exists. Without it, it falls back to the
@@ -159,6 +160,8 @@ never calls a `mcp__garmin-db__*` tool is recorded as `failure_class: "harness"`
 one judge call. Ask the athlete before a full run. The first run after any harness
 change must be started by a human with `--approve-harness`. The harness covers this
 runner plus `_state.json` → `harness_paths`, which include `cases.local.json`.
+Because of that, the approved sha differs per checkout and is recorded in the gitignored
+`harness.local.json`, not in `_state.json`.
 
 ```bash
 F=.claude/hillclimb/coach-review
