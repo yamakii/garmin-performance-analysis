@@ -1,145 +1,70 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code when working with this repository.
+Garmin running analysis: raw Garmin data → DuckDB → MCP tools (`mcp__garmin-db__*`) → coaching
+and analysis in Japanese, viewed in the Web app. Code and docs are in English. Module layout and
+design rationale are in `docs/architecture.md`; the tool list is `docs/mcp-tools-reference.md`.
 
-## Overview
+## Analysing runs
 
-Garmin running performance analysis system with **DuckDB-first architecture** and **MCP-first tool usage**.
+Use the MCP tools, not scripts or direct DuckDB access: the tools carry the comparability checks
+and the athlete's own normal ranges that a raw query does not.
 
-**System Pipeline:** Raw Data (API) → DuckDB → MCP Tools → Analysis
+- One run: `get_activity_by_date` → `get_run_report(activity_id)`. The report answers the two
+  questions a single run is read by (did it follow the plan, how does it compare with the athlete's
+  own normal range). A `signals[].status` of `within` / `edge` is not a finding, and form stars are
+  legacy display values. Reach for `get_splits_comprehensive(statistics_only=True)`,
+  `get_form_evaluations`, `get_hr_efficiency_analysis` or `get_performance_trends` only for what
+  the report does not carry.
+- Many runs: `analyze_performance_trends(metric, start_date, end_date)`, or
+  `compare_similar_workouts(activity_id)`.
+- Statistics over 10+ activities: the export workflow (Plan → Export → Code → Result → Interpret)
+  in `.claude/rules/analysis/analysis-standards.md`, examples in `docs/data-analysis-guide.md`.
 
-**Key Features:**
-- Token-optimized MCP tools (70-98.8% reduction), declared via a single-source `tools/` registry (see `docs/mcp-tools-reference.md` for the full set; usable from Claude Code on the web via `docs/remote-mcp.md`)
-- Japanese analysis stored in DuckDB, viewed via the Web app (code/docs in English)
+Facts the code does not make obvious:
 
-**Two Use Cases:**
-1. **Activity Analysis** - Analyze running data using MCP tools (→ See "For Activity Analysis")
-2. **Tool Development** - Develop/improve the analysis system (→ See "For Tool Development")
+- Laps come from `splits.json` (`lapDTOs`, 1 km laps), not `typed_splits.json`, which is only
+  aggregated.
+- Air temperature comes from `weather.json` (a weather station). The temperature in `splits.json`
+  is the device's, which reads 5–8 °C high from body heat.
+- The only LLM-written section is `run_note` (`.claude/agents/run-note-analyst.md`). It is stored
+  through `insert_section_analysis_dict`, whose grounding gate refuses any claim whose evidence key
+  does not resolve against the run report.
 
----
+Reading the athlete's intent: `.claude/rules/intent-disambiguation.md`.
 
-## For Activity Analysis
+## Changing the code
 
-**When:** Analyzing activities, finding trends, comparing workouts.
+Workflow: Issue (Design + Test Plan) → worktree → PR. The plan's size follows the Phase 0 tier in
+`implementation-workflow.md`; a `design-approved` Issue is itself the plan. Changes only to
+`.claude/rules/`, `.claude/skills/`, `docs/` or `CLAUDE.md` need no Issue (the PR body records them)
+but still go through a worktree and a PR, because `main` takes changes only through PRs.
 
-All MCP tools have docstrings describing their parameters. Use `mcp__garmin-db__*` tools directly.
+Things that hold everywhere, including cloud threads, which do not load `.claude/settings.json`:
 
-### Common Analysis Workflows
+- The files that decide what passes are the owner's to change: `.claude/hooks/`,
+  `.claude/settings*.json`, `.github/workflows/`, `CODEOWNERS`, `scripts/ci-check.sh`,
+  `scripts/owner-gate.sh`, `packages/garmin-mcp-server/tests/acceptance/`. Locally they are denied
+  for Edit, and `.env` / `~/.garth` for Read (#1710). Propose a change there in a PR; the owner adds
+  `owner-approved`, which Claude never adds because it acts with the owner's token.
+- GitHub goes through `gh api` (REST). The GitHub MCP is kept only for CI job-log bodies.
+- Python runs through uv (`uv run --directory <checkout> python …`), throwaway scripts included,
+  so it uses the checkout's own environment. `guard-bare-python.sh` blocks bare `python` locally.
+- `scripts/check.sh` is the fast pre-finish check for what changed; locally the Stop hook runs it.
 
-**1. Single Activity Analysis**
-```
-1. Get activity ID: mcp__garmin-db__get_activity_by_date(date="2025-10-15")
-2. Get the run report: mcp__garmin-db__get_run_report(activity_id)
-   → plan vs actual, signals vs the athlete's own normal range, scenes, conditions
-3. Then only what the report does not carry:
-   - Splits: mcp__garmin-db__get_splits_comprehensive(activity_id, statistics_only=True)
-   - Form inputs: mcp__garmin-db__get_form_evaluations(activity_id)
-   - HR zones: mcp__garmin-db__get_hr_efficiency_analysis(activity_id)
-   - Trends: mcp__garmin-db__get_performance_trends(activity_id)
-```
-> A single run is judged by the run report's two questions (plan vs actual, today vs the athlete's own normal range) — `signals[].status` of `within` / `edge` is not a finding, and form stars are legacy display values.
+The detailed rules load once you touch `packages/`, `.claude/`, `scripts/`, `docker/`, `.github/` or
+`docs/` (path-scoped files under `.claude/rules/dev/`): `implementation-workflow.md` (the
+worktree → PR checklist), `worktree-validation-protocol.md` (validation and merge),
+`dev-reference.md` (testing and architecture reference), `git.md`, `github-cli.md`,
+`workflow-orchestration.md`.
 
-**2. Multi-Activity Trends**
-```
-mcp__garmin-db__analyze_performance_trends(
-  metric="pace",
-  start_date="2025-10-01",
-  end_date="2025-10-31"
-)   # every run in the window; pass activity_ids=[...] to narrow it
-```
+### Commands
 
-**3. Similar Workout Comparison**
-```
-mcp__garmin-db__compare_similar_workouts(activity_id=12345)
-```
-
----
-
-## For Data Analysis
-
-**When:** Statistical analysis, multi-month trends, race prediction, adhoc queries involving 10+ activities.
-
-Use the export-based 5-step workflow (Plan → Export → Code → Result → Interpret).
-See `.claude/rules/analysis/analysis-standards.md` for workflow details and `docs/data-analysis-guide.md` for examples.
-
----
-
-## Common Pitfalls
-
-**Intent disambiguation:** See `.claude/rules/intent-disambiguation.md`
-
-**Training plan rules:** See `.claude/rules/analysis/analysis-standards.md`
-
-**Project conventions:** Rule files go in `.claude/rules/` (auto-loaded). CLAUDE.md is for overview and workflows only.
-
----
-
-## For Tool Development
-
-**When:** Modifying code, adding features, fixing bugs, running tests.
-
-**Workflow:** Plan (tiered) → Issue → Worktree → Implement → Ship
-
-Four things hold before any file is opened (the detailed rules below load once you touch
-`packages/`, `.claude/`, `scripts/`, `docker/`, `.github/` or `docs/`):
-- Every code change needs an Issue with Design + Test Plan, a plan sized by the Phase 0 tier in `implementation-workflow.md` (a `design-approved` Issue is the plan; plan-mode approval only for risky changes; a light plan otherwise), and a worktree + PR (never commit on `main`).
-- GitHub is operated through `gh api` (REST), locally and in cloud sessions alike; the GitHub MCP is kept only for CI job-log bodies.
-- Code investigation uses Glob / Grep / Read, locally and in cloud sessions alike.
-- `.claude/settings.json` denies reading `.env` / `~/.garth` and editing the files that decide what
-  passes (`.claude/hooks/`, `.claude/settings*.json`, `.github/workflows/`, `CODEOWNERS`,
-  `scripts/ci-check.sh`, `scripts/owner-gate.sh`, `packages/garmin-mcp-server/tests/acceptance/`). A change there is the owner's to make: propose the
-  diff in the Issue or PR instead of working around the deny (#1710). Cloud threads do not load these
-  rules, so the same holds there by instruction.
-- Python always runs through uv — `uv run --directory <checkout> python <script>` — including throwaway
-  scripts on transcripts or temp files; bare `python` / `python3` is blocked by `guard-bare-python.sh`.
-
-Key rules (path-scoped, under `.claude/rules/dev/`):
-- `workflow-orchestration.md` — plan-first, elegance check, autonomy boundaries, core principles
-- `implementation-workflow.md` — the default single-session worktree → PR checklist
-- `git.md` — git principles with their reasons, canonical commands, output budget for git reads
-- `dev-reference.md` — testing, code quality, architecture (参照辞書)
-- `worktree-validation-protocol.md` — validation levels, ship steps, auto-merge gate
-- `github-cli.md` — `gh api` command mapping, CI log access (MCP exception)
-
-### Quick Commands
 | Command | Purpose |
 |---------|---------|
 | `uv sync --extra dev` | Initial setup |
-| `direnv allow` | Auto-load env |
+| `bash scripts/check.sh` | Fast check of what changed (unit tests, script tests, doc guard) |
 | `uv run python -m garmin_mcp.scripts.regenerate_duckdb --tables X --activity-ids N --force` | Surgical DuckDB update |
 | `uv run python -m garmin_mcp.scripts.bulk_fetch_raw_data --start-date YYYY-MM-DD` | Fetch raw data |
 | `uv run python -m garmin_mcp.scripts.bulk_fetch_activity_details --activity-ids N` | Fetch activity details |
-| `uv run python -m garmin_mcp.scripts.backfill_wellness [--start-date YYYY-MM-DD]` | Rate-limit-safe full-history daily_wellness backfill (monthly chunks, 429 backoff, auto data-floor stop, resume) |
-| `uv run garmin-db ingest catch-up --domains wellness --start-date YYYY-MM-DD` | Backfill daily wellness (RHR/HRV/sleep) over a date range |
-
----
-
-## Architecture
-
-> Module layout: `packages/garmin-mcp-server/src/garmin_mcp/` (ingest/, database/, tools/ registry, worker) and `packages/garmin-web/` (FastAPI + Vite SPA, see `docs/garmin-web.md`). Full column-level DuckDB schema: `docs/spec/duckdb_schema_mapping.md`. Design rationale: `docs/architecture.md`.
-
-### Agent System
-
-**1 Analysis Agent (called by the `analyze-activity` workflow):**
-1. **run-note-analyst** (opus, medium effort): writes the `run_note` coach review — the only section an
-   LLM writes. Every number, range verdict, prescription verdict and scene is already
-   computed by `get_run_report`, so the agent adds only the prose on top of it: meaning,
-   causality, how the run unfolded, weighting, the next step, recurrence and at most one
-   question.
-2. **proofreader** (haiku): checks the Japanese of `run_note.json` before the merge.
-
-> The agent fetches the deterministic REPORT and the CONTEXT subset in one `get_run_note_inputs`
-> call (no file reads) and writes `run_note.json`, which the workflow registers through
-> `insert_section_analysis_dict`: it validates against the section schema and the grounding gate
-> (every claim carries an evidence key that resolves against the report) before inserting it into
-> `section_analyses` (the same gate as `merge_section_analyses`, so it also works over the remote MCP).
-
-### Critical Data Sources
-
-**Split Analysis:**
-- `splits.json` (lapDTOs) - 1km lap data
-- NOT `typed_splits.json` - Aggregated only
-
-**Temperature:**
-- `weather.json` - External weather station
-- NOT `splits.json` temperature - Device temp (+5-8 C body heat)
+| `uv run python -m garmin_mcp.scripts.backfill_wellness [--start-date YYYY-MM-DD]` | Full-history daily_wellness backfill (rate-limit safe, resumable) |
+| `uv run garmin-db ingest catch-up --domains wellness --start-date YYYY-MM-DD` | Backfill daily wellness over a date range |
