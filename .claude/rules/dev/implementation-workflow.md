@@ -89,7 +89,7 @@ PR 作成・CI 待ち・マージ・後片付け（下記 5〜11）だけを行�
 1. **origin 同期**: ローカル main を `git.md` §2 の手順で同期。失敗したら報告して止まる（stash / reset はしない）
 2. **worktree**: 背景ジョブは `EnterWorktree`、対話セッションは `git.md` §2 の `git worktree add`（パス・ブランチ名もそこ）
 3. **実装 + テスト**: Issue の Design / Test Plan どおりに実装。`worktree-commands.md` の `--directory` / `-C` 形式でコマンドを打つ
-4. **完了ゲート**: `packages/` を変えたら `uv run --directory <worktree> bash scripts/ci-check.sh` exit 0。`.claude/` `scripts/` `docker/` を変えたら `bash scripts/check-claude-scripts.sh` exit 0
+4. **完了ゲート**: `packages/` を変えたら `uv run --directory <worktree> bash scripts/ci-check.sh` exit 0。`.claude/` `scripts/` `docker/` を変えたら `bash scripts/check-claude-scripts.sh` exit 0。ローカルでは終える前に Stop hook（`.claude/hooks/on-stop.sh`）が `scripts/check.sh` で同じ範囲を確かめ、失敗なら差し戻す（3 回で打ち切り、クラウドは CI が担う）
 5. **commit**: Conventional Commits、本文に `Closes #<issue>`、ハーネス指定の attribution trailer
 6. **push**: `git.md` §2 の正典形。origin/main の事前取り込みはしない
 7. **PR**: `gh api` で作成（`github-cli.md` の対応表。body: `Closes #<issue>` + `## Verification` に実行した検証コマンドと結果）

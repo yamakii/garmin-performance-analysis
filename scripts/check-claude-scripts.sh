@@ -268,6 +268,17 @@ if [ -e scripts/tests/test-check-sh.sh ]; then
   fi
 fi
 
+# Self-test for the Stop hook (#1721): a stubbed check.sh drives pass / block /
+# give-up-after-three, per-session counters and the cloud skip.
+if [ -e scripts/tests/test-on-stop-hook.sh ]; then
+  if bash scripts/tests/test-on-stop-hook.sh; then
+    echo "ok (script test): on-stop-hook"
+  else
+    echo "FAIL (script test): on-stop-hook" >&2
+    status=1
+  fi
+fi
+
 # Self-test for the permissions.deny entries (#1710): credentials stay unreadable
 # and the files that decide what passes stay out of Claude's Edit/Write reach.
 if [ -e scripts/tests/test-settings-deny.sh ]; then
