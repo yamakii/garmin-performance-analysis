@@ -7,9 +7,11 @@ pass it. A snapshot taken by the environment (launchd / cron) is the protection
 that does not depend on what a command looks like.
 
 Each run copies the database with ``COPY FROM DATABASE`` from a read-only
-attach (so a running MCP server's reads are not disturbed), checks that every
-table has the same row count in the copy, and keeps the newest ``--keep``
-snapshots. Snapshots go to ``$GARMIN_BACKUP_DIR`` (default ``~/garmin-backups``),
+attach, checks that every table has the same row count in the copy, and keeps
+the newest ``--keep`` snapshots. The read-only attach takes DuckDB's shared file
+lock: other readers carry on, but no process can open a write connection while
+the copy runs, and the backup cannot start while one is open. It retries the
+attach a few times for that reason; schedule it when nothing ingests. Snapshots go to ``$GARMIN_BACKUP_DIR`` (default ``~/garmin-backups``),
 deliberately outside ``GARMIN_DATA_DIR`` so deleting the data tree does not take
 the backups with it.
 
@@ -17,7 +19,9 @@ Usage:
     uv run python -m garmin_mcp.scripts.backup_duckdb
     uv run python -m garmin_mcp.scripts.backup_duckdb --keep 30 --dest /Volumes/Backup/garmin
 
-Restore: stop the MCP server and web app, then copy
+Restore: stop the MCP server and web app, move any
+``garmin_performance.duckdb.wal`` next to the database aside (an old WAL would be
+replayed onto the restored file), then copy
 ``<dest>/YYYY-MM-DD/garmin_performance.duckdb`` over the database file.
 """
 
@@ -30,13 +34,19 @@ import os
 import re
 import shutil
 import sys
+import time
+from collections.abc import Callable
 from pathlib import Path
+
+import duckdb
 
 from garmin_mcp.database.connection import get_connection, get_db_path
 
 logger = logging.getLogger(__name__)
 
 DEFAULT_KEEP = 14
+ATTACH_RETRIES = 3
+ATTACH_BACKOFF_S = 5.0
 _SNAPSHOT_DIR = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 
@@ -60,6 +70,26 @@ def _table_counts(conn, catalog: str) -> dict[str, int]:
         ).fetchone()[0]
         for schema, table in tables
     }
+
+
+def _attach_source(
+    conn,
+    db_path: Path,
+    retries: int = ATTACH_RETRIES,
+    backoff: float = ATTACH_BACKOFF_S,
+    sleep: Callable[[float], None] = time.sleep,
+) -> None:
+    """ATTACH the source read-only, retrying while another process holds the write lock."""
+    for attempt in range(retries + 1):
+        try:
+            conn.execute(f"ATTACH {_quote(db_path)} AS src (READ_ONLY)")
+            return
+        except duckdb.IOException as e:
+            if "Could not set lock" not in str(e) or attempt == retries:
+                raise
+            delay = backoff * (attempt + 1)
+            logger.warning("database is locked by a writer, retrying in %.0fs", delay)
+            sleep(delay)
 
 
 def backup(
@@ -88,7 +118,7 @@ def backup(
         # An in-memory connection attaches the source read-only and the copy
         # writable; the source file is never opened for writing.
         with get_connection(":memory:backup") as conn:
-            conn.execute(f"ATTACH {_quote(db_path)} AS src (READ_ONLY)")
+            _attach_source(conn, db_path)
             conn.execute(f"ATTACH {_quote(tmp)} AS bk")
             conn.execute("COPY FROM DATABASE src TO bk")
             src_counts = _table_counts(conn, "src")
@@ -152,7 +182,7 @@ def main(argv: list[str] | None = None) -> int:
     dest = args.dest or default_backup_dir()
     try:
         target = backup(db_path, dest, keep=args.keep)
-    except (FileNotFoundError, RuntimeError) as e:
+    except (FileNotFoundError, RuntimeError, duckdb.Error) as e:
         logger.error("backup failed: %s", e)
         return 1
     logger.info("backup written: %s", target)

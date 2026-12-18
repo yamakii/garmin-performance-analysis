@@ -173,16 +173,46 @@ Snapshots go to `$GARMIN_BACKUP_DIR` (default `~/garmin-backups`) as
 The copy is taken from a read-only attach and checked table by table for equal
 row counts; a failed copy leaves nothing behind and exits 1.
 
-Run it daily on the host, for example with cron:
+The copy holds DuckDB's shared file lock: while it runs no process can open a
+write connection (ingest, `save_*` tools), and it cannot start while one is open.
+It retries the attach a few times, then exits 1 with `backup failed:`. Schedule
+it at an hour when nothing ingests.
+
+Run it daily on the host. With a systemd user timer (Linux), `Persistent=true`
+catches up a run missed while the machine was off:
+
+```ini
+# ~/.config/systemd/user/garmin-backup.service
+[Service]
+Type=oneshot
+# Only if GARMIN_DATA_DIR is not already set in the repo .env (an Environment= value wins over .env)
+# Environment=GARMIN_DATA_DIR=%h/garmin_data/data
+WorkingDirectory=/path/to/garmin-performance-analysis
+ExecStart=/path/to/uv run --directory packages/garmin-mcp-server python -m garmin_mcp.scripts.backup_duckdb
+
+# ~/.config/systemd/user/garmin-backup.timer
+[Timer]
+OnCalendar=*-*-* 03:30
+Persistent=true
+[Install]
+WantedBy=timers.target
+```
+
+`systemctl --user enable --now garmin-backup.timer`; failures show in
+`journalctl --user -u garmin-backup`. With cron, create the log directory first:
+a redirect into a directory that does not exist fails before the command runs,
+so the backup would never start:
 
 ```cron
-30 3 * * * cd /path/to/garmin-performance-analysis && /path/to/uv run --directory packages/garmin-mcp-server python -m garmin_mcp.scripts.backup_duckdb >> ~/garmin-backups/backup.log 2>&1
+30 3 * * * mkdir -p ~/garmin-backups && cd /path/to/garmin-performance-analysis && /path/to/uv run --directory packages/garmin-mcp-server python -m garmin_mcp.scripts.backup_duckdb >> ~/garmin-backups/backup.log 2>&1
 ```
 
 (on macOS a launchd agent with `StartCalendarInterval` works the same way).
 
-Restore: stop the MCP server and the web app, copy the snapshot over the
-database file, and start them again.
+Restore: stop the MCP server and the web app, move any
+`garmin_performance.duckdb.wal` next to the database aside (an old WAL would be
+replayed onto the restored file), copy the snapshot over the database file, and
+start them again.
 
 ## Sandbox freeze
 
