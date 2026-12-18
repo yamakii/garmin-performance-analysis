@@ -185,7 +185,8 @@ catches up a run missed while the machine was off:
 # ~/.config/systemd/user/garmin-backup.service
 [Service]
 Type=oneshot
-Environment=GARMIN_DATA_DIR=%h/garmin_data/data
+# Only if GARMIN_DATA_DIR is not already set in the repo .env (an Environment= value wins over .env)
+# Environment=GARMIN_DATA_DIR=%h/garmin_data/data
 WorkingDirectory=/path/to/garmin-performance-analysis
 ExecStart=/path/to/uv run --directory packages/garmin-mcp-server python -m garmin_mcp.scripts.backup_duckdb
 

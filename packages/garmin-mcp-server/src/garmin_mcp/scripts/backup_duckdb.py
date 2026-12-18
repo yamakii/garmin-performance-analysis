@@ -85,7 +85,7 @@ def _attach_source(
             conn.execute(f"ATTACH {_quote(db_path)} AS src (READ_ONLY)")
             return
         except duckdb.IOException as e:
-            if "lock" not in str(e).lower() or attempt == retries:
+            if "Could not set lock" not in str(e) or attempt == retries:
                 raise
             delay = backoff * (attempt + 1)
             logger.warning("database is locked by a writer, retrying in %.0fs", delay)
