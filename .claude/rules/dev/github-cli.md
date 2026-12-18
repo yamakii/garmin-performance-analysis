@@ -71,13 +71,25 @@ check-runs / jobs は conclusion とステップ名までしか返さない。**
 `gh` / `curl` では取れない（blob ドメインはサフィックス一致で Azure Blob 全体を開くことになるので足さない）。
 hosted GitHub MCP はログ取得をサーバ側で行い本文を返すため、この用途に限って使う:
 
+呼び方は 2 通りだけ。`run_id` は `failed_only=True` とセットでしか通らず、
+`run_id` + `failed_only=False` は `job_id is required when failed_only is false` で拒否される:
+
 ```
+# run 内の失敗 job をまとめて読む
 mcp__github__get_job_logs(
   owner="yamakii", repo="garmin-performance-analysis",
-  run_id=<workflow run id>,   # or job_id=<単一 job>
-  failed_only=True,           # run 内の失敗 job だけ
+  run_id=<workflow run id>,
+  failed_only=True,           # run_id を使うときは必須
   return_content=True,        # URL ではなくログ本文を返す
   tail_lines=100,             # 末尾行数。まず 100 で足りる
+)
+
+# 単一 job を読む（成功 job も可）: failed_only は付けない
+mcp__github__get_job_logs(
+  owner="yamakii", repo="garmin-performance-analysis",
+  job_id=<job id>,
+  return_content=True,
+  tail_lines=100,
 )
 ```
 
