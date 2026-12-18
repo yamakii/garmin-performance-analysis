@@ -58,7 +58,7 @@ This document provides comprehensive schema documentation for all DuckDB tables 
 - **`athlete_profile_versions` table added** (migration `add_athlete_profile_versions`, version 21). Append-only JSON snapshots of the whole athlete profile: `save_athlete_profile` overwrote the canonical state (profile UPSERT + goals/retrospectives DELETE→INSERT), so previous `focus_notes` content was lost on every save. The normalized tables still hold the latest canonical state (all readers unchanged) and each save now appends a version, readable via `list_athlete_profile_versions`. The migration seeds the profile that exists at migration time as version 1, so the pre-versioning state is preserved (issue #934).
 
 ### Version 2.7 (2026-08-16)
-- **`hiking_sessions` table added** (migration `add_hiking_sessions`, version 20; also created in `_ensure_tables()`). Persists hiking (山行) summaries at session granularity, kept out of `activities` so a hike's distance/elevation never distorts run-centric aggregations (ACWR, load trend, form baselines). Populated by `ingest_hiking_sessions` and read via `get_hiking_sessions` (issue #921).
+- **`hiking_sessions` table added** (migration `add_hiking_sessions`, version 20; also created in `_ensure_tables()`). Persists hiking (山行) summaries at session granularity, kept out of `activities` so a hike's distance/elevation never distorts run-centric aggregations (ACWR, load trend, form baselines). Populated by `ingest_hiking_sessions` and read by the weekly-review bundle or `query_db` (issue #921; the read tool was dropped in #1733).
 
 ### Version 2.6 (2026-07-03)
 - **`sync_runs` table added** (migration `add_sync_runs_table`, version 14). Records one row per scheduled catch-up sync run (requested domains, `catch_up_ingest` result payload, and overall `success`/`partial`/`error` status), written by `garmin_mcp.scripts.scheduled_sync:run_sync`. Makes the previously manual catch-up/backfill flows callable unattended from cron/systemd with an auditable trail (issue #712, parent #701). DDL is owned exclusively by the migration (not `_ensure_tables()`).
@@ -566,7 +566,7 @@ Warmup = `WARMUP` · Run = `INTERVAL` / active (main work) · Recovery = `RECOVE
 - **Power**: speed-from-power relationship (`power_a`, `power_b`) used for power-efficiency scoring in `form_evaluations`.
 
 ### Trend Usage
-`get_form_baseline_trend(activity_id, activity_date)`:
+`PhysiologyReader.get_form_baseline_trend(activity_id, activity_date)` (reader only; the MCP tool was dropped in #1733):
 1. Resolves the activity's `dynamics_source` (NULL → `'all'`) and retrieves that sensor's baseline whose `[period_start, period_end]` contains `activity_date`.
 2. Retrieves the same sensor's ~1-month-earlier baseline.
 3. Computes Δd (GCT) / Δb (VO/VR); negative deltas = improvement (shorter GCT / less bounce at the same pace).
@@ -982,7 +982,7 @@ Rows of the five section types written before the run note — `split`, `phase`,
 | ingested_at | TIMESTAMP |
 <!-- END GENERATED: schema:hiking_sessions -->
 
-**Units & notes**: `duration_seconds` = Garmin `movingDuration`, `elapsed_duration_seconds` = `duration`. `distance_km` is the summary `distance` (metres) divided by 1000; `elevation_gain_m` / `elevation_loss_m` come straight from the summary and may be null when the device did not report them. Read via `get_hiking_sessions(start_date, end_date)` (no Garmin access) and surfaced in the weekly-review bundle under `hiking`, for load / recovery context only — run pace and form interpretation do not apply.
+**Units & notes**: `duration_seconds` = Garmin `movingDuration`, `elapsed_duration_seconds` = `duration`. `distance_km` is the summary `distance` (metres) divided by 1000; `elevation_gain_m` / `elevation_loss_m` come straight from the summary and may be null when the device did not report them. Read by `GarminDBReader.get_hiking_sessions(start_date, end_date)` (no Garmin access) and surfaced in the weekly-review bundle under `hiking`, for load / recovery context only — run pace and form interpretation do not apply.
 
 ---
 
@@ -1003,7 +1003,7 @@ Rows of the five section types written before the run note — `split`, `phase`,
 | created_at | TIMESTAMP |
 <!-- END GENERATED: schema:athlete_profile_versions -->
 
-**Units & notes**: `profile_data` is the full profile object (`current_focus`, `focus_notes`, `week_start_day`, `goals`, `retrospectives`) serialized with `ensure_ascii=False`; the reader JSON-decodes it back into an object. Rows are never updated or deleted — the newest version is only a read ordering (`created_at` DESC, `version_id` DESC), never a canonical source. Because a snapshot runs to tens of thousands of characters, reads are split in two: `list_athlete_profile_versions(user_id, limit)` returns metadata only (`version_id`, `created_at`, `current_focus`, `focus_notes_chars`, `n_goals`, `n_retrospectives`) and `get_athlete_profile_version(version_id, user_id)` returns one decoded snapshot. The canonical profile keeps coming from `get_athlete_profile`.
+**Units & notes**: `profile_data` is the full profile object (`current_focus`, `focus_notes`, `week_start_day`, `goals`, `retrospectives`) serialized with `ensure_ascii=False`; the reader JSON-decodes it back into an object. Rows are never updated or deleted — the newest version is only a read ordering (`created_at` DESC, `version_id` DESC), never a canonical source. Because a snapshot runs to tens of thousands of characters, reads are split in two: `list_athlete_profile_versions(user_id, limit)` returns metadata only (`version_id`, `created_at`, `current_focus`, `focus_notes_chars`, `n_goals`, `n_retrospectives`) and one snapshot is read in full with `query_db` on `profile_data` (the single-version tool was dropped in #1733). The canonical profile keeps coming from `get_athlete_profile`.
 
 ---
 

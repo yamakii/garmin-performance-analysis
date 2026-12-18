@@ -121,12 +121,12 @@ def test_kept_tools_present() -> None:
 
 
 @pytest.mark.unit
-def test_tool_count_is_86() -> None:
-    """The live MCP surface is exactly 86 tools (74 after #1378, +2 in #1434,
-    +1 in #1468, +5 in #1520, +1 in #1569, +1 in #1591, +2 in #1604)."""
-    assert len(ALL_DEFS) + len(_SERVER_TOOLS) == 86
+def test_tool_count_is_78() -> None:
+    """The live MCP surface is exactly 78 tools (74 after #1378, +2 in #1434,
+    +1 in #1468, +5 in #1520, +1 in #1569, +1 in #1591, +2 in #1604, -8 in #1733)."""
+    assert len(ALL_DEFS) + len(_SERVER_TOOLS) == 78
     golden = json.loads(_GOLDEN_PATH.read_text(encoding="utf-8"))
-    assert len(golden) == 86
+    assert len(golden) == 78
 
 
 @pytest.mark.unit
@@ -145,27 +145,17 @@ def test_deprecated_split_tools_not_exposed() -> None:
 
 @pytest.mark.integration
 def test_hiking_tools_registered() -> None:
-    """The two hiking tools are registered, dispatch cleanly and are in golden."""
-    for name in ("ingest_hiking_sessions", "get_hiking_sessions"):
-        assert name in ALL_DEFS_BY_NAME
+    """Only the hiking ingest tool is exposed (get_hiking_sessions was dropped, #1733)."""
+    assert "ingest_hiking_sessions" in ALL_DEFS_BY_NAME
+    assert "get_hiking_sessions" not in ALL_DEFS_BY_NAME
 
     golden_names = {
         t["name"] for t in json.loads(_GOLDEN_PATH.read_text(encoding="utf-8"))
     }
-    assert {"ingest_hiking_sessions", "get_hiking_sessions"} <= golden_names
-    assert len(golden_names) == 86
+    assert "ingest_hiking_sessions" in golden_names
+    assert len(golden_names) == 78
 
-    # get_hiking_sessions -> GarminDBReader.get_hiking_sessions
     reader = MagicMock()
-    reader.get_hiking_sessions.return_value = []
-    result = dispatch(
-        ALL_DEFS_BY_NAME,
-        reader,
-        "get_hiking_sessions",
-        {"start_date": "2026-08-10", "end_date": "2026-08-16"},
-    )
-    reader.get_hiking_sessions.assert_called_once_with("2026-08-10", "2026-08-16")
-    assert result == []
 
     # ingest_hiking_sessions -> ingest.hiking_ingest.ingest_hiking_sessions
     with patch(
@@ -201,24 +191,6 @@ def test_list_athlete_profile_versions_tool_registered() -> None:
             user_id="default", limit=3
         )
         assert result == []
-
-
-@pytest.mark.unit
-def test_get_athlete_profile_version_tool_registered() -> None:
-    """The single-version tool is registered and wired to the athlete reader."""
-    assert "get_athlete_profile_version" in ALL_DEFS_BY_NAME
-
-    reader = MagicMock()
-    reader.db_path = ":memory:"
-    with patch("garmin_mcp.database.readers.athlete.AthleteReader") as athlete_cls:
-        athlete_cls.return_value.get_athlete_profile_version.return_value = None
-        result = dispatch(
-            ALL_DEFS_BY_NAME, reader, "get_athlete_profile_version", {"version_id": 7}
-        )
-        athlete_cls.return_value.get_athlete_profile_version.assert_called_once_with(
-            version_id=7, user_id="default"
-        )
-        assert result is None
 
 
 @pytest.mark.unit

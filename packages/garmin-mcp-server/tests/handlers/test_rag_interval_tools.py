@@ -69,9 +69,6 @@ class TestRagIntervalToolsShim:
         """list_tools includes the worker-advertised RAG tools + server tools."""
         worker = _worker_schema(
             "get_split_time_series_detail",
-            "detect_form_anomalies_summary",
-            "get_form_anomaly_details",
-            "analyze_performance_trends",
             "compare_similar_workouts",
         )
         with patch.object(server, "worker", worker):
@@ -80,9 +77,6 @@ class TestRagIntervalToolsShim:
         names = {t.name for t in tools}
         for expected in (
             "get_split_time_series_detail",
-            "detect_form_anomalies_summary",
-            "get_form_anomaly_details",
-            "analyze_performance_trends",
             "compare_similar_workouts",
         ):
             assert expected in names
@@ -105,13 +99,13 @@ class TestRagIntervalToolsShim:
             result = await call_tool(
                 _ctx(),
                 CallToolRequestParams(
-                    name="get_form_anomaly_details",
+                    name="get_split_time_series_detail",
                     arguments={"activity_id": fixture_activity_id},
                 ),
             )
 
         worker.rpc.assert_awaited_once_with(
-            "call", "get_form_anomaly_details", {"activity_id": fixture_activity_id}
+            "call", "get_split_time_series_detail", {"activity_id": fixture_activity_id}
         )
         response_data = json.loads(_text(result))
         assert response_data["activity_id"] == fixture_activity_id
@@ -157,7 +151,9 @@ class TestRagIntervalToolsShim:
         with patch.object(server, "worker", worker):
             result = await call_tool(
                 _ctx(),
-                CallToolRequestParams(name="get_form_anomaly_details", arguments={}),
+                CallToolRequestParams(
+                    name="get_split_time_series_detail", arguments={}
+                ),
             )
 
         response = json.loads(_text(result))

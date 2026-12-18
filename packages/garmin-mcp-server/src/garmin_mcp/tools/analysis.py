@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Annotated, Any, Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -50,46 +50,6 @@ class FindUnanalyzedActivitiesParams(BaseModel):
     required_sections: int = Field(
         default=5,
         description="Legacy section count considered complete (default 5)",
-    )
-
-
-class AnalyzePerformanceTrendsParams(BaseModel):
-    """Arguments for ``analyze_performance_trends``."""
-
-    metric: str = Field(
-        description=(
-            "pace (s/km), heart_rate, cadence, power, vertical_oscillation, "
-            "ground_contact_time, vertical_ratio or elevation_gain (mean per-lap "
-            "gain); any other value returns an error listing these"
-        )
-    )
-    start_date: str = Field(
-        description="Inclusive start (YYYY-MM-DD); activities dated earlier are dropped"
-    )
-    end_date: str = Field(
-        description="Inclusive end (YYYY-MM-DD); activities dated later are dropped"
-    )
-    activity_ids: list[int] | None = Field(
-        default=None,
-        description=(
-            "Activities to consider; only those dated in the window are used. "
-            "Omit to use every run dated in the window"
-        ),
-    )
-    temperature_range: (
-        Annotated[list[float], Field(min_length=2, max_length=2)] | None
-    ) = Field(
-        default=None,
-        description=(
-            "Keep only activities whose weather-station temperature (°C) is within "
-            "[min, max]; runs without weather are dropped"
-        ),
-    )
-    distance_range: Annotated[list[float], Field(min_length=2, max_length=2)] | None = (
-        Field(
-            default=None,
-            description="Keep only activities whose total distance (km) is within [min, max]",
-        )
     )
 
 
@@ -220,37 +180,6 @@ def _find_unanalyzed_activities(
     )
 
 
-def _analyze_performance_trends(
-    reader: GarminDBReader, p: AnalyzePerformanceTrendsParams
-) -> Any:
-    from garmin_mcp.rag.queries.trends import PerformanceTrendAnalyzer
-
-    trend_analyzer = PerformanceTrendAnalyzer()
-
-    temperature_range: tuple[float, float] | None = (
-        (p.temperature_range[0], p.temperature_range[1])
-        if p.temperature_range is not None
-        else None
-    )
-    distance_range: tuple[float, float] | None = (
-        (p.distance_range[0], p.distance_range[1])
-        if p.distance_range is not None
-        else None
-    )
-
-    try:
-        return trend_analyzer.analyze_metric_trend(
-            metric=p.metric,
-            start_date=p.start_date,
-            end_date=p.end_date,
-            activity_ids=p.activity_ids,
-            temperature_range=temperature_range,
-            distance_range=distance_range,
-        )
-    except ValueError as e:
-        return {"error": str(e)}
-
-
 def _get_heat_adjusted_trend(
     reader: GarminDBReader, p: GetHeatAdjustedTrendParams
 ) -> Any:
@@ -348,27 +277,6 @@ ANALYSIS_TOOLS: list[ToolDef] = [
         handler=_find_unanalyzed_activities,
         cli_group="analysis",
         cli_name="find-unanalyzed",
-    ),
-    ToolDef(
-        name="analyze_performance_trends",
-        remote=True,
-        description=(
-            "Linear trend of one metric across the activity_ids dated within "
-            "start_date..end_date (omit activity_ids to use every run in the "
-            "window): each activity contributes the unweighted mean "
-            "of the metric over its laps, regressed on elapsed days. Returns "
-            "metric, trend, slope (metric units per day), correlation, p_value, "
-            "data_points, start_date, end_date. trend is stable when p>0.05 and "
-            "insufficient_data under 3 points. Otherwise pace, "
-            "ground_contact_time, vertical_oscillation and vertical_ratio "
-            "(lower is better) read improving / declining, while heart_rate, "
-            "power, cadence and elevation_gain, which are not comparable across "
-            "runs at different paces, read only increasing / decreasing."
-        ),
-        params=AnalyzePerformanceTrendsParams,
-        handler=_analyze_performance_trends,
-        cli_group="analysis",
-        cli_name="performance-trends",
     ),
     ToolDef(
         name="get_heat_adjusted_trend",
