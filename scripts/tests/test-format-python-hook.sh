@@ -55,6 +55,16 @@ run_case ".py outside any checkout" "$SCRATCH/outside.py"
 run_case ".py in checkout but outside packages/" "$IN_REPO_OUTSIDE_PKG"
 run_case "missing file" "$SCRATCH/does-not-exist.py"
 
+# A payload with only "relative_path" (no file_path) is ignored,
+# even when it points into packages/: the hook reads tool_input.file_path only.
+: >"$UV_LOG"
+out=$(printf '{"tool_input":{"relative_path":"%s"}}' "packages/garmin-mcp-server/src/garmin_mcp/__init__.py" \
+  | CLAUDE_PROJECT_DIR="$REPO_ROOT" bash "$HOOK" 2>&1)
+rc=$?
+[[ $rc -eq 0 ]] || fail "relative_path only payload is ignored: expected exit 0, got $rc"
+[[ -z "$out" ]] || fail "relative_path only payload is ignored: expected no output, got: $out"
+[[ ! -s "$UV_LOG" ]] || fail "relative_path only payload is ignored: uv must not be invoked, but was: $(cat "$UV_LOG")"
+
 # packages/** file: uv MUST be invoked with --no-sync and the package directory.
 : >"$UV_LOG"
 PKG_FILE="$REPO_ROOT/packages/garmin-mcp-server/src/garmin_mcp/__init__.py"

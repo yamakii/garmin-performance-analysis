@@ -18,8 +18,8 @@ follows `../trend-narration/`.
   repo root, so CLAUDE.md and the rules load. Only **read-only** tools are allowed:
   Read / Glob / Grep and the garmin-db `get_*`, `export`, `query_db` and `prefetch_*` tools.
   Every other garmin-db tool (taken from the tool registry snapshot, so a new
-  write tool is denied by default), Bash, Write, Edit, subagents, and the github /
-  serena servers are on the deny list. The final answer is graded.
+  write tool is denied by default), Bash, Write, Edit, subagents, and the github
+  server are on the deny list. The final answer is graded.
 
 ### Multi-turn conversation cases (`turns`)
 

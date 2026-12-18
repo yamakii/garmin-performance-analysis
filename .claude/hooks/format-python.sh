@@ -1,5 +1,5 @@
 #!/bin/bash
-# Auto-format + type-check Python files after Claude Code / Serena edits.
+# Auto-format + type-check Python files after Claude Code Edit / Write.
 # Silent on success (exit 0 + no output = invisible in normal mode); mypy
 # errors block (exit 2 = Claude must fix before proceeding).
 #
@@ -13,14 +13,8 @@
 
 INPUT=$(cat)
 
-# Claude built-in tools use "file_path" (absolute), Serena uses "relative_path"
+# Edit / Write pass the target as an absolute "file_path"
 FILE_PATH=$(echo "$INPUT" | jq -r '.tool_input.file_path // empty')
-if [[ -z "$FILE_PATH" ]]; then
-  REL_PATH=$(echo "$INPUT" | jq -r '.tool_input.relative_path // empty')
-  if [[ -n "$REL_PATH" ]]; then
-    FILE_PATH="${CLAUDE_PROJECT_DIR}/${REL_PATH}"
-  fi
-fi
 
 # Only format .py files that exist
 [[ "$FILE_PATH" =~ \.py$ ]] || exit 0
