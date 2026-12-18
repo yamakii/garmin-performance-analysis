@@ -104,7 +104,7 @@ test('test_strip_blanks_string_braces', () => {
 test('test_repo_workflows_pass_after_fix', () => {
   const agentsDir = fileURLToPath(new URL('../../agents/', import.meta.url))
   const defModel = makeDefModel(agentsDir)
-  for (const name of ['analyze-activity.js', 'implement-tier.js']) {
+  for (const name of ['analyze-activity.js', 'trend-narration.js']) {
     const src = readFileSync(new URL(`../${name}`, import.meta.url), 'utf8')
     const v = findViolations(src, defModel)
     assert.equal(v.length, 0, `${name} has violations: ${JSON.stringify(v)}`)

@@ -34,7 +34,7 @@ $ARGUMENTS — タスクの説明（日本語 or 英語）。例: "ingestパイ�
 - **小さいタスク** (1-2ファイル変更、明確なスコープ): 単発 Issue を作成（epicラベルなし）
 - **大きいタスク** (3+ファイル、複数の独立した作業単位): Epic + Sub-issues に分解
 
-実装の流し方: Claude Code の Projects で作業しているなら、Sub-issue ごとにスレッドを分けてコーディネーターが並べる方が、`/implement` より進み具合が見えやすく、PC でしか確かめられない手順も PC のセッションに回せる。ローカルの単独セッションで依存ティアが 2 段以上あるときは `/implement`（起動条件は `implementation-workflow.md`）。
+実装の流し方: 1 Sub-issue = 1 スレッド（またはセッション）= 1 PR（`dev-flow.md` §1）。Projects ではコーディネーターが同じファイルを触らない 3 本までを並べ、PC でしか確かめられない手順は PC のセッションに回す。
 
 ### Step 3: 分解案の提示
 
@@ -108,8 +108,6 @@ gh api repos/yamakii/garmin-performance-analysis/issues -f title='{Sub-issue タ
 ## Summary
 {何をするか}
 
-Validation Level: {L1|L2|L3|skip}
-
 ## Parent
 Part of #{Epic番号}: {Epic タイトル}
 
@@ -137,8 +135,7 @@ Part of #{Epic番号}: {Epic タイトル}
 - Blocked by: #{依存元のsub-issue番号}
 ````
 
-> `## Merge gate` 節を書いた Issue は、`/implement` が検証・CI の通過後も auto-merge せずメインセッションに
-> escalate する（#1425）。条件が無い Issue では節ごと削除する（空の節は無視される）。
+> `## Merge gate` 節を書いた Issue は、CI の通過後もその条件を満たすまでマージしない（`dev-flow.md` §4、#1425）。条件が無い Issue では節ごと削除する（空の節は無視される）。
 
 #### 4c: ネイティブ sub-issue リンク + Epic 本文の参照更新
 
@@ -204,8 +201,6 @@ gh api repos/yamakii/garmin-performance-analysis/issues -f title='{タイトル}
 ````markdown
 ## Summary
 {何をするか}
-
-Validation Level: {L1|L2|L3|skip}
 
 ## Design
 {簡潔な設計}

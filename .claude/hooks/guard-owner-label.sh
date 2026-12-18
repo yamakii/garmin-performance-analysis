@@ -7,7 +7,7 @@
 # ように、ラベル名を含む gh コマンドはここで人間に聞く。
 # 限界: 文字列一致なので、ラベル名を変数や別スクリプトに隠せば通る。また Projects の
 # スレッド／クラウドセッションは .claude/settings.json の hook を読まない。そこでは
-# ルール（worktree-validation-protocol.md §6）が唯一の歯止めになる（オーナー判断 2026-12-18）。
+# ルール（dev-flow.md §4）が唯一の歯止めになる（オーナー判断 2026-12-18）。
 
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/lib-ask.sh"

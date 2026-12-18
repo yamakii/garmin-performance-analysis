@@ -99,8 +99,8 @@ Dependabot leaves majors open with a comment. To process one:
 1. Read the package changelog / migration guide linked in the PR body.
 2. If no code change is needed: run `scripts/ci-check.sh` on the branch (or
    trust `ci-guard`) and merge.
-3. If code changes are needed: open an issue with the migration plan
-   (`Validation Level: L2`), implement in a worktree via the normal
+3. If code changes are needed: open an issue with the migration plan,
+   implement in a worktree via the normal
    Issue → Worktree → PR flow, and close the Dependabot PR.
 4. If the major should be deferred: add an upper bound in the relevant
    `pyproject.toml` / `package.json` **with a comment stating why**, so the
