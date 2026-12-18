@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Block until a PR's required check (default: ci-guard) completes, then print
 # one line of JSON and exit by conclusion. Replaces the `sleep N` →
-# `pull_request_read(get_check_runs)` polling loop that used to cost 3-6 LLM
+# `gh api .../check-runs` polling loop that used to cost 3-6 LLM
 # round-trips per PR.
 #
 # READ-ONLY. Uses the GitHub REST API (pulls → head sha → check-runs) with
 # GITHUB_TOKEN. It never writes to GitHub; merging stays with
-# mcp__github__merge_pull_request (github-mcp-only.md documents this exception).
+# `gh api -X PUT .../pulls/N/merge` (.claude/rules/dev/github-cli.md).
 #
 # Usage: scripts/wait-for-ci.sh <pr-number> [--timeout SEC] [--interval SEC]
 #                               [--check NAME] [--repo owner/name]

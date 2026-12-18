@@ -29,7 +29,7 @@ pypi.org
 files.pythonhosted.org
 registry.npmjs.org
 
-# --- GitHub: git over https, REST API, raw/objects/codeload, hosted github MCP ---
+# --- GitHub: git over https, REST API, raw/objects/codeload, hosted github MCP (CI logs only) ---
 github.com
 githubusercontent.com
 api.githubcopilot.com

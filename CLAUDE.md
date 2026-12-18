@@ -83,7 +83,7 @@ See `.claude/rules/analysis/analysis-standards.md` for workflow details and `doc
 Four things hold before any file is opened (the detailed rules below load once you touch
 `packages/`, `.claude/`, `scripts/`, `docker/`, `.github/` or `docs/`):
 - Every code change needs an Issue with Design + Test Plan, a plan sized by the Phase 0 tier in `implementation-workflow.md` (a `design-approved` Issue is the plan; plan-mode approval only for risky changes; a light plan otherwise), and a worktree + PR (never commit on `main`).
-- GitHub is operated only through `mcp__github__*` tools; `gh` is denied.
+- GitHub is operated through `gh api` (REST), locally and in cloud sessions alike; the GitHub MCP is kept only for CI job-log bodies.
 - Code investigation starts with `mcp__serena__activate_project()`.
 - Python always runs through uv — `uv run --directory <checkout> python <script>` — including throwaway
   scripts on transcripts or temp files; bare `python` / `python3` is blocked by `guard-bare-python.sh`.
@@ -94,7 +94,7 @@ Key rules (path-scoped, under `.claude/rules/dev/`):
 - `git.md` — git principles with their reasons, canonical commands, output budget for git reads
 - `dev-reference.md` — testing, code quality, architecture (参照辞書)
 - `worktree-validation-protocol.md` — validation levels, ship steps, auto-merge gate
-- `github-mcp-only.md` — gh → MCP tool mapping, CI log access
+- `github-cli.md` — `gh api` command mapping, CI log access (MCP exception)
 
 ### Quick Commands
 | Command | Purpose |

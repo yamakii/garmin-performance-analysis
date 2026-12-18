@@ -37,6 +37,8 @@ ENV TZ="${TZ}"
 #  dnsutils                 : `dig` for the firewall self-check + sandbox-smoke.sh
 #  jq                       : sandbox-smoke.sh JSON checks
 #  git/curl/ca-certificates : tooling + `uvx serena` (installs from git)
+#  gh                       : `gh api` for every GitHub call (.claude/rules/dev/github-cli.md);
+#                             authenticates from the GITHUB_TOKEN docker/run.sh passes in
 # The `dnsmasq` system user is what the resolver drops to; iptables matches its uid
 # to let ONLY the resolver reach the upstream DNS server.
 # Deliberately NOT installed: bubblewrap + socat (Claude Code's built-in Bash
@@ -46,7 +48,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       ca-certificates curl git unzip gnupg \
       python3 \
       build-essential libgomp1 \
-      iptables ipset iproute2 dnsmasq-base dnsutils jq \
+      iptables ipset iproute2 dnsmasq-base dnsutils jq gh \
     && rm -rf /var/lib/apt/lists/* \
     && (getent passwd dnsmasq >/dev/null \
         || useradd --system --no-create-home --shell /usr/sbin/nologin dnsmasq)

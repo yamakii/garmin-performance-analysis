@@ -22,5 +22,6 @@ test('test_merge_prompt_cites_standing_approval', () => {
 
 test('test_merge_prompt_keeps_bypass_prohibition', () => {
   assert.match(prompt, /権限システム迂回/)
-  assert.match(prompt, /MCP tool 経由/)
+  assert.match(prompt, /上記 1 コマンドで行う/)
+  assert.match(prompt, /pulls\/\$\{acc.ship.pr_number\}\/merge -f merge_method=merge/)
 })

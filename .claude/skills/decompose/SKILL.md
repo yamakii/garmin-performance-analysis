@@ -2,7 +2,7 @@
 name: decompose
 description: Decompose a large development task into an Epic plus implementable sub-issues on GitHub. Use when a dev task is big enough to need splitting into multiple coordinated GitHub issues (e.g. リファクタリング全体・新機能の段階実装). Argument is the task description.
 argument-hint: <task description>
-allowed-tools: Bash, Read, Glob, Grep, mcp__serena__activate_project, mcp__serena__find_symbol, mcp__serena__get_symbols_overview, mcp__serena__find_referencing_symbols, mcp__serena__search_for_pattern, mcp__serena__read_file, mcp__serena__list_dir, mcp__github__issue_write, mcp__github__issue_read, mcp__github__sub_issue_write, AskUserQuestion
+allowed-tools: Bash, Read, Glob, Grep, mcp__serena__activate_project, mcp__serena__find_symbol, mcp__serena__get_symbols_overview, mcp__serena__find_referencing_symbols, mcp__serena__search_for_pattern, mcp__serena__read_file, mcp__serena__list_dir, Write, AskUserQuestion
 ---
 
 # /decompose — Task Decomposition into GitHub Issues
@@ -65,7 +65,7 @@ Serena のシンボル検索・参照検索で関連コードと依存を洗い�
 
 ### Step 5: GitHub Issues 作成
 
-承認後、GitHub MCP ツールで Issues を一括作成:
+承認後、`gh api`（`.claude/rules/dev/github-cli.md`）で Issues を一括作成する。本文は scratchpad にファイルとして書き、`-F body=@<file>` で渡す:
 
 #### 5a: Epic Issue 作成
 
@@ -73,14 +73,14 @@ Serena のシンボル検索・参照検索で関連コードと依存を洗い�
 > リンク（Step 5c でリンク）が issue state から自動集計するため、本文 checkbox は state を
 > 二重管理して必ず drift する（#516）。本文には **state を持たないプレーン参照リスト**のみ置く。
 
+```bash
+gh api repos/yamakii/garmin-performance-analysis/issues -f title='{Epic タイトル}' -f 'labels[]=epic' -F body=@issue.md --jq '.number,.id'
 ```
-mcp__github__issue_write(
-  method="create",
-  owner="yamakii",
-  repo="garmin-performance-analysis",
-  title="{Epic タイトル}",
-  labels=["epic"],
-  body="""## Goal
+
+`issue.md`:
+
+````markdown
+## Goal
 {ゴールの説明}
 
 ## Sub-issues
@@ -95,22 +95,21 @@ mcp__github__issue_write(
 {state を持たない構造情報なので drift しない。ASCII グラフ可}
 
 ## Context
-{コードベース調査で得た背景情報}"""
-)
-```
+{コードベース調査で得た背景情報}
+````
 
 #### 5b: Sub-issue Issues 作成
 
 各 Sub-issue を作成:
 
+```bash
+gh api repos/yamakii/garmin-performance-analysis/issues -f title='{Sub-issue タイトル}' -f 'labels[]=sub-issue' -f 'labels[]=design-approved' -F body=@issue.md --jq '.number,.id'
 ```
-mcp__github__issue_write(
-  method="create",
-  owner="yamakii",
-  repo="garmin-performance-analysis",
-  title="{Sub-issue タイトル}",
-  labels=["sub-issue", "design-approved"],
-  body="""## Summary
+
+`issue.md`:
+
+````markdown
+## Summary
 {何をするか}
 
 Validation Level: {L1|L2|L3|skip}
@@ -139,9 +138,8 @@ Part of #{Epic番号}: {Epic タイトル}
 
 ## Dependencies
 - Blocks: #{依存先のsub-issue番号}
-- Blocked by: #{依存元のsub-issue番号}"""
-)
-```
+- Blocked by: #{依存元のsub-issue番号}
+````
 
 > `## Merge gate` 節を書いた Issue は、`/implement` が検証・CI の通過後も auto-merge せずメインセッションに
 > escalate する（#1425）。条件が無い Issue では節ごと削除する（空の節は無視される）。
@@ -150,32 +148,27 @@ Part of #{Epic番号}: {Epic タイトル}
 
 Sub-issues の番号が確定したら、**各 sub-issue を GitHub のネイティブ sub-issue として
 Epic にリンク**する（checkbox の更新はしない）。これで Epic の "X of Y completed" が
-issue state から自動集計され、`/project-status` の `get_sub_issues` が全件返す。
+issue state から自動集計され、`/project-status` の `sub_issues` 取得が全件返す。
 
-```
+```bash
 # 作成した各 sub-issue を Epic にネイティブリンク（sub_issue_id は issue の内部 id）
-mcp__github__sub_issue_write(
-  method="add",
-  owner="yamakii",
-  repo="garmin-performance-analysis",
-  issue_number={Epic番号},
-  sub_issue_id={sub-issue の内部 id}
-)
+gh api repos/yamakii/garmin-performance-analysis/issues/{Epic番号}/sub_issues -F sub_issue_id={sub-issue の内部 id}
 ```
 
-> `sub_issue_id` は issue **番号**ではなく内部 **id**。`issue_write(method="create")` の
-> 戻り値に含まれる `id` を使う（取得できない場合は `issue_read(method="get")` の `id`）。
+> `sub_issue_id` は issue **番号**ではなく内部 **id**。作成時の `--jq '.number,.id'` の 2 行目を使う
+> （取得し直すなら `gh api repos/yamakii/garmin-performance-analysis/issues/{番号} --jq .id`）。`-F` で数値として送る（`-f` だと文字列になり 422）。
 
 リンク後、Epic 本文の Sub-issues 参照リストを実番号で更新（**checkbox にはしない**。
 state を持たないプレーン参照のまま）:
 
+```bash
+gh api -X PATCH repos/yamakii/garmin-performance-analysis/issues/{Epic番号} -F body=@epic.md --jq .number
 ```
-mcp__github__issue_write(
-  method="update",
-  owner="yamakii",
-  repo="garmin-performance-analysis",
-  issue_number={Epic番号},
-  body="""## Goal
+
+`epic.md`:
+
+````markdown
+## Goal
 ...
 ## Sub-issues
 > ステータスは GitHub のネイティブ sub-issue 欄と /project-status の live fetch が権威。
@@ -186,9 +179,7 @@ mcp__github__issue_write(
 
 ## 依存関係
 #51 → #52 → ...
-"""
-)
-```
+````
 
 ### Step 6: 結果報告
 
@@ -201,20 +192,21 @@ Issues created:
     ...
 
 Next: #{最初のsub-issue番号} から着手できます（design-approved の Issue はそれ自体がプランなので plan mode 不要）。
-  mcp__github__issue_read (method="get") で設計を確認し、前提が崩れていなければそのまま実装に入ってください。
+  gh api repos/yamakii/garmin-performance-analysis/issues/{番号} で設計を確認し、前提が崩れていなければそのまま実装に入ってください。
 ```
 
 ## Small Task Flow
 
 単発の小さなタスクの場合:
 
+```bash
+gh api repos/yamakii/garmin-performance-analysis/issues -f title='{タイトル}' -F body=@issue.md --jq '.number,.id'
 ```
-mcp__github__issue_write(
-  method="create",
-  owner="yamakii",
-  repo="garmin-performance-analysis",
-  title="{タイトル}",
-  body="""## Summary
+
+`issue.md`:
+
+````markdown
+## Summary
 {何をするか}
 
 Validation Level: {L1|L2|L3|skip}
@@ -229,28 +221,26 @@ Validation Level: {L1|L2|L3|skip}
 
 ### `function_or_class()`
 - [ ] `test_happy_path` [unit] -- {setup/input} → {expected outcome}
-- [ ] `test_edge_case` [unit] -- {setup/input} → {expected outcome}"""
-)
-```
+- [ ] `test_edge_case` [unit] -- {setup/input} → {expected outcome}
+````
 
 ## Spike Flow
 
 調査タスクの場合:
 
+```bash
+gh api repos/yamakii/garmin-performance-analysis/issues -f title='Spike: {調査タイトル}' -f 'labels[]=spike' -F body=@issue.md --jq '.number,.id'
 ```
-mcp__github__issue_write(
-  method="create",
-  owner="yamakii",
-  repo="garmin-performance-analysis",
-  title="Spike: {調査タイトル}",
-  labels=["spike"],
-  body="""## Question
+
+`issue.md`:
+
+````markdown
+## Question
 {調査したいこと}
 
 ## Scope
 {調査範囲}
 
 ## Expected Output
-{調査結果の形式 — 例: ADR, 比較表, PoC}"""
-)
-```
+{調査結果の形式 — 例: ADR, 比較表, PoC}
+````

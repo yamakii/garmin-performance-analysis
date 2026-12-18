@@ -24,7 +24,7 @@ paths:
 ## 判断基準
 
 - **security（advisory あり）**: 即時。fix 版があれば patch/minor/major を問わず当週中に適用。fix 版が無ければ影響評価を Issue に残す
-- **Python の advisory の正本は Dependabot alerts**（`mcp__github__list_dependabot_alerts`）。`pip-audit` の既定サービス（PyPI advisory DB）は GHSA のみの advisory を拾わず、filelock の 13 件を 1 か月見逃した（#1502）。`security-audit.yml` は OSV でも照合するが、pip-audit が 0 件でも Dependabot の open alert があればそれを security として扱う
+- **Python の advisory の正本は Dependabot alerts**（`gh api "repos/yamakii/garmin-performance-analysis/dependabot/alerts?state=open"`）。`pip-audit` の既定サービス（PyPI advisory DB）は GHSA のみの advisory を拾わず、filelock の 13 件を 1 か月見逃した（#1502）。`security-audit.yml` は OSV でも照合するが、pip-audit が 0 件でも Dependabot の open alert があればそれを security として扱う
 - **minor / patch**: 自動（Dependabot + auto-merge）。`ci-guard` が唯一のゲートなので、**CI が exercise しない挙動変更は人が拾う前提を置かない**（テストで守る）
 - **major**: 人間判断。Dependabot の PR に changelog / migration の要点をコメントし、必要ならコード変更を伴う Issue に切り出す。「単に最新だから」で上げない
 - **上限ピン（`<N`）**: 例外扱い。理由（移行未調査 / 既知の破壊的変更）を pyproject のコメント or Issue に残し、`/maintenance` の度に解除可否を再判定する。現行: `mcp>=2.1.1,<3`（低レベル `Server` のハンドラ登録が major で変わるため、次の major も同様に調査が要る、#953）

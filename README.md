@@ -195,11 +195,13 @@ MCP servers are configured per-user in a local, git-ignored `.mcp.json`:
 
 - **garmin-db**: DuckDB-based performance data queries and section analysis storage (see [tool reference](docs/mcp-tools-reference.md)). Also reachable from Claude Code on the web cloud sessions: [remote MCP](docs/remote-mcp.md)
 - **serena**: Symbol-aware code navigation and editing operations
-- **github**: Issues, pull requests and CI inspection via the hosted GitHub MCP server
+- **github**: CI job-log bodies only, via the hosted GitHub MCP server (everything else on GitHub goes through `gh api`)
 
-The GitHub server needs `"X-MCP-Toolsets": "default,actions"` alongside its `Authorization`
-header, otherwise CI job logs are unreadable from a sandbox (the REST log endpoint redirects
-to a blob host that sandboxes cannot reach). See `.claude/rules/dev/github-mcp-only.md`.
+Issues, pull requests, merges and CI results go through `gh api` (REST), which works the same
+locally and in cloud sessions. The GitHub server is kept only for CI job-log bodies (the REST log
+endpoint redirects to a blob host that sandboxes cannot reach), so configure it with
+`"X-MCP-Toolsets": "actions"` and `"X-MCP-Readonly": "true"` alongside its `Authorization` header.
+See `.claude/rules/dev/github-cli.md`.
 
 ## Configuration
 
