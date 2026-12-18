@@ -142,8 +142,9 @@ L3 検証基準:
 3. `gh api` で PR 作成（`github-cli.md` の対応表。body に `Closes #{issue}` と `## Verification`）。
 4. `bash scripts/wait-for-ci.sh <PR> --timeout 900` を**フォアグラウンドで 1 回**（Bash timeout 960000 ms 以上）。サブエージェント / Workflow 内では `run_in_background` / Monitor / `pgrep` / `kill` / `sleep` ループを使わない（`kill` 系は ask ルールで止まる）。メインセッションは `run_in_background` 可。exit 3 のときだけ `gh api` の check-runs で数回ポーリング。
 5. **auto-merge ゲート**: 検証 PASS（L1/L2、または skip のレビュー、または L3 の diff レビュー、または実データの無い環境の L1 では L2 PASS — §3 末尾、マージ後確認が追跡義務）+ `ci-guard` success + mergeable。満たせば `gh api -X PUT repos/yamakii/garmin-performance-analysis/pulls/N/merge -f merge_method=merge`。
+   merge API は ruleset が `ci-guard`（`owner-gate` を含む）success を要求するので、セッションがこの呼び出しでゲートを飛ばすことはできない。マージしてよいかを決めているのは GitHub 側の判定で、セッションは条件を満たした PR を流すだけ（#1706）。
    **恒久承認（2026-08-09, #886）**: このゲートを満たす PR は PR ごとの確認なしにマージしてよい。背景ジョブ・非対話セッションにも適用。承認は PR のマージのみで、main への直接 push・force push・下記例外は対象外。
-6. **例外は人間ゲート**: 検証 FAIL / 内容チェック WARNING / CI 失敗 / コンフリクト。auto-merge せず PR URL と理由を報告する。高リスクパス（`ci.yml` の `risky` フィルタ: hooks・settings・`.claude/workflows`・`.github`・ci-check・docker・依存マニフェスト・マイグレーション）を含む PR は、`owner-gate` が yamakii の `owner-approved` ラベルを待つので auto-merge しない（書いたセッションが安全と判断しないため。#1705）。ラベルは Claude が付けない。PR URL を報告して待つ。
+6. **例外は人間ゲート**: 検証 FAIL / 内容チェック WARNING / CI 失敗 / コンフリクト。auto-merge せず PR URL と理由を報告する。高リスクパス（`ci.yml` の `risky` フィルタ: hooks・settings・`.claude/workflows`・`.github`・ci-check・docker・依存マニフェスト・マイグレーション）を含む PR は、`owner-gate` が yamakii の `owner-approved` ラベルを待つので auto-merge しない（書いたセッションが安全と判断しないため。#1705）。ラベルは Claude が付けない（Claude はオーナーのトークンで動くので、付けるとオーナーの承認と区別できなくなる）。ローカルでは `guard-owner-label.sh` がラベル名を含む gh コマンドを承認制にするが、クラウドのスレッドでは hook が効かないのでこの一文が歯止めになる。PR URL を報告して待つ。
 7. マージ後: ローカル main を同期し（`git.md` §2）、`bash scripts/cleanup-merged-worktrees.sh` で残留を掃除する。MCP サーバコードを変えたときは `mcp__garmin-db__reload_server()`（スキーマ形変更のみ `/mcp` 再接続）。
 
 ## 7. live MCP サーバの確認（メインセッション限定・稀）
