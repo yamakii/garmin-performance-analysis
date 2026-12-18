@@ -62,6 +62,23 @@ check-runs は head commit の CI チェックを返す。required check `ci-gua
 - `ci-guard` の conclusion が success でなければマージしない（`web-*` の `skipped` は正常）
 - checks が failing → report to user and stop (do not merge)
 
+### Step 1.5-PR: 新鮮なレビュアー（#1707）
+
+`packages/` か高リスクパス（`ci.yml` の `risky`）を含む PR は、マージ前に**実装の経緯を知らない**レビュアーを 1 回走らせる。
+書いたセッションは自分の前提に引っ張られて同じ見落としを繰り返すため、diff と `REVIEW.md` だけを渡す
+（プラン・実装の説明・自分の懸念は渡さない）。docs / rules / skills だけの PR は CI 通過で足りるので省く。
+
+```
+Agent(subagent_type="general-purpose", prompt=
+  "yamakii/garmin-performance-analysis の PR #{PR_NUMBER} をレビューしてください。
+   リポジトリ直下の REVIEW.md が基準です。差分は gh api repos/yamakii/garmin-performance-analysis/pulls/{PR_NUMBER}/files で取得し、
+   必要なファイルだけ Read してください。指摘は REVIEW.md の Format どおりに返し、ファイルは変更しないこと。")
+```
+
+役割は 3 つに分ける: レビュアーは見つける、このセッションは直す（push → Step 1 に戻る）、マージの可否は
+ブランチルール（`ci-guard` と `owner-gate`）が決める。指摘に同意できないときは直さずに理由を PR コメントに残す。
+nit は直してもよいが、直すと CI が回り直すことを踏まえて選ぶ。
+
 ### Step 2-PR: Merge (merge commit — reason in `.claude/rules/dev/git.md` §1)
 
 ```bash
