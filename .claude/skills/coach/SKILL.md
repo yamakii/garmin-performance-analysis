@@ -15,7 +15,7 @@ argument-hint: [question]
 ToolSearch(query="select:mcp__garmin-db__get_coaching_rules,mcp__garmin-db__get_current_standing,mcp__garmin-db__get_athlete_profile,mcp__garmin-db__get_weekly_prescriptions,mcp__garmin-db__get_activity_context,mcp__garmin-db__save_activity_context,mcp__garmin-db__get_activity_by_date,mcp__garmin-db__get_run_report,mcp__garmin-db__get_acwr,mcp__garmin-db__get_load_trend,mcp__garmin-db__get_gear_wear,mcp__garmin-db__get_race_readiness,mcp__garmin-db__get_db_catalog,mcp__garmin-db__query_db,mcp__garmin-db__export")
 ```
 
-クラウドセッション（リモートの garmin-db には `export` が無い）では、履歴の集計を `query_db` で行います。
+リモートの garmin-db（クラウドセッション、claude.ai のチャット、Claude Duet）には `export` が無いので、履歴の集計を `query_db` で行います。ToolSearch が無い環境では、ツールはすでに読み込まれています。
 
 ## Step 2: 答える前に必ず読む（同じターンで並列）
 
@@ -30,7 +30,7 @@ ToolSearch(query="select:mcp__garmin-db__get_coaching_rules,mcp__garmin-db__get_
 ## Step 3: 判断と出力
 
 姿勢と判断（見方・点検・保守的なゲート・反論への対応）、走者ルール・走者が述べた事情の扱いは
-`.claude/rules/analysis/analysis-standards.md` §3、質問の受け止め方は `.claude/rules/intent-disambiguation.md` に従います。
+`.claude/rules/analysis/analysis-standards.md` §3（質問の受け止め方は同節「走者が自分の見立てを添えて聞いたとき」）に従います。
 読んだ計画とデータは答えを外さないための下地で、答えそのものは走者の問いへの自分の見方です。
 このスキルで加えるのは次の点だけです:
 

@@ -31,7 +31,7 @@ mcp__garmin-db__get_training_blocks()
 
 ### Step 2: 対話で編集内容を収集
 
-`AskUserQuestion` で項目ごとに小分けして聞く。想定される編集操作：
+`AskUserQuestion`（無い環境では本文で）で項目ごとに小分けして聞く。想定される編集操作：
 
 - **ブロック追加**: 新しいフェーズ（例: テーパー、レース週、リカバリー）を末尾/途中に足す
 - **ブロック修正**: 期間・目的・質練本数・減量モード・カットバック規則を直す
@@ -58,6 +58,7 @@ mcp__garmin-db__get_training_blocks()
 
 1. 事実を集める: `get_current_standing()` の `goals[]` と `proven`、goals の `notes`（`get_athlete_profile()`、目標自身の成功条件）、Step 1 の `blocks` の**今日より前の週**（週開始・phase・`kind`。cutback / recovery / taper は「意図的な減量週」）、`get_activity_context(<16 週前>〜<今日>)`。`focus_notes` 等の散文・過去の結論は転記しない。
 2. 下の**ブリーフ**の `{...}` を埋めて `Agent(subagent_type="general-purpose")` を 1 回呼ぶ（新しいエージェント定義は作らない）。ブリーフには **今日以降の登録計画・選手が Step 2 で出した編集案・メインセッションの見立てを一切入れない**。
+   サブエージェントが無い環境（claude.ai のチャット、Claude Duet）では、同じブリーフを自分で読み直し、ブリーフに書いた情報と使ってよいデータだけで対案を組む。既存計画を見たあとなので完全には目隠しにならないと、Step 3 で選手に一言添える。
 3. 返ってきた JSON を控え、Step 3 で並べて示す。`tools_called` に「読まないもの」が混ざっていたら、その対案は使わず理由を添えて選手に伝える（アンカーが外れていないため）。
 
 **ブリーフ（テンプレート）**:
@@ -84,7 +85,7 @@ mcp__garmin-db__get_training_blocks()
 - mcp__garmin-db__get_post_event_window()
 - mcp__garmin-db__get_recovery_trend(weeks=8)
 - mcp__garmin-db__get_long_run_progression_gate(activity_id=<下の export で得た直近ロングの activity_id>)
-- mcp__garmin-db__export(format="csv", query=<次の SQL のみ>)。返った handle の CSV は Read で読む
+- mcp__garmin-db__export(format="csv", query=<次の SQL のみ>)。返った handle の CSV は Read で読む。リモートの garmin-db（クラウドセッション、claude.ai のチャット、Claude Duet）では export が無いので、同じ SQL を mcp__garmin-db__query_db で読む
   SELECT activity_id, activity_date, total_distance_km, total_time_seconds, avg_heart_rate
   FROM activities
   WHERE activity_date >= '{today の 16 週前}' AND total_distance_km >= 15

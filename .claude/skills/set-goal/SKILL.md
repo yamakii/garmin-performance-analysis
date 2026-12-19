@@ -12,7 +12,7 @@ description: Interactively register or update the athlete's race goals, current-
 - **goals / retrospectives はキーを渡すと全件置き換わる**: 変更しない項目も含めて全件を詰める（渡さないキーは保存済みの値のまま）
 - **focus_notes に足すだけなら `append_focus_notes` を使う**: `mcp__garmin-db__append_focus_notes(text=..., section="見出し名")` は全文を再送せずに該当セクションの末尾（見出しが無ければ新しい `【見出し】` 行）へ追記し、他の項目には触れない。`focus_notes` は約 1 万字の長い正本なので、既存の記述を書き換える必要があるときだけ `save_athlete_profile` で全文を渡し、短いメモで置き換えず編集する
 - 目標タイムは `4:30:00` のように聞き、秒の整数に変換する。priority は A=本命 / B=中間 / C=その他
-- **質問は段階的に**: `AskUserQuestion` を一度に詰め込みすぎず、項目ごとに小分けして聞く
+- **質問は段階的に**: `AskUserQuestion`（無い環境では本文で）を一度に詰め込みすぎず、項目ごとに小分けして聞く
 
 ## ワークフロー
 
