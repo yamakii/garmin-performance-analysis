@@ -4,7 +4,8 @@ they must agree (#952).
 `.nvmrc` drives CI (`actions/setup-node` reads it); `docker/Dockerfile`
 installs NodeSource `setup_<NODE_MAJOR>.x` for the sandbox image; the frontend
 `package.json` `engines.node` floor tells npm what the app expects. A bump that
-touches only one of them leaves CI and the sandbox on different majors.
+touches only one of them leaves CI and the sandbox on different majors. The
+frontend also has its own `.nvmrc`, which `nvm use` picks up in that directory.
 """
 
 from __future__ import annotations
@@ -18,6 +19,7 @@ import pytest
 # tests/docs/<file> -> packages/garmin-mcp-server -> packages -> repo root
 _REPO_ROOT = Path(__file__).resolve().parents[4]
 _NVMRC = _REPO_ROOT / ".nvmrc"
+_FRONTEND_NVMRC = _REPO_ROOT / "packages/garmin-web/frontend/.nvmrc"
 _DOCKERFILE = _REPO_ROOT / "docker" / "Dockerfile"
 _FRONTEND_PACKAGE_JSON = _REPO_ROOT / "packages/garmin-web/frontend/package.json"
 
@@ -43,3 +45,11 @@ def test_engines_node_floor_matches_nvmrc() -> None:
     match = re.fullmatch(r">=(\d+)\.\d+\.\d+", engines)
     assert match, f"engines.node should be a single '>=X.Y.Z' floor, got {engines!r}"
     assert int(match.group(1)) == _nvmrc_major()
+
+
+@pytest.mark.unit
+def test_frontend_nvmrc_matches_root() -> None:
+    """`nvm use` inside the frontend selects the same Node as at the repo root."""
+    assert _FRONTEND_NVMRC.read_text(encoding="utf-8").strip() == (
+        _NVMRC.read_text(encoding="utf-8").strip()
+    )
