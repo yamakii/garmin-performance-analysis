@@ -2,147 +2,106 @@ import { render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it } from "vitest";
 import { makeMonthPlan } from "../../test/planFixture";
+import type { MonthPlan, TrainingBlock } from "../../types";
 import MonthGrid from "./MonthGrid";
 
-function renderGrid(weekStartDay = 0, today = new Date(2026, 8, 13)) {
+function renderGrid(
+  plan: MonthPlan = makeMonthPlan(),
+  today = new Date(2026, 8, 13),
+) {
   return render(
     <MemoryRouter>
-      <MonthGrid plan={makeMonthPlan("2026-09", weekStartDay)} today={today} />
+      <MonthGrid plan={plan} today={today} />
     </MemoryRouter>,
   );
+}
+
+/** The week's own column, found by its label. */
+function weekHeader(name: string): HTMLElement {
+  return screen
+    .getByRole("link", { name })
+    .closest('[role="rowheader"]') as HTMLElement;
 }
 
 describe("MonthGrid", () => {
   it("test_month_grid_weekday_header_order", () => {
     renderGrid();
-
-    const [header] = screen.getAllByRole("rowgroup");
-    const columns = within(header).getAllByRole("columnheader");
-    // The week column, then the seven days from the configured start day: a
-    // Monday-start week puts the Sunday long run in the last column.
-    expect(columns.map((c) => c.textContent)).toEqual([
-      "週",
-      "月",
-      "火",
-      "水",
-      "木",
-      "金",
-      "土",
-      "日",
-    ]);
-
+    const labels = screen
+      .getAllByRole("columnheader")
+      .map((column) => column.textContent);
+    // A Monday-start week puts the Sunday long run in the last column.
+    expect(labels).toEqual(["週", "月", "火", "水", "木", "金", "土", "日"]);
     // Five week rows for September 2026 (08-31 .. 10-04).
-    const [, body] = screen.getAllByRole("rowgroup");
-    expect(within(body).getAllByRole("row")).toHaveLength(5);
+    expect(screen.getAllByRole("rowheader")).toHaveLength(5);
   });
 
   it("reorders the header for a Sunday-start week", () => {
-    renderGrid(6);
+    renderGrid(makeMonthPlan("2026-09", 6));
 
-    const [header] = screen.getAllByRole("rowgroup");
-    const columns = within(header).getAllByRole("columnheader");
+    const columns = screen.getAllByRole("columnheader");
     expect(columns[1].textContent).toBe("日");
     expect(columns[7].textContent).toBe("土");
   });
 
-  it("test_month_grid_highlights_today", () => {
-    renderGrid(0, new Date(2026, 8, 13));
+  it("test_phase_heading_sits_above_the_week_it_starts", () => {
+    const plan = makeMonthPlan();
+    const taper: TrainingBlock = {
+      ...plan.blocks[0],
+      block_id: 3,
+      phase: "taper",
+      title: "本番前",
+      start_date: "2026-09-21",
+    };
+    renderGrid({
+      ...plan,
+      blocks: [{ ...plan.blocks[0], end_date: "2026-09-20" }, taper],
+    });
 
-    const marker = screen.getByText("TODAY");
-    const cell = marker.closest('[role="cell"]') as HTMLElement;
-    expect(cell).not.toBeNull();
-    expect(cell.className).toContain("bg-accent-tint");
-    // The session that was run states its name in bold and what it came to.
-    expect(within(cell).getByText("ロング").className).toContain("font-bold");
-    expect(within(cell).getByText("21.4 · 6:19 · 146")).toBeInTheDocument();
-    expect(within(cell).getByText("13")).toBeInTheDocument();
+    const rows = screen.getAllByRole("row").map((row) => row.textContent ?? "");
+    const at = (text: string) => rows.findIndex((row) => row.startsWith(text));
+    // The block already running opens the grid, under the weekday header.
+    expect(at("ビルド期")).toBe(1);
+    expect(rows[1]).toContain("8/24〜9/20 · ポイント練 週2 · 体重 微減");
+    expect(at("テーパー期")).toBe(at("9/21週") - 1);
+    // Neither is repeated over the weeks it merely continues through.
+    expect(rows.filter((row) => /^(ビルド|テーパー)期/.test(row))).toHaveLength(2);
   });
 
-  it("test_week_header_adherence_text", () => {
+  it("states what the week came to and how many of its runs happened", () => {
     renderGrid();
 
-    // 9/7: both prescribed sessions done, so nothing is coloured.
-    const reviewed = screen.getByText("2/2 実施");
-    expect(reviewed).toHaveAttribute("data-tone", "good");
-    expect(reviewed.className).not.toContain("text-status");
-    // 9/14: two done, one skipped, one still ahead — an unfinished week.
-    expect(screen.getByText("2/4 · 進行中")).toBeInTheDocument();
-    // A prescribed week states the distance it adds up to (8+6+6+25).
-    expect(screen.getByText("計画 45km")).toBeInTheDocument();
-
-    // 9/21 is a cutback week that so far exists only as a ladder step.
-    const cutback = screen
-      .getByRole("link", { name: "9/21週" })
-      .closest('[role="rowheader"]') as HTMLElement;
-    expect(within(cutback).getByText("未処方")).toBeInTheDocument();
-    expect(within(cutback).getByText("ロング 16km")).toBeInTheDocument();
+    expect(weekHeader("9/7週")).toHaveTextContent("21.4kmラン 2/2本");
+    expect(weekHeader("9/14週")).toHaveTextContent("ラン 2/4本");
+    expect(weekHeader("9/21週")).toHaveTextContent("未処方");
   });
 
   it("links every week row to its review", () => {
     renderGrid();
 
-    expect(screen.getByRole("link", { name: "9/7週" })).toHaveAttribute(
-      "href",
-      "/weekly-reviews/2026-09-07",
-    );
+    const reviewed = screen.getByRole("link", { name: "9/7週" });
+    expect(reviewed).toHaveAttribute("href", "/weekly-reviews/2026-09-07");
     // The reviewed week is the one carrying the accent.
-    expect(screen.getByRole("link", { name: "9/7週" }).className).toContain(
-      "text-accent",
-    );
-    expect(screen.getByRole("link", { name: "9/14週" }).className).toContain(
-      "text-ink",
-    );
+    expect(reviewed).toHaveClass("text-accent");
+    expect(screen.getByRole("link", { name: "9/14週" })).toHaveClass("text-ink");
   });
 
-  it("shows the ladder target on a long-run day with no prescription", () => {
+  it("shows the ladder target only on a long-run day still ahead", () => {
     renderGrid();
 
-    // The 9/21 cutback week has a 16km ladder step and no prescription rows,
-    // as does the 8/31 week (19km) — both state the target on their last
-    // column, which is the long-run day of a Monday-start week.
-    expect(screen.getAllByText("ロング目標")).toHaveLength(2);
+    // 9/27 is ahead and unprescribed; 9/6 (19km) is over.
     expect(screen.getByText("16km")).toBeInTheDocument();
-    expect(screen.getByText("19km")).toBeInTheDocument();
+    expect(screen.queryByText("19km")).toBeNull();
   });
 
   it("test_month_grid_rows_use_minmax_columns", () => {
     renderGrid();
 
-    // Header row + five week rows: every one of them is its own grid, so they
-    // only line up while their day tracks are free to shrink. `1fr` is
-    // `minmax(auto, 1fr)`, which lets one unbreakable token widen a column on
-    // a single row and knock that row out of step with the header (#1143).
-    const rows = screen.getAllByRole("row");
-    expect(rows).toHaveLength(6);
-    for (const row of rows) {
-      expect(row.className).toContain("minmax(0,1fr)");
-      expect(row.className).not.toContain("repeat(7,1fr)");
+    // Every week row is its own grid, so they only line up while their day
+    // tracks are free to shrink (#1143).
+    for (const header of screen.getAllByRole("rowheader")) {
+      const row = header.parentElement as HTMLElement;
+      expect(row.className).toContain("repeat(7,minmax(0,1fr))");
+      expect(within(row).getAllByRole("cell")).toHaveLength(7);
     }
-  });
-
-  it("test_month_grid_scrolls_its_bands_with_the_days", () => {
-    render(
-      <MemoryRouter>
-        <MonthGrid
-          plan={makeMonthPlan("2026-09", 0)}
-          today={new Date(2026, 8, 13)}
-          bands={<p>ビルド · 新潟マラソン ビルド</p>}
-        />
-      </MemoryRouter>,
-    );
-
-    // The bands share the grid's columns, so they share its scroller.
-    const band = screen.getByText("ビルド · 新潟マラソン ビルド");
-    const scroller = band.closest(".overflow-x-auto");
-    expect(scroller).not.toBeNull();
-    expect(scroller).toContainElement(
-      screen.getByRole("table", { name: "月間プラン" }),
-    );
-  });
-
-  it("explains the grid's states in one legend line", () => {
-    renderGrid();
-
-    expect(screen.getByText(/太字 \+ 実績行/)).toBeInTheDocument();
   });
 });

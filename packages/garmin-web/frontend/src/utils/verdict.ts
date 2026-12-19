@@ -1,5 +1,5 @@
 import type { TrendNarration } from "../api/trends";
-import { sessionLabel, stridesSummary } from "../components/plan/DayCell";
+import { sessionLabel, stridesSummary } from "./planLabels";
 import {
   RECOMMENDATION_LABELS,
   RECOVERY_STATE_LABELS,

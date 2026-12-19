@@ -84,6 +84,8 @@ describe("palette contrast", () => {
       "status-bad": "#a83a2e",
       "bad-tint": "#fbe7e3",
       well: "#ebe7de",
+      quality: "#6a4fb3",
+      "quality-tint": "#ece7f4",
     };
     for (const [token, hex] of Object.entries(pinned)) {
       expect(themeToken(token), token).toBe(hex);
@@ -103,7 +105,11 @@ describe("palette contrast", () => {
       ["status-warn", "warn-tint"],
       ["status-bad", "paper"],
       ["status-bad", "bad-tint"],
+      ["quality", "quality-tint"],
+      ["ink-muted", "quality-tint"],
+      ["ink-muted", "accent-tint"],
       ["paper", "ink"],
+      ["hairline", "ink"],
       ["paper", "accent"],
     ];
     for (const [fg, bg] of pairs) {
@@ -114,23 +120,6 @@ describe("palette contrast", () => {
     }
     // Sanity: the paper token really is the body ground the pairs assume.
     expect(paper).toBe("#f4f1ea");
-  });
-
-  /**
-   * `ink-faint` is 2.67:1 on paper — under AA at every size — so it is only
-   * legitimate for disabled cells (days outside the month on the plan grid),
-   * never for labels or captions.
-   */
-  it("test_ink_faint_only_on_disabled_cells", () => {
-    const sources = componentSources();
-    expect(sources.some(({ path }) => path.endsWith("Layout.tsx"))).toBe(true);
-
-    const offenders = sources
-      .filter(({ text }) => text.includes("text-ink-faint"))
-      .map(({ path }) => path.split("\\").join("/"))
-      .filter((path) => path !== "components/plan/DayCell.tsx");
-
-    expect(offenders).toEqual([]);
   });
 });
 

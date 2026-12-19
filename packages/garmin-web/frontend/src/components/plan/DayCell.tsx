@@ -1,300 +1,216 @@
 import type { JSX } from "react";
-import type { StatusTone } from "../StatusBadge";
-import type {
-  LadderStep,
-  PlanActivity,
-  PlanDay,
-  Prescription,
-  PrescriptionStrides,
-} from "../../types";
+import { Link } from "react-router-dom";
+import type { LadderStep, PlanDay } from "../../types";
+import { formatBpmValue, formatPaceValue } from "../../utils/format";
 import {
-  formatBpmValue,
-  formatDistanceKmValue,
-  formatPaceValue,
-} from "../../utils/format";
-import { formatNumber } from "../../utils/formatNumber";
+  type DayEntry,
+  dayEntries,
+  keySessionAhead,
+  mainRun,
+} from "../../utils/planDay";
+import { shortDate } from "../../utils/planLabels";
 import { dayOfMonthLabel } from "../../utils/week";
+import { SESSION_FILL, SESSION_NAME } from "./sessionLook";
 
-/** Japanese label per prescribed session type; unknown types show verbatim. */
-const SESSION_TYPE_LABEL: Record<string, string> = {
-  easy: "イージー",
-  recovery: "リカバリー",
-  long: "ロング",
-  long_run: "ロング",
-  tempo: "テンポ",
-  threshold: "閾値",
-  interval: "インターバル",
-  repetition: "レペティション",
-  race: "レース",
-  rest: "休養",
-  strength: "筋トレ",
-  cross: "クロス",
-};
-
-/** Lifecycle status → the shared 良/注意/悪/情報 tone vocabulary. */
-const STATUS_TONE: Record<string, StatusTone> = {
-  prescribed: "info",
-  registered: "info",
-  done: "good",
-  replaced: "warn",
-  skipped: "bad",
-};
-
-const STATUS_LABEL: Record<string, string> = {
-  prescribed: "予定",
-  registered: "登録済",
-  done: "実施",
-  replaced: "代替",
-  skipped: "未実施",
-};
-
-export function sessionLabel(sessionType: string): string {
-  return SESSION_TYPE_LABEL[sessionType] ?? sessionType;
-}
-
-/**
- * Short calendar label per run purpose (#1312). A purpose that only restates
- * its session type (an aerobic long run is just "ロング") is absent, so the row
- * keeps the session label; only a purpose that changes how the run is judged
- * gets a name of its own.
- */
-const PURPOSE_LABEL: Record<string, string> = {
-  long_goal_pace: "MPロング",
-  long_fast_finish: "後半上げロング",
-  progression: "ビルドアップ",
-  fartlek: "ファルトレク",
-  race: "レース",
-  intervals: "インターバル",
-  recovery: "リカバリー",
-};
-
-/**
- * "MPロング" for a long run whose purpose is a goal-pace rehearsal, the session
- * label otherwise — the purpose is what the run is judged against, so a
- * calendar that only said "ロング" would hide the one thing that matters.
- */
-export function purposeLabel(prescription: {
-  session_type: string;
-  purpose?: string | null;
-}): string {
-  const purpose = prescription.purpose;
-  if (purpose != null && PURPOSE_LABEL[purpose] != null) {
-    return PURPOSE_LABEL[purpose];
-  }
-  return sessionLabel(prescription.session_type);
-}
-
-export function statusTone(status: string): StatusTone {
-  return STATUS_TONE[status] ?? "info";
-}
-
-export function statusLabel(status: string): string {
-  return STATUS_LABEL[status] ?? status;
-}
-
-/**
- * "＋流し4本" — the strides add-on of an easy prescription, or "" when the row
- * carries none. Shared by the day cell and the home verdict sentence so the
- * two can never word it differently.
- */
-export function stridesSummary(
-  strides: PrescriptionStrides | null | undefined,
-): string {
-  return strides != null && strides.reps > 0 ? `＋流し${strides.reps}本` : "";
-}
-
-/**
- * "22km ≤150" / "35分 ≤145 ＋流し4本" — the target of a prescription (or a
- * ladder step) in one line.
- */
-export function targetSummary(target: {
-  target_km?: number | null;
-  target_minutes?: number | null;
-  hr_high?: number | null;
-  hr_ceiling?: number | null;
-  strides?: PrescriptionStrides | null;
-}): string {
-  const parts: string[] = [];
-  if (target.target_km != null) {
-    parts.push(`${formatNumber(target.target_km, 1)}km`);
-  }
-  if (target.target_minutes != null) {
-    parts.push(`${formatNumber(target.target_minutes, 0)}分`);
-  }
-  const hr = target.hr_high ?? target.hr_ceiling;
-  if (hr != null) {
-    parts.push(`≤${hr}`);
-  }
-  const strides = stridesSummary(target.strides);
-  if (strides !== "") {
-    parts.push(strides);
-  }
-  return parts.join(" ");
-}
-
-/** "21.4 · 6:19 · 146" — what actually happened, in one mono line. */
-function actualSummary(activity: PlanActivity): string {
-  return [
-    formatDistanceKmValue(activity.total_distance_km, 1),
-    formatPaceValue(activity.avg_pace_seconds_per_km),
-    formatBpmValue(activity.avg_heart_rate),
-  ].join(" · ");
-}
-
-/**
- * One prescribed session inside a day cell.
- *
- * The status is carried by the shape of the rows rather than by a badge
- * (Morning Brief, #1119): a session that happened states what was run under a
- * bold name, a session that did not is struck through, and a replaced one
- * keeps its original line struck with the substitute after an arrow. Only the
- * two exceptions a reader has to act on take colour.
- */
-function PrescriptionRow({
-  prescription,
-  activity,
+/** A recorded run: name, distance, then pace and heart rate, as one link. */
+function RunEntry({
+  entry,
+  date,
+  muted,
+  onInk,
+  stretched,
 }: {
-  prescription: Prescription;
-  activity: PlanActivity | null;
-}) {
-  const name = purposeLabel(prescription);
-  const target = targetSummary(prescription);
-  const status = prescription.status;
+  entry: DayEntry;
+  date: string;
+  muted: boolean;
+  /** The cell is filled with ink, so every line in it has to be light. */
+  onInk: boolean;
+  /** Spread the link over the whole cell; only when it is the only one. */
+  stretched: boolean;
+}): JSX.Element | null {
+  const activity = entry.activity;
+  if (activity == null) {
+    return null;
+  }
+  const quiet = onInk ? "text-hairline" : "text-ink-muted";
+  const km =
+    activity.total_distance_km != null
+      ? activity.total_distance_km.toFixed(1)
+      : "—";
+  return (
+    <Link
+      to={`/activities/${activity.activity_id}`}
+      aria-label={`${shortDate(date)} ${entry.name} ${km}km の詳細`}
+      className={`flex flex-col gap-0.5 ${
+        stretched ? "after:absolute after:inset-0 after:content-['']" : ""
+      }`}
+    >
+      <span
+        className={`text-[13px] font-bold ${
+          muted
+            ? "text-ink-muted"
+            : onInk
+              ? "text-paper"
+              : SESSION_NAME[entry.kind]
+        }`}
+      >
+        {entry.name}
+      </span>
+      <span
+        className={`font-mono text-[17px] leading-tight font-semibold ${
+          muted ? "text-ink-muted" : onInk ? "text-paper" : "text-ink"
+        }`}
+      >
+        {km}
+        <span className="text-xs font-normal">km</span>
+      </span>
+      <span className={`font-mono text-xs ${quiet}`}>
+        {formatPaceValue(activity.avg_pace_seconds_per_km)}/km
+        <br />
+        {formatBpmValue(activity.avg_heart_rate)}bpm
+      </span>
+      {entry.changedFrom != null && (
+        <span className={`text-xs ${quiet}`}>予定: {entry.changedFrom}</span>
+      )}
+    </Link>
+  );
+}
 
-  if (status === "replaced") {
+/** Anything without a recorded run: still ahead, not done, or not a run. */
+function PlainEntry({
+  entry,
+  muted,
+  onInk,
+}: {
+  entry: DayEntry;
+  muted: boolean;
+  onInk: boolean;
+}): JSX.Element {
+  const quiet = onInk ? "text-hairline" : "text-ink-muted";
+  if (entry.rest) {
+    return <p className={`text-[13px] ${quiet}`}>{entry.name}</p>;
+  }
+  const asked = [entry.name, entry.target].filter(Boolean).join(" ");
+  if (entry.skipped) {
     return (
-      <div className="flex flex-col gap-0.5 text-status-warn">
-        <p className="text-[13px] font-bold">
-          <s>
-            {name}
-            {target !== "" && ` ${target}`}
-          </s>
-        </p>
-        <p className="font-mono text-xs">
-          → {activity != null ? actualSummary(activity) : "代替"}
-        </p>
-      </div>
+      <p className={`text-xs ${quiet}`}>
+        <s>{asked}</s>
+        <span className="block">やらなかった</span>
+      </p>
     );
   }
-
-  const isRest = prescription.session_type === "rest";
-  const isSkipped = status === "skipped";
+  if (!entry.ahead) {
+    return (
+      <p className={`text-xs ${quiet}`}>
+        {asked}
+        {entry.changedFrom != null && (
+          <span className="block">予定: {entry.changedFrom}</span>
+        )}
+        {entry.kind !== "other" && <span className="block">記録なし</span>}
+      </p>
+    );
+  }
   return (
     <div className="flex flex-col gap-0.5">
       <p
-        className={`text-[13px] font-bold ${
-          isRest
-            ? "text-status-warn"
-            : isSkipped
-              ? "text-ink-muted line-through"
-              : ""
+        className={`text-[13px] ${
+          onInk
+            ? "text-paper"
+            : muted
+              ? "text-ink-muted"
+              : entry.kind === "race"
+                ? "font-bold text-ink"
+                : SESSION_NAME[entry.kind]
         }`}
       >
-        {name}
+        {entry.name}
       </p>
-      {isRest && prescription.rationale != null ? (
-        <p className="text-xs text-status-warn">{prescription.rationale}</p>
-      ) : activity != null ? (
-        <p className="font-mono text-xs">{actualSummary(activity)}</p>
-      ) : (
-        target !== "" && (
-          <p
-            className={`font-mono text-xs ${
-              isSkipped ? "text-ink-muted line-through" : "text-ink-muted"
-            }`}
-          >
-            {target}
-          </p>
-        )
+      {entry.target !== "" && (
+        <p
+          className={`font-mono text-[15px] leading-tight ${onInk ? "text-paper" : "text-ink-soft"}`}
+        >
+          {entry.target}
+        </p>
+      )}
+      {entry.hrCeiling != null && (
+        <p className={`font-mono text-xs ${quiet}`}>≤{entry.hrCeiling}bpm</p>
       )}
     </div>
   );
 }
 
 /**
- * One day of the month grid: what was prescribed above what was actually run.
+ * One day of the month grid.
  *
- * A long-run day with no prescription row yet still states the block's ladder
- * target, so the month reads as a plan before the week is prescribed. Days
- * outside the month keep their place in the grid but drop to `ink-faint` —
- * the shape of the calendar survives, the content stops competing.
+ * What was run carries the weight: the distance is the largest thing in the
+ * cell, the fill says what kind of session it was, and the cell opens that
+ * run. Plans still ahead are outlined or plain, and a rest day is one quiet
+ * word, because the reason belongs to the week list and the review.
  */
 export default function DayCell({
   day,
-  isToday = false,
+  todayIso,
   ladderStep = null,
 }: {
   day: PlanDay;
-  isToday?: boolean;
-  /** The week's ladder step, passed only to the long-run column. */
+  todayIso: string;
+  /** The block's long-run target, when the day still owes it. */
   ladderStep?: LadderStep | null;
 }): JSX.Element {
-  const ladderTarget =
-    day.prescriptions.length === 0 && ladderStep != null
-      ? targetSummary(ladderStep)
+  const entries = dayEntries(day, todayIso, ladderStep);
+  const runs = entries.filter((entry) => entry.activity != null);
+  const isToday = day.date === todayIso;
+  const muted = !day.in_month;
+  const main = mainRun(entries);
+  const fill = main != null && !muted ? SESSION_FILL[main.kind] : "";
+  const onInk = main?.kind === "race" && !muted;
+  const ring = isToday
+    ? "shadow-[inset_0_0_0_2px_var(--color-accent)]"
+    : keySessionAhead(entries) != null
+      ? "shadow-[inset_0_0_0_1px_var(--color-accent)]"
       : "";
-  const prescriptions = day.prescriptions;
-  const replaced = prescriptions.some(
-    (prescription) => prescription.status === "replaced",
-  );
-  const rest = prescriptions.some(
-    (prescription) => prescription.session_type === "rest",
-  );
-  // A day's runs pair up with its prescriptions in order; anything left over
-  // was run without one and is listed on its own below.
-  const extraActivities = day.activities.slice(prescriptions.length);
+  const dateLabel = muted ? shortDate(day.date) : dayOfMonthLabel(day.date);
 
   return (
     <div
       role="cell"
       // `min-w-0` keeps the cell from widening its grid column, and the
-      // inherited `overflow-wrap` breaks the one token a rationale can carry
-      // that has no break opportunity at all (`extra_rest_days=1`, #1143).
-      className={`flex min-h-[96px] min-w-0 flex-col gap-1 border-r border-hairline p-2.5 pr-2 [overflow-wrap:anywhere] ${
-        isToday
-          ? "bg-accent-tint"
-          : replaced || rest
-            ? "bg-warn-tint"
-            : ""
-      } ${day.in_month ? "text-ink" : "text-ink-faint"}`}
+      // inherited `overflow-wrap` breaks a token with no break opportunity
+      // (#1143).
+      className={`relative flex min-h-[84px] min-w-0 flex-col items-start gap-1 border-r border-hairline p-2 [overflow-wrap:anywhere] ${fill} ${ring}`}
     >
-      <p
-        className={`font-mono text-xs ${
-          !day.in_month
-            ? "text-ink-faint"
-            : isToday
-              ? "font-semibold text-accent"
-              : replaced || rest
-                ? "text-status-warn"
-                : "text-ink-muted"
-        }`}
-      >
-        {dayOfMonthLabel(day.date)}
-        {isToday && (
-          <span className="ml-1 text-[10px] tracking-[0.06em]">TODAY</span>
-        )}
-      </p>
-
-      {prescriptions.map((prescription, index) => (
-        <PrescriptionRow
-          key={prescription.prescription_id}
-          prescription={prescription}
-          activity={day.activities[index] ?? null}
-        />
-      ))}
-
-      {ladderTarget !== "" && (
-        <div className="flex flex-col gap-0.5">
-          <p className="text-[13px] text-ink-muted">ロング目標</p>
-          <p className="font-mono text-xs text-ink-muted">{ladderTarget}</p>
-        </div>
-      )}
-
-      {extraActivities.map((activity) => (
-        <p key={activity.activity_id} className="font-mono text-xs">
-          {actualSummary(activity)}
+      {isToday ? (
+        <p className="rounded-sm bg-accent px-1.5 font-mono text-xs font-semibold text-paper">
+          {dateLabel} 今日
         </p>
-      ))}
+      ) : (
+        <p
+          className={`font-mono text-xs ${
+            onInk ? "text-hairline" : "text-ink-muted"
+          }`}
+        >
+          {dateLabel}
+        </p>
+      )}
+      {entries.map((entry) =>
+        entry.activity != null ? (
+          <RunEntry
+            key={entry.key}
+            entry={entry}
+            date={day.date}
+            muted={muted}
+            onInk={onInk}
+            stretched={runs.length === 1}
+          />
+        ) : (
+          <PlainEntry
+            key={entry.key}
+            entry={entry}
+            muted={muted}
+            onInk={onInk}
+          />
+        ),
+      )}
     </div>
   );
 }

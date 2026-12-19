@@ -1,53 +1,95 @@
 import { describe, expect, it } from "vitest";
+import { row, run, week } from "../test/planBuilders";
 import { makeMonthPlan } from "../test/planFixture";
 import type { MonthPlan } from "../types";
 import { monthSentence, monthSummary } from "./planSummary";
 
+function planOf(days: Parameters<typeof week>[1]): MonthPlan {
+  return { ...makeMonthPlan(), weeks: [week("2026-09-14", days)], blocks: [] };
+}
+
 describe("monthSummary", () => {
-  it("test_month_summary_counts", () => {
+  it("test_month_summary_counts_runs_only", () => {
+    const summary = monthSummary(
+      planOf({
+        "2026-09-14": {
+          prescriptions: [row({ session_type: "rest", status: "done" })],
+        },
+        "2026-09-15": {
+          prescriptions: [row({ status: "done" })],
+          activities: [run()],
+        },
+        "2026-09-16": {
+          prescriptions: [row({ session_type: "strength", status: "skipped" })],
+        },
+        "2026-09-17": {
+          prescriptions: [row({ session_type: "long", status: "skipped" })],
+        },
+      }),
+      "2026-09-18",
+    );
+
+    expect([summary.runsDone, summary.runsSettled]).toEqual([1, 2]);
+    expect([summary.skippedRuns, summary.skippedOther]).toEqual([1, 1]);
+    expect(summary.actualKm).toBe(8.2);
+  });
+
+  it("test_month_summary_counts_a_recorded_run_before_its_status", () => {
+    const summary = monthSummary(
+      planOf({
+        "2026-09-15": {
+          prescriptions: [row({ status: "prescribed" })],
+          activities: [run()],
+        },
+        "2026-09-16": {
+          prescriptions: [row({ status: "replaced" })],
+          activities: [run({ activity_id: 2 })],
+        },
+        "2026-09-20": { prescriptions: [row({ status: "registered" })] },
+      }),
+      "2026-09-16",
+    );
+
+    expect([summary.runsDone, summary.runsSettled]).toEqual([2, 2]);
+    expect(summary.runsReplaced).toBe(1);
+  });
+
+  it("counts a run swapped for something else among those not done", () => {
+    const summary = monthSummary(
+      planOf({ "2026-09-15": { prescriptions: [row({ status: "replaced" })] } }),
+      "2026-09-16",
+    );
+
+    expect([summary.runsDone, summary.runsSettled]).toEqual([0, 1]);
+    expect(summary.skippedRuns).toBe(1);
+  });
+
+  it("test_next_long_crosses_into_the_next_month", () => {
+    const september = planOf({});
+    const october: MonthPlan = {
+      ...makeMonthPlan("2026-10"),
+      weeks: [week("2026-10-05", {}, { ladder_step: { target_km: 26 } })],
+    };
+
+    expect(monthSummary(september, "2026-09-30").nextLong).toBeNull();
+    expect(
+      monthSummary(september, "2026-09-30", october).nextLong,
+    ).toMatchObject({ date: "2026-10-11", target: "26km" });
+    // Another month on screen has no "next".
+    expect(monthSummary(october, "2026-09-30").nextLong).toBeNull();
+  });
+
+  it("states where the month sits in its block", () => {
     const summary = monthSummary(makeMonthPlan(), "2026-09-13");
 
-    // Six prescriptions inside September: four done, one skipped (9/18, still
-    // ahead of the reader on 9/13) and the 9/20 long run still pending.
-    expect(summary.prescribed).toBe(6);
-    expect(summary.done).toBe(4);
-    expect(summary.replaced).toBe(0);
-    expect(summary.late).toBe(0);
-    expect(summary.resolved).toBe(5);
-    expect(summary.plannedKm).toBe(75);
-    expect(summary.actualKm).toBe(21.4);
-    // The block the month sits in: 08/24 – 10/11, 2 quality sessions a week.
     expect(summary.phase).toBe("ビルド");
-    expect(summary.weekIndex).toBe(3);
-    expect(summary.weekTotal).toBe(7);
-    expect(summary.qualityPerWeek).toBe(2);
+    expect([summary.weekIndex, summary.weekTotal]).toEqual([3, 7]);
     // 9/13's long run is already run; the next one is the 9/20 25km.
-    expect(summary.nextLongKm).toBe(25);
-  });
-
-  it("counts a session as late only once its day is behind the reader", () => {
-    const summary = monthSummary(makeMonthPlan(), "2026-09-21");
-
-    // The 9/18 easy run was skipped and is now in the past.
-    expect(summary.late).toBe(1);
-  });
-
-  it("anchors the phase to the month when it is not the current one", () => {
-    // Reading September in December still describes September's block week.
-    const summary = monthSummary(makeMonthPlan(), "2026-12-01");
-
-    expect(summary.weekIndex).toBe(2);
-    expect(summary.late).toBe(1);
-  });
-
-  it("reports an unplanned month without a block", () => {
-    const plan: MonthPlan = { ...makeMonthPlan(), weeks: [], blocks: [] };
-    const summary = monthSummary(plan, "2026-09-13");
-
-    expect(summary.prescribed).toBe(0);
-    expect(summary.phase).toBeNull();
-    expect(summary.weekIndex).toBeNull();
-    expect(summary.nextLongKm).toBeNull();
+    expect(summary.nextLong).toEqual({
+      date: "2026-09-20",
+      target: "25km",
+      hrCeiling: 150,
+    });
   });
 });
 
@@ -56,23 +98,23 @@ describe("monthSentence", () => {
     const sentence = monthSentence(monthSummary(makeMonthPlan(), "2026-09-13"));
 
     expect(sentence.lead).toBe("ビルド期 3/7 週。");
-    expect(sentence.rest).toContain("今月の処方 6 本のうち 4 本実施");
-    expect(sentence.rest).toContain("遅れなし");
-    expect(sentence.rest).toContain("次のロングは 25km。");
+    expect(sentence.rest).toBe(
+      "今月はここまで 21.4km 走りました。次のロングは 9/20 の 25km。",
+    );
   });
 
-  it("names the count of late sessions and drops an empty 代替 clause", () => {
-    const sentence = monthSentence(monthSummary(makeMonthPlan(), "2026-09-21"));
+  it("gives a past month its distance and no position in a block", () => {
+    const sentence = monthSentence(monthSummary(makeMonthPlan(), "2026-12-01"));
 
-    expect(sentence.rest).toContain("遅れ 1 本");
-    expect(sentence.rest).not.toContain("代替");
+    expect(sentence).toEqual({ lead: "", rest: "この月は 21.4km 走りました。" });
   });
 
-  it("says an unplanned month is unplanned instead of reporting 0/0", () => {
+  it("says an unplanned month is unplanned instead of reporting 0km", () => {
     const plan: MonthPlan = { ...makeMonthPlan(), weeks: [], blocks: [] };
-    const sentence = monthSentence(monthSummary(plan, "2026-09-13"));
 
-    expect(sentence.lead).toBe("");
-    expect(sentence.rest).toBe("今月の処方はまだありません。");
+    expect(monthSentence(monthSummary(plan, "2026-09-13"))).toEqual({
+      lead: "",
+      rest: "今月の処方はまだありません。",
+    });
   });
 });

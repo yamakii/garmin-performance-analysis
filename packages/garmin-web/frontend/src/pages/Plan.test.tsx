@@ -1,6 +1,6 @@
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor, within } from "../test/utils";
+import { fireEvent, render, screen, waitFor } from "../test/utils";
 import { makeMonthPlan } from "../test/planFixture";
 import Plan from "./Plan";
 
@@ -60,24 +60,16 @@ describe("Plan", () => {
       await screen.findByRole("table", { name: "月間プラン" }),
     ).toBeInTheDocument();
 
-    // Five week rows for September 2026 (2026-08-31 .. 2026-10-04).
-    const [, body] = screen.getAllByRole("rowgroup");
-    expect(within(body).getAllByRole("row")).toHaveLength(5);
-
     // Each row leads to that week's review.
     expect(screen.getByRole("link", { name: "9/7週" })).toHaveAttribute(
       "href",
       "/weekly-reviews/2026-09-07",
     );
 
-    // The block the month sits inside is drawn as a band over the grid.
-    expect(screen.getByText(/新潟マラソン ビルド/)).toBeInTheDocument();
-    // The month in four numbers: 75km prescribed, 21.4km run, 4 of 5 settled.
-    expect(screen.getByText("75km")).toBeInTheDocument();
-    expect(screen.getByText("21.4km")).toBeInTheDocument();
-    expect(screen.getByText("4/5")).toBeInTheDocument();
-    expect(screen.getByText("週2")).toBeInTheDocument();
-    expect(screen.getByText(/今月の処方 6 本のうち 4 本実施/)).toBeInTheDocument();
+    expect(screen.getByText("新潟マラソン ビルド")).toBeInTheDocument();
+    // 21.4km run; four of the five settled runs happened.
+    expect(screen.getByText("21.4km", { selector: "dd" })).toBeInTheDocument();
+    expect(screen.getByText("4/5本")).toBeInTheDocument();
   });
 
   it("test_plan_month_nav_buttons", async () => {
@@ -103,59 +95,38 @@ describe("Plan", () => {
     });
   });
 
-  it("test_plan_legend_and_coach_note", async () => {
+  it("test_plan_coach_note_stays_with_its_week", async () => {
     stubFetch();
-    renderPlan();
+    const { unmount } = renderPlan();
 
-    // The legend explains what the grid's states look like.
-    expect(await screen.findByText(/太字 \+ 実績行/)).toBeInTheDocument();
-
-    // The last word on the page is the coach's, quoted from the latest review.
-    const note = await screen.findByText(
-      /今週はロングを22kmに伸ばし/,
-      {},
-      { timeout: 2000 },
-    );
-    expect(note).toBeInTheDocument();
+    expect(
+      await screen.findByText(/今週はロングを22kmに伸ばし/),
+    ).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "レビュー全文 →" })).toHaveAttribute(
       "href",
       "/weekly-reviews/2026-09-07",
     );
+    unmount();
+
+    // A month without the reviewed week does not quote it.
+    renderPlan("/plan?month=2026-11");
+    await screen.findByRole("table", { name: "月間プラン" });
+    expect(screen.queryByText(/今週はロングを22kmに伸ばし/)).toBeNull();
   });
 
-  it("test_plan_bands_inside_month_grid_scroller", async () => {
-    stubFetch();
-    renderPlan();
-
-    // The band and the days it labels scroll together: a band drawn outside
-    // the grid's scroller keeps its place while the days move under it, so a
-    // phase change lands on the wrong day (#1143).
-    const band = await screen.findByText(/新潟マラソン ビルド/);
-    const scroller = band.closest(".overflow-x-auto");
-    expect(scroller).not.toBeNull();
-    expect(scroller).toContainElement(
-      screen.getByRole("table", { name: "月間プラン" }),
-    );
-  });
-
-  it("test_plan_bleeds_out_only_from_lg", async () => {
+  it("test_plan_swaps_the_grid_for_the_small_month_on_a_phone", async () => {
     stubFetch();
     const { container } = renderPlan();
 
-    await screen.findByRole("table", { name: "月間プラン" });
-
-    // The page pulls 40px out of each margin so the month grid can breathe.
-    // At `md` (768px) that made the content 880 + 80 wide and the whole page
-    // scrolled sideways; `lg` (1024) is the first breakpoint where 960 + 48
-    // of padding actually fits it (#1191).
-    const root = container.firstElementChild as HTMLElement;
-    expect(root).toHaveClass("lg:-mx-10");
-    expect(root.className).not.toContain("md:-mx-10");
-
-    // The grid keeps its own sideways scroll: that one is intended.
-    const scroller = container.querySelector(".overflow-x-auto");
-    expect(scroller).not.toBeNull();
-    expect(scroller?.querySelector(".min-w-\\[720px\\]")).not.toBeNull();
+    const table = await screen.findByRole("table", { name: "月間プラン" });
+    expect(table.closest(".hidden")).toHaveClass("md:flex");
+    expect(
+      screen.getByRole("heading", { level: 2, name: "9月" }).closest(".md\\:hidden"),
+    ).not.toBeNull();
+    // The page keeps the left edge every other page has.
+    expect((container.firstElementChild as HTMLElement).className).not.toContain(
+      "-mx-",
+    );
   });
 
   it("falls back to the current month when the URL month is malformed", async () => {
