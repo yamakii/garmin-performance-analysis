@@ -135,11 +135,8 @@ const NARRATION: TrendNarration = {
 
 function kpis(overrides: Partial<PerformanceKpis> = {}): PerformanceKpis {
   return {
-    objectiveVdot: null,
     vdotDelta4w: null,
-    ef: null,
-    efDeltaPct4w: null,
-    decouplingPct: null,
+    easyPaceDeltaPct4w: null,
     ...overrides,
   };
 }
@@ -166,14 +163,14 @@ describe("performanceVerdict", () => {
     expect(
       performanceVerdict(
         NARRATION,
-        kpis({ vdotDelta4w: 0.8, efDeltaPct4w: 3 }),
+        kpis({ vdotDelta4w: 0.8, easyPaceDeltaPct4w: 3 }),
       ),
     ).toEqual({
       verdict: "速くなっている。",
       tone: "neutral",
       // The rest is qualitative: the figures behind it are the VitalsRow
       // directly beneath the line, so the line no longer repeats them (#1190).
-      rest: "VDOT・EF ともに 4 週で上昇。",
+      rest: "VDOTも、同じ心拍でのペースも上昇。",
     });
 
     const declining = performanceVerdict(
@@ -183,14 +180,14 @@ describe("performanceVerdict", () => {
     expect(declining.verdict).toBe("落ちている。");
     expect(declining.tone).toBe("warn");
     // Only VDOT moved, so only VDOT is named.
-    expect(declining.rest).toBe("客観VDOT が 4 週で低下。");
+    expect(declining.rest).toBe("実走のVDOTが下がっている。");
     expect(
-      performanceVerdict(NARRATION, kpis({ efDeltaPct4w: 3 })).rest,
-    ).toBe("EF が 4 週で上昇。");
+      performanceVerdict(NARRATION, kpis({ easyPaceDeltaPct4w: 3 })).rest,
+    ).toBe("同じ心拍で走れるペースが上がっている。");
     expect(
-      performanceVerdict(NARRATION, kpis({ vdotDelta4w: -0.5, efDeltaPct4w: -3 }))
+      performanceVerdict(NARRATION, kpis({ vdotDelta4w: -0.5, easyPaceDeltaPct4w: -3 }))
         .rest,
-    ).toBe("VDOT・EF ともに 4 週で低下。");
+    ).toBe("VDOTも、同じ心拍でのペースも低下。");
 
     // No numbers at all: the page still has prose, so it says the numbers are
     // missing rather than claiming a direction.
@@ -208,37 +205,30 @@ describe("performanceVerdict", () => {
   it("reads moves inside the noise band as 停滞", () => {
     const flat = performanceVerdict(
       NARRATION,
-      kpis({ vdotDelta4w: 0.2, efDeltaPct4w: 1 }),
+      kpis({ vdotDelta4w: 0.2, easyPaceDeltaPct4w: 1 }),
     );
     expect(flat.verdict).toBe("停滞。");
-    expect(flat.rest).toBe("4 週で有意な変化なし。");
+    expect(flat.rest).toBe("4週で大きな変化なし。");
 
     // Disagreeing measures establish nothing either — and the rest says so
     // instead of pretending to a direction.
     const mixed = performanceVerdict(
       NARRATION,
-      kpis({ vdotDelta4w: 0.8, efDeltaPct4w: -3 }),
+      kpis({ vdotDelta4w: 0.8, easyPaceDeltaPct4w: -3 }),
     );
     expect(mixed.verdict).toBe("停滞。");
-    expect(mixed.rest).toBe("VDOT と EF の向きが不一致。");
+    expect(mixed.rest).toBe("VDOTと、同じ心拍でのペースの向きが不一致。");
   });
 
   it("test_performance_rest_omits_the_vitals_numbers", () => {
-    // Decoupling is a VitalsRow cell, not part of the sentence: with no VDOT
-    // and no EF the line reports missing evidence rather than quoting it.
-    expect(
-      performanceVerdict(NARRATION, kpis({ decouplingPct: 4.25 })).rest,
-    ).toBe("判断材料が不足。");
-
     // No 4-week delta, no percentage and no ± figure survives in the rest.
     const rests = [
-      performanceVerdict(NARRATION, kpis({ vdotDelta4w: 0.8, efDeltaPct4w: 3 })),
+      performanceVerdict(NARRATION, kpis({ vdotDelta4w: 0.8, easyPaceDeltaPct4w: 3 })),
       performanceVerdict(NARRATION, kpis({ vdotDelta4w: -0.5 })),
-      performanceVerdict(NARRATION, kpis({ vdotDelta4w: 0.2, efDeltaPct4w: 1 })),
+      performanceVerdict(NARRATION, kpis({ vdotDelta4w: 0.2, easyPaceDeltaPct4w: 1 })),
     ].map((v) => v.rest);
     for (const rest of rests) {
       expect(rest).not.toMatch(/[+−±]|%/);
-      expect(rest).not.toContain("デカップリング");
     }
   });
 });

@@ -25,9 +25,48 @@ export function shortDay(value: number | string): string {
   return `${date.getMonth() + 1}/${date.getDate()}`;
 }
 
-/** "12月" */
-function monthName(value: number): string {
-  return `${new Date(value).getMonth() + 1}月`;
+/** Month labels that fit a phone-width plot without touching. */
+const MAX_MONTH_LABELS = 7;
+
+/** Months since year 0, so a step counts across New Year. */
+function monthIndex(value: number): number {
+  const date = new Date(value);
+  return date.getFullYear() * 12 + date.getMonth();
+}
+
+/**
+ * Months between two labels of a span from `from` to `to`: the smallest even
+ * step that keeps the labels readable. A year is labelled every other month, a
+ * decade every other January. `maxLabels` is for plots narrower than a phone.
+ */
+export function monthStep(
+  from: string,
+  to: string,
+  maxLabels = MAX_MONTH_LABELS,
+): number {
+  const months = monthIndex(dayTime(to)) - monthIndex(dayTime(from)) + 1;
+  return (
+    [1, 2, 3, 6, 12, 24, 36].find(
+      (step) => months / step <= maxLabels,
+    ) ?? 60
+  );
+}
+
+/** Does the month of `value` carry a label at this step? */
+export function isLabelledMonth(value: number, step: number): boolean {
+  return monthIndex(value) % step === 0;
+}
+
+/** "12月", "26/1月" in January, "2026年" when only Januaries are labelled. */
+export function monthLabel(value: number, step = 1): string {
+  const date = new Date(value);
+  if (step >= 12) {
+    return `${date.getFullYear()}年`;
+  }
+  const month = `${date.getMonth() + 1}月`;
+  return date.getMonth() === 0
+    ? `${String(date.getFullYear()).slice(2)}/${month}`
+    : month;
 }
 
 /** Every Monday from `from` to `to`, both ISO days. */
@@ -76,8 +115,13 @@ export function dateAxis(
   to: string,
   ticks: "week" | "month",
   padDays = 1,
+  maxLabels = MAX_MONTH_LABELS,
 ) {
-  const months = ticks === "month" ? monthStartsBetween(from, to) : [];
+  const step = monthStep(from, to, maxLabels);
+  const months =
+    ticks === "month"
+      ? monthStartsBetween(from, to).filter((m) => isLabelledMonth(m, step))
+      : [];
   // A few weeks inside one month hold no month start: label the days instead
   // of leaving the axis without a date.
   const byMonth = months.length > 0;
@@ -92,7 +136,7 @@ export function dateAxis(
       ...X_AXIS_STYLE.axisLabel,
       customValues: values,
       formatter: (value: number) =>
-        byMonth ? monthName(value) : shortDay(value),
+        byMonth ? monthLabel(value, step) : shortDay(value),
     },
   };
 }

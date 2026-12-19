@@ -27,7 +27,8 @@ _CREATE_ACTIVITIES = """
         -- calls for the newest rows' headline (#1254).
         temp_celsius DOUBLE,
         relative_humidity_percent DOUBLE,
-        wind_speed_kmh DOUBLE
+        wind_speed_kmh DOUBLE,
+        dynamics_source VARCHAR
     )
 """
 
@@ -136,7 +137,16 @@ _CREATE_HR_EFFICIENCY = """
         zone2_percentage DOUBLE,
         zone3_percentage DOUBLE,
         zone4_percentage DOUBLE,
-        zone5_percentage DOUBLE
+        zone5_percentage DOUBLE,
+        training_type VARCHAR
+    )
+"""
+
+_CREATE_HEART_RATE_ZONES_TRENDS = """
+    CREATE TABLE heart_rate_zones (
+        activity_id BIGINT,
+        zone_number INTEGER,
+        time_in_zone_seconds DOUBLE
     )
 """
 
@@ -146,6 +156,7 @@ _TRENDS_TABLE_DDLS = [
     _CREATE_LACTATE_THRESHOLD,
     _CREATE_FORM_EVALUATIONS_TRENDS,
     _CREATE_HR_EFFICIENCY,
+    _CREATE_HEART_RATE_ZONES_TRENDS,
 ]
 
 
@@ -207,9 +218,10 @@ def trends_db_path(tmp_path: Path) -> Path:
             ],
         )
         conn.execute(
-            "INSERT INTO hr_efficiency VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-            (9000001001, "Zone 2", "good", 10.0, 60.0, 20.0, 8.0, 2.0),
+            "INSERT INTO hr_efficiency VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (9000001001, "Zone 2", "good", 10.0, 60.0, 20.0, 8.0, 2.0, "aerobic_base"),
         )
+        conn.execute("INSERT INTO heart_rate_zones VALUES (9000001001, 2, 3000.0)")
     finally:
         conn.close()
     return db_path
@@ -511,6 +523,7 @@ _CREATE_TIME_SERIES_METRICS = """
         PRIMARY KEY (activity_id, seq_no)
     )
 """
+
 
 @pytest.fixture
 def track_conn():

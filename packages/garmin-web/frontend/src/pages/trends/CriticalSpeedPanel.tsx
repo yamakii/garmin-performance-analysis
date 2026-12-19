@@ -1,68 +1,50 @@
 import type { CriticalSpeedPoint } from "../../api/trends";
 import { formatPace } from "../../utils/format";
-import { BLOCK_SUMMARY_CLASS, BlockEmpty } from "./blockShell";
+import { BlockEmpty, BlockNote } from "./blockShell";
 
-interface CriticalSpeedPanelProps {
+/** Quarters shown, newest first. */
+const ROWS = 6;
+
+/** クリティカルスピード: one fitted pace per quarter, with how well it fits. */
+export default function CriticalSpeedPanel({
+  data,
+}: {
   data: CriticalSpeedPoint[];
-}
-
-/** The caveat every fitted row carries; shown even when there are no rows. */
-function fitCaveat(data: CriticalSpeedPoint[]): string {
-  return data[0]?.label ?? "threshold-anchored (no short/long max effort)";
-}
-
-/** "2026-Q2 CS 5:53/km · R² 0.9998 · n 4" — the latest quarter's fit. */
-export function criticalSpeedSummaryLine(data: CriticalSpeedPoint[]): string {
-  const latest = data[data.length - 1] ?? null;
-  if (latest == null) {
-    return "";
-  }
-  return [
-    `${latest.quarter} CS ${formatPace(latest.cs_pace_sec_per_km)}`,
-    `R² ${latest.r_squared.toFixed(4)}`,
-    `n ${latest.n}`,
-  ].join(" · ");
-}
-
-export default function CriticalSpeedPanel({ data }: CriticalSpeedPanelProps) {
+}) {
   return (
-    <div className="flex flex-col gap-3">
-      <p className={BLOCK_SUMMARY_CLASS}>{criticalSpeedSummaryLine(data)}</p>
-      <p className="font-mono text-xs text-status-warn">
-        {fitCaveat(data)} — LT速度プロキシとして提示（無酸素容量は解釈不可）
-      </p>
+    <div className="flex flex-col gap-2">
+      <h3 className="text-[15px] font-bold text-ink">クリティカルスピード</h3>
       {data.length === 0 ? (
         <BlockEmpty message="データがありません" />
       ) : (
         <table className="w-full font-mono text-sm">
           <thead>
             <tr className="border-b border-ink text-left text-xs text-ink-muted">
-              <th scope="col" className="py-2 font-medium">
-                四半期
-              </th>
-              <th scope="col" className="py-2 font-medium">
-                CSペース
-              </th>
-              <th scope="col" className="py-2 font-medium">
-                R²
-              </th>
-              <th scope="col" className="py-2 font-medium">
-                n
-              </th>
+              {["四半期", "ペース", "R²", "区間の数"].map((name) => (
+                <th key={name} scope="col" className="py-2 font-medium">
+                  {name}
+                </th>
+              ))}
             </tr>
           </thead>
           <tbody>
-            {data.map((row) => (
-              <tr key={row.quarter} className="border-b border-hairline">
-                <td className="py-2">{row.quarter}</td>
-                <td className="py-2">{formatPace(row.cs_pace_sec_per_km)}</td>
-                <td className="py-2">{row.r_squared.toFixed(4)}</td>
-                <td className="py-2">{row.n}</td>
-              </tr>
-            ))}
+            {data
+              .slice(-ROWS)
+              .reverse()
+              .map((row) => (
+                <tr key={row.quarter} className="border-b border-hairline">
+                  <td className="py-2">{row.quarter}</td>
+                  <td className="py-2">{formatPace(row.cs_pace_sec_per_km)}</td>
+                  <td className="py-2">{row.r_squared.toFixed(4)}</td>
+                  <td className="py-2">{row.n}</td>
+                </tr>
+              ))}
           </tbody>
         </table>
       )}
+      <BlockNote>
+        各四半期の速い区間（2・5・10km）から計算した、閾値に近いペースの目安です。短い全力走が無いので、無酸素の能力は分かりません。
+      </BlockNote>
     </div>
   );
 }

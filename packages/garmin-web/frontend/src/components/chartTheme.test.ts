@@ -4,7 +4,6 @@ import {
   BASE_CHART_OPTION,
   CHART_FONT_SIZE,
   CHART_GRID,
-  CHART_GRID_DUAL,
   COMPARE_COLOR,
   INK_COLOR,
   METRIC_COLORS,
@@ -66,13 +65,6 @@ describe("chart typography", () => {
     expect(CHART_HEIGHT - CHART_GRID.top - CHART_GRID.bottom).toBeGreaterThan(
       119,
     );
-    expect(
-      CHART_HEIGHT - CHART_GRID_DUAL.top - CHART_GRID_DUAL.bottom,
-    ).toBeGreaterThan(119);
-    // A dual-axis chart already pays for its right margin in axis labels,
-    // which ECharts adds outside the grid; the token must not stack a second
-    // margin on top of them.
-    expect(CHART_GRID_DUAL.right).toBeLessThanOrEqual(CHART_GRID.right);
   });
 
   it("test_axis_style_hides_overlapping_labels", () => {

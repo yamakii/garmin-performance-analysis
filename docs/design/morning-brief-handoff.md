@@ -201,12 +201,11 @@ Layout: `flex flex-col gap-12`。
 
 ### 5. Performance `/performance` — `Performance Redesign`
 
-1. 1 行目: mono 13 muted `週次トレンド · MM/DD – MM/DD · 解説 v{n}`、右端に 週/月 セグメント(`inline-flex border border-hairline rounded-sm font-mono text-[13px]`、選択 = `bg-ink text-paper px-3 py-1.5`)。
-2. VerdictLine: `速くなっている。` / `停滞。` / `落ちている。` + rest に主要根拠。lead は narration の先頭段落(`ClampedProse` 相当)、「コーチ解説の全文 ↓」で TrendNarrationCard 全文を Disclosure。
-3. VitalsRow 4: 客観 VDOT / 効率 EF / クリティカルスピード / 耐久性 デカップリング(目標未達は warn)。
-4. SectionNav(9 項目、sticky)。
-5. 9 セクションを SectionBlock で縦 1 列(2 列グリッド廃止)。各: 上に mono 13 の要約 1 行(`今週 62.7km · 4週平均 58.1 …`) → チャート 160–200。
-   効率推移のみ `grid grid-cols-[2fr_1fr]` で右にゾーン分布(`grid-cols-[28px_1fr_40px]` 行、トラック `h-2 bg-well`、塗り ZONE_COLORS)。
+1. VerdictLine: `速くなっている。` / `停滞。` / `落ちている。` + rest に動いた指標（実走の VDOT と、同じ心拍でのペース）。lead は週次 narration の先頭段落、全文は Disclosure。
+2. VitalsRow 4: 実走からのVDOT / 心拍140のペース / 低い強度の割合 / 後半の落ち（5% 超は warn）。
+3. 期間セグメント（半年 / 1年 / 全期間、既定 1年）。下の全グラフの期間が一緒に切り替わる。
+4. SectionNav（6 項目）と、`SectionBlock stacked` の 6 節（2026-12-19 に 9 節から組み直し）: 走力 / 同じ心拍でのペース / 走行量 / 強度の配分 / 後半の落ち / フォーム。各節は「グラフが言っていることの 1 文 → 凡例 → グラフ → 読み方の注」の順で、補助の指標は節の下に畳む。
+5. 横軸は実際の日付。1 本ずつのランは点で描き、線で結ばない。測り方の違うセンサー（手首とランニングポッド）は 1 本の系列にしない。
 
 ### 6. Goal `/goal` — `Goal Redesign`
 
