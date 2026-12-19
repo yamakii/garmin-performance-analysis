@@ -270,12 +270,12 @@ describe("Dashboard", () => {
     );
     expect(screen.getByText("最適 · 週 6.5km")).toBeInTheDocument();
 
-    // ③ 今週: the 7-day strip with today highlighted, plus the coach note.
+    // ③ 今週: seven days with today marked, plus the coach note.
     expect(
       await screen.findByRole("heading", { level: 2, name: "今週" }),
     ).toBeInTheDocument();
     expect(screen.getAllByRole("listitem")).toHaveLength(7);
-    expect(screen.getByText("TODAY")).toBeInTheDocument();
+    expect(screen.getByText("今日")).toBeInTheDocument();
     expect(screen.getByText("ロング走は時間×HRで管理")).toBeInTheDocument();
 
     // ④ 進捗: the featured race and the last run.
@@ -292,6 +292,35 @@ describe("Dashboard", () => {
     expect(
       screen.getByRole("link", { name: "すべてのラン →" }),
     ).toBeInTheDocument();
+  });
+
+  it("test_dashboard_week_caption_states_the_distance_run", async () => {
+    mockAll();
+    const days = CURRENT_WEEK.days.map((day, index) =>
+      index < 2
+        ? {
+            ...day,
+            activities: [
+              {
+                activity_id: 9000000200 + index,
+                activity_name: "ジョグ",
+                total_distance_km: 8.2,
+                avg_pace_seconds_per_km: 380,
+                avg_heart_rate: 140,
+              },
+            ],
+          }
+        : day,
+    );
+    vi.mocked(fetchMonthPlan).mockResolvedValue({
+      ...MONTH_PLAN,
+      weeks: [{ ...CURRENT_WEEK, days }],
+    } as never);
+    renderDashboard();
+
+    // Not the planned distance: a session prescribed by time has none.
+    expect(await screen.findByText(/走った 16\.4km/)).toBeInTheDocument();
+    expect(screen.queryByText(/計画 10km/)).not.toBeInTheDocument();
   });
 
   it("test_dashboard_coach_note_markdown", async () => {

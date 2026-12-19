@@ -17,6 +17,7 @@ import QueryBoundary, { type QueryLike } from "../components/QueryBoundary";
 import SectionHeading from "../components/SectionHeading";
 import VerdictLine from "../components/VerdictLine";
 import VitalsRow, { type VitalItem } from "../components/VitalsRow";
+import { distanceRun } from "../utils/planDay";
 import { phaseLabel } from "../utils/planLabels";
 import { usePageTitle } from "../hooks/usePageTitle";
 import type {
@@ -81,9 +82,10 @@ function shortDay(iso: string): string {
 }
 
 /**
- * "09/07 – 09/13 · ビルド 3/7週 · 計画 38km" — where the week sits in the
- * block and what it asks for. The phase part is dropped when no block spans
- * the week, so an unplanned month still gets its dates.
+ * "09/07 – 09/13 · ビルド 3/7週 · 走った 38.2km" — where the week sits in the
+ * block and what was run. The phase part is dropped when no block spans the
+ * week, so an unplanned month still gets its dates. The planned distance is
+ * left out, as on Plan: a session prescribed by time would count as 0 km.
  */
 function weekCaption(plan: MonthPlan | null, week: PlanWeek): string {
   const parts = [`${shortDay(week.week_start)} – ${shortDay(week.week_end)}`];
@@ -114,11 +116,9 @@ function weekCaption(plan: MonthPlan | null, week: PlanWeek): string {
     parts.push(`${phaseLabel(block.phase)} ${index}/${total}週`);
   }
 
-  const planned = week.days
-    .flatMap((day) => day.prescriptions)
-    .reduce((sum, prescription) => sum + (prescription.target_km ?? 0), 0);
-  if (planned > 0) {
-    parts.push(`計画 ${formatNumber(planned, 1)}km`);
+  const km = distanceRun(week.days);
+  if (km > 0) {
+    parts.push(`走った ${km.toFixed(1)}km`);
   }
   return parts.join(" · ");
 }
@@ -392,8 +392,8 @@ export default function Dashboard() {
               {currentWeek != null && (
                 <WeekStrip
                   week={currentWeek}
-                  days={currentWeek.days.map((day) => day.date)}
-                  today={todayIso}
+                  weekStartDay={plan?.week_start_day ?? 0}
+                  todayIso={todayIso}
                 />
               )}
 

@@ -84,6 +84,15 @@ describe("homeVerdict", () => {
     ).toBe("今日はイージー 10km。");
   });
 
+  it("test_home_verdict_names_the_session_as_the_plan_does", () => {
+    expect(
+      homeVerdict(
+        status("easy"),
+        prescription({ purpose: "recovery", target_km: null, target_minutes: 20 }),
+      ).rest,
+    ).toBe("今日はリカバリー 20分、心拍 145 以下。");
+  });
+
   it("states the strides add-on of an easy run", () => {
     expect(
       homeVerdict(
