@@ -17,6 +17,8 @@ import statistics
 from pathlib import Path
 from typing import Any
 
+import numpy as np
+
 from garmin_mcp.rag.loaders.activity_details_loader import ActivityDetailsLoader
 
 # Default z-score threshold for anomaly detection.
@@ -289,25 +291,40 @@ class FormAnomalyDetector:
         Returns:
             Tuple of (rolling_means, rolling_stds).
         """
-        rolling_means = []
-        rolling_stds = []
+        if not time_series:
+            return [], []
 
-        for i in range(len(time_series)):
-            # Define window boundaries
-            start_idx = max(0, i - window_size // 2)
-            end_idx = min(len(time_series), i + window_size // 2)
+        # Every window as one row of a matrix, NaN where a window runs past
+        # either end of the run or a sample is missing. One ``statistics`` call
+        # per sample took ~0.5 s per run, and the caution card needs 90 days of
+        # runs (#1769).
+        half = window_size // 2
+        padding = np.full(half, np.nan)
+        values = np.array(
+            [np.nan if v is None else v for v in time_series], dtype=float
+        )
+        windows = np.lib.stride_tricks.sliding_window_view(
+            np.concatenate([padding, values, padding]), 2 * half
+        )[: len(values)]
 
-            # Get window values (filter None)
-            window_values = [v for v in time_series[start_idx:end_idx] if v is not None]
+        present = ~np.isnan(windows)
+        counts = present.sum(axis=1)
+        usable = counts >= 2
+        divisor = np.maximum(counts, 1)
+        means = np.where(present, windows, 0.0).sum(axis=1) / divisor
+        squares = np.where(present, (windows - means[:, None]) ** 2, 0.0).sum(axis=1)
+        stds = np.sqrt(squares / np.maximum(counts - 1, 1))
 
-            if len(window_values) >= 2:
-                rolling_means.append(statistics.mean(window_values))
-                rolling_stds.append(statistics.stdev(window_values))
-            else:
-                rolling_means.append(0.0)
-                rolling_stds.append(0.0)
+        # A flat window has no spread at all. Rounding in the mean would leave a
+        # hair of it, and the caller divides by anything that is not zero.
+        flat = np.where(present, windows, -np.inf).max(axis=1) == np.where(
+            present, windows, np.inf
+        ).min(axis=1)
+        stds[flat] = 0.0
 
-        return rolling_means, rolling_stds
+        means[~usable] = 0.0
+        stds[~usable] = 0.0
+        return means.tolist(), stds.tolist()
 
     def _has_sustained_degradation(
         self,
