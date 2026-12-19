@@ -24,6 +24,9 @@ export const BASELINE_BAND_COLOR = "rgba(28,27,24,0.06)";
 /** One reading in a cloud of readings the trend line summarises. */
 export const READING_DOT_COLOR = "#a09b90";
 
+/** One run in a cloud of runs, where the cloud is the accent's own series. */
+export const RUN_DOT_COLOR = "#9dbab5";
+
 /** Bars of finished periods, and of the period still being run. */
 export const PAST_BAR_COLOR = "#b9c9c4";
 export const CURRENT_BAR_COLOR = "#1f6f6b";
@@ -57,7 +60,6 @@ export const METRIC_COLORS: Record<string, string> = {
   weight: INK_COLOR,
   objective_vdot: "#1f6f6b",
   hrv: INK_COLOR,
-  ef: "#1f6f6b",
   acwr: "#3d3a34",
   heat_cost: "#9a5b12",
   fat_mass: "#b07a1d",
@@ -75,20 +77,6 @@ export const METRIC_DECIMALS: Record<string, number> = {
   vertical_oscillation: 1,
   vertical_ratio: 1,
 };
-
-/** Overall form score: ink, its panel being single-series. */
-export const FORM_SCORE_COLOR = INK_COLOR;
-
-/**
- * Distinct hues for the three form deltas (GCT / VO / VR). GCT keeps its
- * metric token so the delta panel and DurabilityBlock's GCT-fade line read as
- * the same metric (Issue #913); VO and VR take the pace and cadence hues.
- */
-export const FORM_DELTA_COLORS = [
-  METRIC_COLORS.ground_contact_time,
-  "#1f6f6b",
-  "#b07a1d",
-] as const; // violet (GCT) / teal (VO) / amber (VR)
 
 /**
  * Garmin HR zone colors z1-z5 as a single-hue sequential ramp (pale -> deep,
@@ -148,9 +136,6 @@ export const BASE_CHART_OPTION = {
  * where the axis `name` sits.
  */
 export const CHART_GRID = { left: 8, right: 16, top: 28, bottom: 8 } as const;
-
-/** Same, with room for a right-hand value axis (dual-axis charts). */
-export const CHART_GRID_DUAL = { ...CHART_GRID, right: 8 } as const;
 
 /**
  * Value-axis tick count for those charts. ECharts' default of 5 puts ~6 labels

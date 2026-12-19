@@ -173,6 +173,8 @@ export interface DurabilityActivity {
   activity_date: string;
   distance_km: number;
   decoupling_pct: number;
+  /** Null when the run has no heart rate average on record. */
+  avg_hr: number | null;
   pace_fade_pct: number;
   // Second-half form fades (#368): nullable on devices lacking the metric.
   gct_fade_pct: number | null;

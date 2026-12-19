@@ -1,171 +1,223 @@
 import { useMemo } from "react";
+import ChartKey from "../../components/ChartKey";
+import Disclosure from "../../components/Disclosure";
 import EChart from "../../components/EChart";
 import {
   AXIS_STYLE,
-  BASE_CHART_OPTION,
-  CHART_GRID,
-  CHART_SPLIT_NUMBER,
   INK_COLOR,
   METRIC_COLORS,
   THRESHOLD_LINE,
-  X_AXIS_STYLE,
 } from "../../components/chartTheme";
-import type {
-  DurabilityActivity,
-  DurabilityDirection,
-  DurabilityTrend,
-} from "../../types";
-import { BLOCK_SUMMARY_CLASS, BlockEmpty, CHART_HEIGHT } from "./blockShell";
+import { dayTime, shortDay } from "../../components/timeAxis";
+import type { EChartsOption } from "../../lib/echarts";
+import type { DurabilityActivity } from "../../types";
+import { formatDateLabel } from "../../utils/format";
+import { formatSigned } from "../../utils/formatNumber";
+import { BlockEmpty, BlockLead, BlockNote } from "./blockShell";
+import { datedChart, hasLabelRoom } from "./performanceChart";
+import { roundScale, type DateWindow } from "./performanceSeries";
 
-interface DurabilityBlockProps {
-  data: DurabilityTrend;
-}
-
-const DIRECTION_META: Record<
-  DurabilityDirection,
-  { label: string; className: string }
-> = {
-  improving: { label: "改善傾向", className: "text-status-good" },
-  worsening: { label: "悪化傾向", className: "font-bold text-status-warn" },
-  stable: { label: "横ばい", className: "text-ink-soft" },
-  insufficient_data: { label: "データ不足", className: "text-ink-muted" },
-};
+/** Decoupling above this is a run that faded, in percent. */
+export const FADE_LINE_PCT = 5;
 
 /**
- * 5% is the shared threshold for both plotted series: decoupling above it means
- * insufficient durability, GCT fade above it flags muscular fade. One line, not
- * two coincident ones at the same height (Issue #913).
+ * Average heart rate under which the number is only a reference: on a run with
+ * long walks, pace and heart rate part for reasons other than fatigue.
  */
-const FADE_WARNING_LINE = 5;
+const REFERENCE_HR = 120;
 
-const DECOUPLING_SERIES = "デカップリング (%)";
-const GCT_FADE_SERIES = "GCT後半失速 (%)";
-
-function formatFade(value: number | null): string {
-  return value == null ? "—" : `${value > 0 ? "+" : ""}${value.toFixed(1)}%`;
+/** Is this run's decoupling only a reference? */
+export function isReference(run: DurabilityActivity): boolean {
+  return run.avg_hr != null && run.avg_hr < REFERENCE_HR;
 }
 
-/**
- * "ロング 5本 · 直近デカップリング 6.3% · GCT後半失速 +5.8%" — how the last long
- * run held together, against how many runs the trend is drawn from.
- */
-export function durabilitySummaryLine(data: DurabilityTrend): string {
-  const latest = data.activities[data.activities.length - 1] ?? null;
-  if (latest == null) {
-    return "";
-  }
-  return [
-    `ロング ${data.trend.data_points}本`,
-    `直近デカップリング ${formatFade(latest.decoupling_pct)}`,
-    `GCT後半失速 ${formatFade(latest.gct_fade_pct)}`,
-  ].join(" · ");
+/** Area carries the distance, so the diameter goes with its square root. */
+function dotSize(distanceKm: number): number {
+  return Math.sqrt(distanceKm) * 2.5;
 }
 
-export default function DurabilityBlock({ data }: DurabilityBlockProps) {
-  const { activities, trend } = data;
-
-  const option = useMemo(() => {
-    const byDate = new Map<string, DurabilityActivity>(
-      activities.map((a) => [a.activity_date, a]),
-    );
-    return {
-      ...BASE_CHART_OPTION,
-      grid: { ...CHART_GRID },
-      tooltip: {
-        trigger: "axis" as const,
-        formatter: (params: unknown) => {
-          const list = Array.isArray(params) ? params : [params];
-          const first = list[0] as { axisValue?: string } | undefined;
-          const axisValue = first?.axisValue ?? "";
-          const activity = byDate.get(axisValue);
-          if (!activity) return axisValue;
-          // Only the two plotted series: VO / VR fades are not on this chart,
-          // so listing them made the tooltip describe invisible lines (#913).
-          return [
-            `<strong>${axisValue}</strong>`,
-            `デカップリング: ${formatFade(activity.decoupling_pct)}`,
-            `GCT後半失速: ${formatFade(activity.gct_fade_pct)}`,
-          ].join("<br/>");
-        },
-      },
-      xAxis: {
-        type: "category" as const,
-        data: activities.map((a) => a.activity_date),
-        ...X_AXIS_STYLE,
-      },
-      yAxis: {
-        type: "value" as const,
-        name: "%",
-        splitNumber: CHART_SPLIT_NUMBER,
-        ...AXIS_STYLE,
-      },
-      series: [
-        {
-          name: DECOUPLING_SERIES,
-          type: "line" as const,
-          // Decoupling is the durability read this block is named after: ink.
-          itemStyle: { color: INK_COLOR },
-          lineStyle: { color: INK_COLOR },
-          data: activities.map((a) => a.decoupling_pct),
-          // Single shared threshold line for both series: a 注意 marker, not a
-          // failure — 5% is where a long run starts to fade (§Charts).
-          markLine: {
-            silent: true,
-            symbol: "none",
-            lineStyle: { color: THRESHOLD_LINE.warn, type: "dotted" as const },
-            label: {
-              formatter: "5% 目安",
-              color: THRESHOLD_LINE.warn,
-              fontSize: 11,
+function fadeOption(
+  runs: DurabilityActivity[],
+  window: DateWindow,
+): EChartsOption {
+  const values = runs.map((r) => r.decoupling_pct);
+  const longest = runs.reduce((a, b) => (b.distance_km > a.distance_km ? b : a));
+  return {
+    ...datedChart(window),
+    yAxis: {
+      type: "value",
+      // Downwards is worse: the dots sink as the second half does.
+      inverse: true,
+      ...roundScale(
+        Math.min(0, ...values),
+        Math.max(FADE_LINE_PCT, ...values),
+        3,
+      ),
+      ...AXIS_STYLE,
+      axisLabel: { ...AXIS_STYLE.axisLabel, formatter: "{value}%" },
+    },
+    series: [
+      {
+        name: "後半の落ち",
+        type: "scatter",
+        data: runs.map((r) => {
+          const color =
+            r.decoupling_pct > FADE_LINE_PCT ? THRESHOLD_LINE.warn : INK_COLOR;
+          const reference = isReference(r);
+          return {
+            value: [dayTime(r.activity_date), r.decoupling_pct],
+            symbolSize: dotSize(r.distance_km),
+            itemStyle: {
+              opacity: 1,
+              color: reference ? "transparent" : color,
+              borderColor: color,
+              borderWidth: reference ? 1.5 : 0,
             },
-            data: [{ yAxis: FADE_WARNING_LINE }],
-          },
+            tip: `${formatDateLabel(r.activity_date)} ${r.distance_km.toFixed(1)}km ${formatSigned(r.decoupling_pct)}%`,
+            ...(r === longest &&
+              hasLabelRoom(window) && {
+              label: {
+                show: true,
+                position: "left" as const,
+                color: INK_COLOR,
+                formatter: `${r.distance_km.toFixed(1)}km`,
+              },
+            }),
+          };
+        }),
+        markLine: {
+          silent: true,
+          symbol: "none",
+          lineStyle: { color: THRESHOLD_LINE.warn, type: "dotted" },
+          label: { show: false },
+          data: [{ yAxis: FADE_LINE_PCT }],
         },
-        {
-          name: GCT_FADE_SERIES,
-          type: "line" as const,
-          connectNulls: false,
-          itemStyle: { color: METRIC_COLORS.ground_contact_time },
-          lineStyle: { color: METRIC_COLORS.ground_contact_time },
-          // null form fades render as gaps (connectNulls: false).
-          data: activities.map((a) => a.gct_fade_pct),
-        },
-      ],
-    };
-  }, [activities]);
+      },
+    ],
+  };
+}
 
-  const directionMeta =
-    DIRECTION_META[trend.direction] ?? DIRECTION_META.insufficient_data;
-  // form_direction is optional on empty/older payloads; fall back safely so the
-  // line never reads an undefined meta.
-  const formDirectionMeta =
-    (trend.form_direction != null
-      ? DIRECTION_META[trend.form_direction]
-      : undefined) ?? DIRECTION_META.insufficient_data;
+function contactOption(
+  runs: { date: string; fade: number }[],
+  window: DateWindow,
+): EChartsOption {
+  const values = runs.map((r) => r.fade);
+  return {
+    ...datedChart(window),
+    yAxis: {
+      type: "value",
+      ...roundScale(Math.min(0, ...values), Math.max(0, ...values), 3),
+      ...AXIS_STYLE,
+      axisLabel: { ...AXIS_STYLE.axisLabel, formatter: "{value}%" },
+    },
+    series: [
+      {
+        name: "接地時間の変化",
+        type: "scatter",
+        symbolSize: 6,
+        itemStyle: { color: METRIC_COLORS.ground_contact_time, opacity: 1 },
+        data: runs.map((r) => ({
+          value: [dayTime(r.date), r.fade],
+          tip: `${formatDateLabel(r.date)} ${formatSigned(r.fade)}%`,
+        })),
+      },
+    ],
+  };
+}
 
-  if (activities.length === 0) {
-    return (
-      <BlockEmpty message="10km以上のロングランがないため、耐久性トレンドを算出できません" />
-    );
+/**
+ * 後半の落ち: how far pace and heart rate came apart in the second half of
+ * every run of 10 km or more. Separate runs weeks apart are not one line, so
+ * each is a dot, sized by its distance: 5% after 30 km is not 5% after 10.
+ */
+export default function DurabilityBlock({
+  runs: allRuns,
+  window,
+}: {
+  runs: DurabilityActivity[];
+  window: DateWindow;
+}) {
+  const runs = useMemo(
+    () =>
+      allRuns.filter(
+        (r) => r.activity_date >= window.from && r.activity_date <= window.to,
+      ),
+    [allRuns, window],
+  );
+  const contact = useMemo(
+    () =>
+      runs.flatMap((r) =>
+        r.gct_fade_pct != null
+          ? [{ date: r.activity_date, fade: r.gct_fade_pct }]
+          : [],
+      ),
+    [runs],
+  );
+  const options = useMemo(
+    () =>
+      runs.length > 0
+        ? {
+            fade: fadeOption(runs, window),
+            contact: contactOption(contact, window),
+          }
+        : null,
+    [runs, contact, window],
+  );
+  const latest = runs[runs.length - 1];
+  if (options == null || latest == null) {
+    return <BlockEmpty message="この期間に10km以上のランがありません" />;
   }
+  const judged = runs.filter((r) => !isReference(r));
+  const faded = judged.filter((r) => r.decoupling_pct > FADE_LINE_PCT).length;
   return (
     <div className="flex flex-col gap-3">
-      <p className={BLOCK_SUMMARY_CLASS}>
-        {durabilitySummaryLine(data)}
-        {" · "}
-        <span className={directionMeta.className}>
-          心拍 {directionMeta.label}
-        </span>
-        {" / "}
-        <span className={formDirectionMeta.className}>
-          フォーム {formDirectionMeta.label}
-        </span>
-      </p>
-      <EChart
-        option={option}
-        ariaLabel="ロングランのデカップリング・GCT失速推移グラフ"
-        height={CHART_HEIGHT}
+      <BlockLead>
+        直近の長いラン（{shortDay(latest.activity_date)}・
+        {latest.distance_km.toFixed(1)}km）は{" "}
+        <strong className="text-ink">
+          {formatSigned(latest.decoupling_pct)}%
+        </strong>{" "}
+        {isReference(latest)
+          ? "です（平均心拍が低いので参考値です）。"
+          : latest.decoupling_pct > FADE_LINE_PCT
+            ? "で、後半に落ちています。"
+            : "で、最後まで保てています。"}
+        {judged.length > 0 &&
+          `参考を除く ${judged.length}本のうち、${FADE_LINE_PCT}%を超えたのは ${faded}本です。`}
+      </BlockLead>
+      <ChartKey
+        items={[
+          { mark: "dot", color: INK_COLOR, label: "保てた" },
+          { mark: "dot", color: THRESHOLD_LINE.warn, label: "5%超" },
+          {
+            mark: "ring",
+            color: INK_COLOR,
+            label: `平均心拍${REFERENCE_HR}未満（参考）`,
+          },
+        ]}
       />
+      <EChart
+        option={options.fade}
+        ariaLabel="長いランの後半の落ちのグラフ"
+        height={230}
+      />
+      <BlockNote>
+        円の大きさは距離です。下にあるほど、後半に心拍のわりにペースが落ちています。点線は目安の5%です。
+      </BlockNote>
+      {contact.length > 0 && (
+        <Disclosure title="接地時間の変化を見る" lazy>
+          <div className="flex flex-col gap-3">
+            <EChart
+              option={options.contact}
+              ariaLabel="長いランの後半の接地時間の変化のグラフ"
+              height={180}
+            />
+            <BlockNote>
+              後半の接地時間が、前半より何%長くなったかです。上にあるほど、後半に足が地面に長く着いています。
+            </BlockNote>
+          </div>
+        </Disclosure>
+      )}
     </div>
   );
 }

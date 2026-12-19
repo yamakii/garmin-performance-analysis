@@ -279,7 +279,7 @@ def test_trends_response_contract(trends_db_path: Any) -> None:
     for point in phys["vo2max"]:
         _assert_keys_present(point, {"date", "value"}, "Vo2MaxPoint")
 
-    # form: list of {date, overall_score, gct_delta, vo_delta, vr_delta}
+    # form: list of {date, overall_score, gct_delta, vo_delta, vr_delta, dynamics_source}
     form = client.get("/api/trends/form")
     assert form.status_code == 200
     form_rows = form.json()
@@ -287,31 +287,34 @@ def test_trends_response_contract(trends_db_path: Any) -> None:
     for row in form_rows:
         _assert_keys_present(
             row,
-            {"date", "overall_score", "gct_delta", "vo_delta", "vr_delta"},
+            {
+                "date",
+                "overall_score",
+                "gct_delta",
+                "vo_delta",
+                "vr_delta",
+                "dynamics_source",
+            },
             "FormTrendRow",
         )
         assert isinstance(row["date"], str)
 
-    # efficiency: list with date + zone distribution
-    efficiency = client.get("/api/trends/efficiency")
-    assert efficiency.status_code == 200
-    eff_rows = efficiency.json()
-    assert isinstance(eff_rows, list) and eff_rows
-    for row in eff_rows:
-        _assert_keys_present(
-            row,
-            {
-                "date",
-                "aerobic_efficiency",
-                "primary_zone",
-                "zone1_percentage",
-                "zone2_percentage",
-                "zone3_percentage",
-                "zone4_percentage",
-                "zone5_percentage",
-            },
-            "EfficiencyTrendRow",
-        )
+    # easy-pace: one pace per easy run
+    easy_pace = client.get("/api/trends/easy-pace")
+    assert easy_pace.status_code == 200
+    easy_rows = easy_pace.json()
+    assert isinstance(easy_rows, list) and easy_rows
+    for row in easy_rows:
+        _assert_keys_present(row, {"date", "pace_at_hr140"}, "EasyPacePoint")
+
+    # intensity: five zone totals per month
+    intensity = client.get("/api/trends/intensity")
+    assert intensity.status_code == 200
+    intensity_rows = intensity.json()
+    assert isinstance(intensity_rows, list) and intensity_rows
+    for row in intensity_rows:
+        _assert_keys_present(row, {"month", "zone_seconds"}, "IntensityMonth")
+        assert len(row["zone_seconds"]) == 5
 
 
 @pytest.mark.integration

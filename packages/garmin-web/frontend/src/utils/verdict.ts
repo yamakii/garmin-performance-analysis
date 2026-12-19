@@ -176,80 +176,66 @@ export function todayActivities(
 }
 
 /**
- * The objective numbers the performance verdict rests on (Morning Brief P3b,
- * #1121). All of them are optional: a fresh database, a missing body-weight
- * series or a runner with no long runs each leave one blank, and the verdict
- * has to survive that instead of inventing a direction.
+ * The two moves the performance verdict rests on (#1121, #1771). Either can be
+ * missing: a fresh database or a month without easy runs leaves one blank, and
+ * the verdict has to survive that instead of inventing a direction.
  */
 export interface PerformanceKpis {
-  /** Latest real-run derived VDOT. */
-  objectiveVdot: number | null;
-  /** Its change against the reading of four weeks ago. */
+  /** Real-run derived VDOT against the reading of four weeks ago. */
   vdotDelta4w: number | null;
-  /** Latest easy-run efficiency factor (speed per heartbeat). */
-  ef: number | null;
-  /** Its change against four weeks ago, in percent. */
-  efDeltaPct4w: number | null;
-  /** Latest long-run HR decoupling, in percent. */
-  decouplingPct: number | null;
+  /**
+   * Pace at the same heart rate, the last four weeks' median against the four
+   * before, in percent. Positive is faster.
+   */
+  easyPaceDeltaPct4w: number | null;
 }
 
 /**
  * Smallest move that counts as a direction rather than noise: a VDOT point is
- * worth roughly 6 s/km, and EF wanders a percent or two between two easy runs
- * of the same shape.
+ * worth roughly 6 s/km, and the pace at one heart rate wanders a percent or two
+ * between two months of the same training.
  */
 const VDOT_MOVE = 0.3;
-const EF_MOVE_PCT = 2;
+const EASY_PACE_MOVE_PCT = 2;
+
+type Move = "up" | "down" | "flat" | null;
+
+function moveOf(delta: number | null, threshold: number): Move {
+  if (delta == null) {
+    return null;
+  }
+  return delta > threshold ? "up" : delta < -threshold ? "down" : "flat";
+}
 
 /**
- * The qualitative half of the performance verdict.
- *
- * It says which way the two measures moved and nothing more: the numbers behind
- * it are already in the VitalsRow directly beneath the line (`Performance.tsx`
- * `vitalsItems`), so spelling them out here printed the same three figures
- * twice and pushed the line to three rows at 40px (#1190).
- *
- * "有意な" is the page's own threshold (VDOT_MOVE / EF_MOVE_PCT), not a
- * statistical claim.
+ * The qualitative half of the performance verdict: which measure moved, in the
+ * words the two blocks below use. The numbers are already in the VitalsRow
+ * directly beneath the line, so they are not repeated here (#1190).
  */
 function performanceRest(
-  vdotDelta4w: number | null,
-  efDeltaPct4w: number | null,
+  vdot: Move,
+  easyPace: Move,
   narration: TrendNarration | null,
 ): string {
-  const vdotUp = vdotDelta4w != null && vdotDelta4w > VDOT_MOVE;
-  const vdotDown = vdotDelta4w != null && vdotDelta4w < -VDOT_MOVE;
-  const efUp = efDeltaPct4w != null && efDeltaPct4w > EF_MOVE_PCT;
-  const efDown = efDeltaPct4w != null && efDeltaPct4w < -EF_MOVE_PCT;
-
-  if (vdotDelta4w == null && efDeltaPct4w == null) {
+  if (vdot == null && easyPace == null) {
     return narration != null ? "判断材料が不足。" : "データがまだありません。";
   }
-  if (vdotUp && efUp) {
-    return "VDOT・EF ともに 4 週で上昇。";
+  const moved = (move: Move) => move === "up" || move === "down";
+  if (moved(vdot) && moved(easyPace)) {
+    if (vdot !== easyPace) {
+      return "VDOTと、同じ心拍でのペースの向きが不一致。";
+    }
+    return vdot === "up"
+      ? "VDOTも、同じ心拍でのペースも上昇。"
+      : "VDOTも、同じ心拍でのペースも低下。";
   }
-  if (vdotDown && efDown) {
-    return "VDOT・EF ともに 4 週で低下。";
+  if (moved(easyPace)) {
+    return `同じ心拍で走れるペースが${easyPace === "up" ? "上がって" : "下がって"}いる。`;
   }
-  // One measure moved while the other held: name the one that did.
-  if (vdotUp && !efDown) {
-    return "客観VDOT が 4 週で上昇。";
+  if (moved(vdot)) {
+    return `実走のVDOTが${vdot === "up" ? "上がって" : "下がって"}いる。`;
   }
-  if (vdotDown && !efUp) {
-    return "客観VDOT が 4 週で低下。";
-  }
-  if (efUp && !vdotDown) {
-    return "EF が 4 週で上昇。";
-  }
-  if (efDown && !vdotUp) {
-    return "EF が 4 週で低下。";
-  }
-  // Both moved, in opposite directions — the disagreement is the finding.
-  if (vdotUp || vdotDown || efUp || efDown) {
-    return "VDOT と EF の向きが不一致。";
-  }
-  return "4 週で有意な変化なし。";
+  return "4週で大きな変化なし。";
 }
 
 /**
@@ -262,22 +248,20 @@ function performanceRest(
  * "this page has nothing at all" (データがまだありません), which are different
  * problems for the reader.
  *
- * Mixed signals (VDOT up while EF falls, or the reverse) read as 停滞: the two
- * measures disagree, so the honest answer is that nothing is established.
+ * Mixed signals read as 停滞: the two measures disagree, so the honest answer
+ * is that nothing is established.
  */
 export function performanceVerdict(
   narration: TrendNarration | null,
   kpis: PerformanceKpis,
 ): Verdict {
-  const { vdotDelta4w, efDeltaPct4w } = kpis;
-  const improving =
-    (vdotDelta4w != null && vdotDelta4w > VDOT_MOVE) ||
-    (efDeltaPct4w != null && efDeltaPct4w > EF_MOVE_PCT);
-  const declining =
-    (vdotDelta4w != null && vdotDelta4w < -VDOT_MOVE) ||
-    (efDeltaPct4w != null && efDeltaPct4w < -EF_MOVE_PCT);
-
-  const rest = performanceRest(vdotDelta4w, efDeltaPct4w, narration);
+  const moves = [
+    moveOf(kpis.vdotDelta4w, VDOT_MOVE),
+    moveOf(kpis.easyPaceDeltaPct4w, EASY_PACE_MOVE_PCT),
+  ];
+  const improving = moves.includes("up");
+  const declining = moves.includes("down");
+  const rest = performanceRest(moves[0], moves[1], narration);
 
   if (improving && !declining) {
     return { verdict: "速くなっている。", tone: "neutral", rest };

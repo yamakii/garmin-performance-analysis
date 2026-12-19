@@ -31,17 +31,21 @@ export interface FormTrendPoint {
   gct_delta: number | null;
   vo_delta: number | null;
   vr_delta: number | null;
+  /** The sensor the run was measured with; the two read differently. */
+  dynamics_source: "pod" | "wrist" | null;
 }
 
-export interface EfficiencyTrendPoint {
+/** One easy run, as the pace it would have had at 140 bpm (s/km). */
+export interface EasyPacePoint {
   date: string;
-  aerobic_efficiency: string | null;
-  primary_zone: string | null;
-  zone1_percentage: number | null;
-  zone2_percentage: number | null;
-  zone3_percentage: number | null;
-  zone4_percentage: number | null;
-  zone5_percentage: number | null;
+  pace_at_hr140: number;
+}
+
+/** Running seconds per HR zone over one month: Z1 and below, then Z2..Z5. */
+export interface IntensityMonth {
+  /** "YYYY-MM" */
+  month: string;
+  zone_seconds: number[];
 }
 
 export interface HeatAdjustedPoint {
@@ -130,8 +134,12 @@ export function fetchFormTrend(): Promise<FormTrendPoint[]> {
   return fetchJson("/api/trends/form");
 }
 
-export function fetchEfficiencyTrend(): Promise<EfficiencyTrendPoint[]> {
-  return fetchJson("/api/trends/efficiency");
+export function fetchEasyPaceTrend(): Promise<EasyPacePoint[]> {
+  return fetchJson("/api/trends/easy-pace");
+}
+
+export function fetchIntensityTrend(): Promise<IntensityMonth[]> {
+  return fetchJson("/api/trends/intensity");
 }
 
 export function fetchHeatAdjustedTrend(

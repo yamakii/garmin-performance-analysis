@@ -1,4 +1,4 @@
-import { useQuery, type UseQueryResult } from "@tanstack/react-query";
+import { keepPreviousData, useQuery, type UseQueryResult } from "@tanstack/react-query";
 import {
   fetchActivities,
   fetchActivityDetail,
@@ -30,19 +30,21 @@ import { fetchDurabilityTrend } from "./durability";
 import { fetchTrainingLoad } from "./training_load";
 import {
   fetchCriticalSpeed,
-  fetchEfficiencyTrend,
+  fetchEasyPaceTrend,
   fetchFormTrend,
   fetchHeatAdjustedTrend,
+  fetchIntensityTrend,
   fetchObjectiveFitnessTrend,
   fetchPhysiologyTrend,
   fetchTrendNarration,
   fetchTrendNarrationVersions,
   fetchVolumeTrend,
   type CriticalSpeedPoint,
-  type EfficiencyTrendPoint,
+  type EasyPacePoint,
   type FormTrendPoint,
   type Granularity,
   type HeatAdjustedTrend,
+  type IntensityMonth,
   type ObjectiveFitnessTrend,
   type PhysiologyTrend,
   type TrendNarration,
@@ -322,13 +324,17 @@ export function useFormTrend(): UseQueryResult<FormTrendPoint[], Error> {
   });
 }
 
-export function useEfficiencyTrend(): UseQueryResult<
-  EfficiencyTrendPoint[],
-  Error
-> {
+export function useEasyPaceTrend(): UseQueryResult<EasyPacePoint[], Error> {
   return useQuery({
-    queryKey: ["efficiencyTrend"],
-    queryFn: () => fetchEfficiencyTrend(),
+    queryKey: ["easyPaceTrend"],
+    queryFn: () => fetchEasyPaceTrend(),
+  });
+}
+
+export function useIntensityTrend(): UseQueryResult<IntensityMonth[], Error> {
+  return useQuery({
+    queryKey: ["intensityTrend"],
+    queryFn: () => fetchIntensityTrend(),
   });
 }
 
@@ -373,6 +379,8 @@ export function useDurabilityTrend(
   return useQuery({
     queryKey: ["durabilityTrend", lookbackDays],
     queryFn: () => fetchDurabilityTrend(lookbackDays),
+    // A longer window replaces the shorter one in place, without a blank.
+    placeholderData: keepPreviousData,
   });
 }
 

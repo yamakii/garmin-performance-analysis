@@ -15,13 +15,13 @@ const DATA: CriticalSpeedPoint[] = [
 ];
 
 describe("CriticalSpeedPanel", () => {
-  it("test_critical_speed_panel_shows_label_and_r2", () => {
+  it("test_critical_speed_panel_shows_caveat_and_r2", () => {
     render(<CriticalSpeedPanel data={DATA} />);
 
-    // threshold-anchored caveat is shown.
-    expect(
-      screen.getByText(/threshold-anchored/),
-    ).toBeInTheDocument();
+    // What the fit cannot say is stated in the page's language, not as the
+    // model's own label.
+    expect(screen.getByText(/短い全力走が無いので/)).toBeInTheDocument();
+    expect(screen.queryByText(/threshold-anchored/)).not.toBeInTheDocument();
     // R^2 and CS pace are surfaced.
     expect(screen.getByText("0.9998")).toBeInTheDocument();
     expect(screen.getByText("5:53/km")).toBeInTheDocument();
@@ -36,6 +36,6 @@ describe("CriticalSpeedPanel", () => {
 
     // No crash; empty state shown and the caveat still rendered.
     expect(screen.getByText("データがありません")).toBeInTheDocument();
-    expect(screen.getByText(/threshold-anchored/)).toBeInTheDocument();
+    expect(screen.getByText(/短い全力走が無いので/)).toBeInTheDocument();
   });
 });

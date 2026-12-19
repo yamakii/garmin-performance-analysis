@@ -2,13 +2,14 @@ import type { JSX } from "react";
 
 /** One entry of a chart key: the mark as it is drawn, and what it stands for. */
 export interface ChartKeyItem {
-  mark: "dot" | "line" | "bar" | "band";
+  mark: "dot" | "ring" | "line" | "bar" | "band";
   color: string;
   label: string;
 }
 
 const MARK_CLASS: Record<ChartKeyItem["mark"], string> = {
   dot: "h-2 w-2 rounded-[50%]",
+  ring: "h-2 w-2 rounded-[50%] border-[1.5px]",
   line: "h-0.5 w-4",
   bar: "h-3 w-3",
   band: "h-3 w-4",
@@ -31,7 +32,11 @@ export default function ChartKey({
           <span
             aria-hidden="true"
             className={`inline-block shrink-0 ${MARK_CLASS[item.mark]}`}
-            style={{ backgroundColor: item.color }}
+            style={
+              item.mark === "ring"
+                ? { borderColor: item.color }
+                : { backgroundColor: item.color }
+            }
           />
           {item.label}
         </li>

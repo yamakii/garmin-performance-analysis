@@ -44,16 +44,23 @@ def get_physiology(request: Request) -> dict:
 
 @router.get("/form")
 def get_form(request: Request) -> list[dict]:
-    """Form evaluation score trend."""
+    """Form deviation trend, with the sensor behind each run."""
     with get_connection(_db_path(request)) as conn:
         return trends_queries.get_form_trend(conn)
 
 
-@router.get("/efficiency")
-def get_efficiency(request: Request) -> list[dict]:
-    """HR efficiency trend with zone distribution."""
+@router.get("/easy-pace")
+def get_easy_pace(request: Request) -> list[dict]:
+    """Pace of every easy run, scaled to a heart rate of 140 bpm."""
     with get_connection(_db_path(request)) as conn:
-        return trends_queries.get_efficiency_trend(conn)
+        return trends_queries.get_easy_pace_trend(conn)
+
+
+@router.get("/intensity")
+def get_intensity(request: Request) -> list[dict]:
+    """Seconds spent in each heart-rate zone per calendar month."""
+    with get_connection(_db_path(request)) as conn:
+        return trends_queries.get_intensity_trend(conn)
 
 
 @router.get("/heat-adjusted")

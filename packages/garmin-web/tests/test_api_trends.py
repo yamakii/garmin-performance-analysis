@@ -9,7 +9,8 @@ _ENDPOINTS = (
     "/api/trends/volume",
     "/api/trends/physiology",
     "/api/trends/form",
-    "/api/trends/efficiency",
+    "/api/trends/easy-pace",
+    "/api/trends/intensity",
 )
 
 
@@ -42,7 +43,8 @@ def test_api_trends_all_endpoints_200(trends_db_path, empty_trends_db_path):
     empty_client = TestClient(create_app(db_path=empty_trends_db_path))
     assert empty_client.get("/api/trends/volume").json() == []
     assert empty_client.get("/api/trends/form").json() == []
-    assert empty_client.get("/api/trends/efficiency").json() == []
+    assert empty_client.get("/api/trends/easy-pace").json() == []
+    assert empty_client.get("/api/trends/intensity").json() == []
     physiology = empty_client.get("/api/trends/physiology")
     assert physiology.status_code == 200
     assert physiology.json() == {"vo2max": [], "lactate_threshold": []}

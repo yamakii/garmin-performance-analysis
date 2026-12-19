@@ -114,6 +114,10 @@ _WEEK_BUCKET = (
 )
 
 
+# Heart rate every easy run's pace is scaled to, in bpm.
+_REFERENCE_HR = 140
+
+
 def _rows_to_dicts(result: duckdb.DuckDBPyConnection) -> list[dict]:
     """Convert a DuckDB result to a list of dicts keyed by column name."""
     columns = [desc[0] for desc in result.description]
@@ -208,7 +212,9 @@ def get_form_trend(conn: duckdb.DuckDBPyConnection) -> list[dict]:
     Returns:
         List of dicts sorted by date ascending, each with keys:
         date (str), overall_score (float), gct_delta (float, %),
-        vo_delta (float, cm), vr_delta (float, %).
+        vo_delta (float, cm), vr_delta (float, %), dynamics_source (str,
+        "pod" | "wrist", or None). The two sensors read differently, so their
+        deltas are not one series.
     """
     result = conn.execute("""
         SELECT
@@ -216,7 +222,8 @@ def get_form_trend(conn: duckdb.DuckDBPyConnection) -> list[dict]:
             f.overall_score,
             f.gct_delta_pct AS gct_delta,
             f.vo_delta_cm AS vo_delta,
-            f.vr_delta_pct AS vr_delta
+            f.vr_delta_pct AS vr_delta,
+            a.dynamics_source
         FROM form_evaluations f
         JOIN activities a USING (activity_id)
         ORDER BY a.activity_date
@@ -273,26 +280,83 @@ def get_heat_adjusted_trend(
     return result
 
 
-def get_efficiency_trend(conn: duckdb.DuckDBPyConnection) -> list[dict]:
-    """HR efficiency metrics joined with activity dates.
+def get_easy_pace_trend(conn: duckdb.DuckDBPyConnection) -> list[dict]:
+    """Pace of every easy run, scaled to a heart rate of 140 bpm.
+
+    The efficiency factor (speed per heartbeat) in a unit a runner reads: speed
+    is taken as proportional to heart rate, so the pace at 140 bpm is
+    ``pace * heart_rate / 140``. Easy runs are the ``aerobic_base`` ones, the
+    same selection as the weight-economy model.
 
     Returns:
         List of dicts sorted by date ascending, each with keys:
-        date (str), aerobic_efficiency (str rating), primary_zone (str),
-        zone1_percentage .. zone5_percentage (float).
+        date (str), pace_at_hr140 (float, seconds per km).
     """
-    result = conn.execute("""
+    result = conn.execute(
+        """
         SELECT
             CAST(a.activity_date AS VARCHAR) AS date,
-            h.aerobic_efficiency,
-            h.primary_zone,
-            h.zone1_percentage,
-            h.zone2_percentage,
-            h.zone3_percentage,
-            h.zone4_percentage,
-            h.zone5_percentage
-        FROM hr_efficiency h
-        JOIN activities a USING (activity_id)
-        ORDER BY a.activity_date
-    """)
+            ROUND(a.avg_pace_seconds_per_km * a.avg_heart_rate / ?, 1)
+                AS pace_at_hr140
+        FROM activities a
+        JOIN hr_efficiency h USING (activity_id)
+        WHERE h.training_type = 'aerobic_base'
+          AND a.avg_heart_rate > 0
+          AND a.avg_pace_seconds_per_km > 0
+        ORDER BY a.activity_date, a.activity_id
+    """,
+        [_REFERENCE_HR],
+    )
     return _rows_to_dicts(result)
+
+
+def get_intensity_trend(conn: duckdb.DuckDBPyConnection) -> list[dict]:
+    """Running time per heart-rate zone, summed per calendar month.
+
+    Seconds rather than the mean of the runs' percentages: a 30-minute interval
+    session and a three-hour long run are not the same amount of training.
+
+    Garmin's zones start at the bottom of Zone 1, so time below it (walking, an
+    easy start) is in no zone. It is the easiest time there is, and leaving it
+    out would make a walked long run look harder than it was: Zone 1 here is
+    the run's whole time less Zones 2-5.
+
+    Returns:
+        List of dicts sorted by month ascending, each with keys:
+        month (str, "YYYY-MM"), zone_seconds (list of 5 floats: Zone 1 and
+        below, then Zones 2..5). Runs without zone data are left out.
+    """
+    rows = conn.execute("""
+        WITH run_zones AS (
+            SELECT
+                activity_id,
+                SUM(time_in_zone_seconds) AS zoned,
+                SUM(time_in_zone_seconds) FILTER (zone_number = 2) AS z2,
+                SUM(time_in_zone_seconds) FILTER (zone_number = 3) AS z3,
+                SUM(time_in_zone_seconds) FILTER (zone_number = 4) AS z4,
+                SUM(time_in_zone_seconds) FILTER (zone_number = 5) AS z5
+            FROM heart_rate_zones
+            GROUP BY activity_id
+            HAVING zoned > 0
+        )
+        SELECT
+            STRFTIME(a.activity_date, '%Y-%m') AS month,
+            SUM(GREATEST(COALESCE(a.total_time_seconds, 0), r.zoned)),
+            COALESCE(SUM(r.z2), 0),
+            COALESCE(SUM(r.z3), 0),
+            COALESCE(SUM(r.z4), 0),
+            COALESCE(SUM(r.z5), 0)
+        FROM run_zones r
+        JOIN activities a USING (activity_id)
+        GROUP BY month
+        ORDER BY month
+    """).fetchall()
+    return [
+        {
+            "month": month,
+            "zone_seconds": [
+                round(float(seconds), 1) for seconds in (total - sum(upper), *upper)
+            ],
+        }
+        for month, total, *upper in rows
+    ]

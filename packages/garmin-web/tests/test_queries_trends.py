@@ -3,9 +3,10 @@
 import pytest
 
 from garmin_web.queries.trends import (
-    get_efficiency_trend,
+    get_easy_pace_trend,
     get_form_trend,
     get_heat_adjusted_trend,
+    get_intensity_trend,
     get_physiology_trend,
     get_volume_trend,
 )
@@ -150,24 +151,83 @@ def test_form_trend_joins_dates(trends_conn):
 
 
 @pytest.mark.unit
-def test_efficiency_trend_zone_percentages(trends_conn):
-    trends_conn.execute(
+def test_form_trend_names_the_sensor(trends_conn):
+    trends_conn.executemany(
         _INSERT_ACTIVITY,
-        (9000001141, "2025-10-06", "Run A", 10.0, 3600, 360.0, 140),
+        [
+            (9000001135, "2025-10-06", "Run A", 10.0, 3600, 360.0, 140),
+            (9000001136, "2025-10-09", "Run B", 5.0, 1800, 360.0, 145),
+        ],
     )
     trends_conn.execute(
-        "INSERT INTO hr_efficiency VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-        (9000001141, "Zone 2", "good", 10.0, 60.0, 20.0, 8.0, 2.0),
+        "UPDATE activities SET dynamics_source = "
+        "CASE activity_id WHEN 9000001135 THEN 'wrist' ELSE 'pod' END"
+    )
+    trends_conn.executemany(
+        "INSERT INTO form_evaluations VALUES (?, ?, ?, ?, ?, ?)",
+        [(1, 9000001135, 0.0, 0.0, 0.0, 4.0), (2, 9000001136, 0.0, 0.0, 0.0, 4.0)],
     )
 
-    result = get_efficiency_trend(trends_conn)
+    assert [p["dynamics_source"] for p in get_form_trend(trends_conn)] == [
+        "wrist",
+        "pod",
+    ]
 
-    assert len(result) == 1
-    point = result[0]
-    assert point["date"] == "2025-10-06"
-    assert point["zone2_percentage"] == pytest.approx(60.0)
-    assert point["primary_zone"] == "Zone 2"
-    assert point["aerobic_efficiency"] == "good"
+
+@pytest.mark.unit
+def test_easy_pace_trend_scales_to_hr140(trends_conn):
+    trends_conn.executemany(
+        _INSERT_ACTIVITY,
+        [
+            (9000001141, "2025-10-09", "Easy", 10.0, 4200, 420.0, 154),
+            (9000001142, "2025-10-06", "Easy", 10.0, 4200, 420.0, 140),
+            (9000001143, "2025-10-07", "Tempo", 10.0, 3300, 330.0, 165),
+            (9000001144, "2025-10-08", "Easy, no strap", 10.0, 4200, 420.0, None),
+        ],
+    )
+    trends_conn.executemany(
+        "INSERT INTO hr_efficiency (activity_id, training_type) VALUES (?, ?)",
+        [
+            (9000001141, "aerobic_base"),
+            (9000001142, "aerobic_base"),
+            (9000001143, "tempo"),
+            (9000001144, "aerobic_base"),
+        ],
+    )
+
+    assert get_easy_pace_trend(trends_conn) == [
+        {"date": "2025-10-06", "pace_at_hr140": pytest.approx(420.0)},
+        {"date": "2025-10-09", "pace_at_hr140": pytest.approx(462.0)},
+    ]
+
+
+@pytest.mark.unit
+def test_intensity_trend_sums_seconds_per_month(trends_conn):
+    trends_conn.executemany(
+        _INSERT_ACTIVITY,
+        [
+            (9000001151, "2025-11-01", "Run C", 5.0, 1800, 360.0, 140),
+            (9000001152, "2025-10-06", "Run A", 10.0, 3600, 360.0, 140),
+            (9000001153, "2025-10-20", "Run B", 10.0, 3600, 360.0, 140),
+        ],
+    )
+    trends_conn.executemany(
+        "INSERT INTO heart_rate_zones VALUES (?, ?, ?)",
+        [
+            (9000001151, 1, 1800.0),
+            (9000001152, 2, 3000.0),
+            (9000001152, 3, 600.0),
+            (9000001153, 2, 1000.0),
+            (9000001153, 5, None),
+        ],
+    )
+
+    # Run B ran 3600 s and only 1000 s of it is in a zone: the rest was below
+    # Zone 1, so it counts as the easiest time.
+    assert get_intensity_trend(trends_conn) == [
+        {"month": "2025-10", "zone_seconds": [2600.0, 4000.0, 600.0, 0.0, 0.0]},
+        {"month": "2025-11", "zone_seconds": [1800.0, 0.0, 0.0, 0.0, 0.0]},
+    ]
 
 
 @pytest.mark.integration
