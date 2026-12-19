@@ -53,6 +53,8 @@ import bisect
 from collections import deque
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from itertools import islice
+from operator import itemgetter
 from statistics import median
 from typing import Any, Literal
 
@@ -104,6 +106,18 @@ class Event:
     kind: EventKind
     start_s: float
     end_s: float
+
+
+@dataclass(frozen=True)
+class _Trace:
+    """One run's HR and moving speed as ``(t, value)``, ordered by time.
+
+    Reading a window out of it is a binary search. Filtering the samples again
+    for every event made one run report take over half a second (#1776).
+    """
+
+    hr: list[tuple[float, float]]
+    speed: list[tuple[float, float]]
 
 
 # --------------------------------------------------------------------------- #
@@ -246,7 +260,7 @@ def _flag_runs(
 
 
 def recovery_end(
-    samples: Sequence[Mapping[str, Any]],
+    samples: Sequence[Mapping[str, Any]] | _Trace,
     event: Event,
     next_event_start: float | None,
     *,
@@ -255,7 +269,8 @@ def recovery_end(
     """When heart rate has absorbed ``event``, read off the HR trace.
 
     Args:
-        samples: The run's time series.
+        samples: The run's time series, or its :class:`_Trace` when the caller
+            asks about many events of one run.
         event: The load change to recover from.
         next_event_start: Where the next event starts (its own window takes
             over there), or ``None`` for the last event.
@@ -276,25 +291,30 @@ def recovery_end(
     if limit <= event.end_s:
         return event.end_s
 
-    series = _hr_series(samples)
-    speeds = _speed_series(samples)
+    trace = _as_trace(samples)
+    series, speeds = trace.hr, trace.speed
     if baselines is None:
         baseline = _baseline(series, event.start_s)
         baseline_speed = _baseline(speeds, event.start_s)
     else:
         baseline, baseline_speed = baselines
-    after = [(t, hr) for t, hr in series if t >= event.end_s]
 
-    for index, (t, _hr) in enumerate(after):
+    for index in range(_first_at(series, event.end_s), len(series)):
+        t = series[index][0]
         if t >= limit:
             break
         if baseline is not None and _holds_near(
-            after, index, baseline, HR_RECOVERY_TOL_BPM, HR_RECOVERY_HOLD_S
+            series, index, baseline, HR_RECOVERY_TOL_BPM, HR_RECOVERY_HOLD_S
         ):
             return t
-        if _is_new_level(after, index, baseline, speeds, baseline_speed):
+        if _is_new_level(series, index, baseline, speeds, baseline_speed):
             return t
     return limit
+
+
+def _first_at(series: Sequence[tuple[float, float]], t: float) -> int:
+    """Index of the first ``(t, value)`` at or after ``t``."""
+    return bisect.bisect_left(series, t, key=itemgetter(0))
 
 
 def _baseline(
@@ -302,11 +322,9 @@ def _baseline(
 ) -> float | None:
     """Median value (HR or speed) from ``BASELINE_FROM_S`` to ``BASELINE_TO_S``
     before the event."""
-    values = [
-        hr
-        for t, hr in series
-        if event_start - BASELINE_FROM_S <= t <= event_start - BASELINE_TO_S
-    ]
+    first = _first_at(series, event_start - BASELINE_FROM_S)
+    last = bisect.bisect_right(series, event_start - BASELINE_TO_S, key=itemgetter(0))
+    values = [value for _t, value in series[first:last]]
     return float(median(values)) if values else None
 
 
@@ -322,7 +340,7 @@ def _window(
     start = series[index][0]
     values: list[float] = []
     last_t = start
-    for t, hr in series[index:]:
+    for t, hr in islice(series, index, None):
         if t >= start + span:
             return values
         values.append(hr)
@@ -371,7 +389,12 @@ def _is_new_level(
     if abs(shift) <= HR_RECOVERY_TOL_BPM:
         return False
     start = series[index][0]
-    window_speeds = [speed for t, speed in speeds if start <= t < start + HR_PLATEAU_S]
+    window_speeds = [
+        speed
+        for _t, speed in speeds[
+            _first_at(speeds, start) : _first_at(speeds, start + HR_PLATEAU_S)
+        ]
+    ]
     if not window_speeds:
         return False
     ratio = float(median(window_speeds)) / baseline_speed
@@ -394,17 +417,18 @@ def steady_mask(
     recovery lap is one excursion with one recovery.
     """
     spans = _merge(detect_events(samples, splits))
+    trace = _as_trace(samples)
     intervals: list[tuple[float, float]] = []
-    for span, baselines in zip(spans, event_baselines(samples, spans), strict=True):
+    for span, baselines in zip(spans, event_baselines(trace, spans), strict=True):
         index = len(intervals)
         next_start = spans[index + 1].start_s if index + 1 < len(spans) else None
-        end = recovery_end(samples, span, next_start, baselines=baselines)
+        end = recovery_end(trace, span, next_start, baselines=baselines)
         intervals.append((span.start_s, end))
     return _outside(samples, intervals)
 
 
 def event_baselines(
-    samples: Sequence[Mapping[str, Any]], spans: Sequence[Event]
+    trace: _Trace, spans: Sequence[Event]
 ) -> list[tuple[float | None, float | None]]:
     """The ``(hr, speed)`` each merged event has to recover to.
 
@@ -416,20 +440,19 @@ def event_baselines(
     event's baseline, so a chain of events recovers to the steady running
     before its first one.
     """
-    series = _hr_series(samples)
-    speeds = _speed_series(samples)
     result: list[tuple[float | None, float | None]] = []
     for index, span in enumerate(spans):
-        own = (_baseline(series, span.start_s), _baseline(speeds, span.start_s))
+        own = (
+            _baseline(trace.hr, span.start_s),
+            _baseline(trace.speed, span.start_s),
+        )
         if index == 0:
             result.append(own)
             continue
         previous = spans[index - 1]
         inherited = result[-1]
         # Recovery of the previous event, cut by this one if it had not ended.
-        previous_end = recovery_end(
-            samples, previous, span.start_s, baselines=inherited
-        )
+        previous_end = recovery_end(trace, previous, span.start_s, baselines=inherited)
         result.append(inherited if previous_end >= span.start_s else own)
     return result
 
@@ -673,6 +696,13 @@ def _weights(samples: Sequence[Mapping[str, Any]]) -> list[float]:
         else:
             weights.append(1.0)
     return weights
+
+
+def _as_trace(samples: Sequence[Mapping[str, Any]] | _Trace) -> _Trace:
+    """The run's ``(t, value)`` series, built once however many events it has."""
+    if isinstance(samples, _Trace):
+        return samples
+    return _Trace(hr=_hr_series(samples), speed=_speed_series(samples))
 
 
 def _hr_series(samples: Sequence[Mapping[str, Any]]) -> list[tuple[float, float]]:

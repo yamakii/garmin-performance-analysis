@@ -22,6 +22,16 @@ def get_run_report(
     )
 
 
+def get_run_headline(
+    conn: duckdb.DuckDBPyConnection, activity_id: int
+) -> dict[str, Any] | None:
+    """The report's headline alone, for the activity list (#1776)."""
+    return cast(
+        "dict[str, Any] | None",
+        GarminDBReader.from_connection(conn).get_run_headline(activity_id),
+    )
+
+
 def get_similar_run(
     conn: duckdb.DuckDBPyConnection, activity_id: int
 ) -> dict[str, Any] | None:
