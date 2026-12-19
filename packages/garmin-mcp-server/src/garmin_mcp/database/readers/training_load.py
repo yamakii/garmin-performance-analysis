@@ -264,10 +264,12 @@ class TrainingLoadReader(BaseDBReader):
         (``athlete_profile.week_start_day``; Monday by default). The most recent
         bucket runs from its week-start through ``end_date`` and is therefore a
         partial week when ``end_date`` is not the last day of the week. Older
-        buckets are full 7-day calendar weeks. For every week the ACWR is the
-        acute (that week's load) divided by the chronic weekly average computed
-        from the 28 days ending on that bucket's last day. The rolling ACWR
-        windows themselves (see :meth:`get_acwr`) are unchanged.
+        buckets are full 7-day calendar weeks. The ACWR of a week is the one
+        :meth:`get_acwr` gives on that bucket's last day: the 7 days ending there
+        over the weekly average of the 28 days ending there. For a full week
+        those 7 days are the week itself; for the partial one they reach back
+        into the week before, so a Wednesday is not read as undertraining.
+        ``load_km`` stays the calendar week's own distance.
 
         Each bucket also carries ``longest_run_sec``: that week's longest run
         (``max(total_time_seconds)``, ``None`` when the week has no run). It is
@@ -316,9 +318,13 @@ class TrainingLoadReader(BaseDBReader):
             # older buckets are full calendar weeks.
             bucket_end = min(bucket_start + timedelta(days=6), resolved_end)
             chronic_start = bucket_end - timedelta(days=27)
+            acute_start = bucket_end - timedelta(days=6)
 
-            acute_total = sum(
+            week_total = sum(
                 km for day, km in daily.items() if bucket_start <= day <= bucket_end
+            )
+            acute_total = sum(
+                km for day, km in daily.items() if acute_start <= day <= bucket_end
             )
             chronic_total = sum(
                 km for day, km in daily.items() if chronic_start <= day <= bucket_end
@@ -334,7 +340,7 @@ class TrainingLoadReader(BaseDBReader):
             weeks.append(
                 {
                     "week_start": bucket_start.strftime("%Y-%m-%d"),
-                    "load_km": round(acute_total, 2),
+                    "load_km": round(week_total, 2),
                     "acwr": round(acwr, 2) if acwr is not None else None,
                     # Per-week buckets carry the status only; the reason is
                     # the current snapshot's (get_acwr) to quote.

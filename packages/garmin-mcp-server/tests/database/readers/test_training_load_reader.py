@@ -7,6 +7,7 @@ metric is distance only, so these never depend on ``avg_heart_rate``.
 
 from __future__ import annotations
 
+from datetime import date, timedelta
 from pathlib import Path
 
 import duckdb
@@ -320,6 +321,56 @@ def test_load_trend_latest_bucket_is_partial_week(reader_db_path: Path) -> None:
     assert newest["week_start"] == "2026-06-22"  # Monday
     # Mon/Tue/Wed = 3 days * 5 km = 15 km (partial week, not a full 35 km).
     assert newest["load_km"] == 15.0
+
+
+@pytest.mark.integration
+def test_load_trend_partial_week_matches_get_acwr(reader_db_path: Path) -> None:
+    """Mid-week, the newest bucket's ACWR is the one get_acwr gives that day (#1759)."""
+    wednesday = "2026-06-24"
+    _seed_daily(
+        reader_db_path,
+        end_date=wednesday,
+        days=range(42),
+        first_id=9000,
+        distance_km=5.0,
+    )
+    reader = TrainingLoadReader(db_path=str(reader_db_path))
+
+    newest = reader.get_load_trend(lookback_weeks=2, end_date=wednesday)["weeks"][-1]
+    snapshot = reader.get_acwr(end_date=wednesday)
+
+    assert (newest["acwr"], newest["status"]) == (1.0, "optimal")
+    assert (snapshot["acwr"], snapshot["status"]) == (1.0, "optimal")
+    # The bar stays the calendar week so far: Monday to Wednesday.
+    assert newest["week_start"] == "2026-06-22"
+    assert newest["load_km"] == 15.0
+
+
+@pytest.mark.integration
+def test_load_trend_complete_weeks_unchanged(reader_db_path: Path) -> None:
+    """A finished week's ACWR is its load over the trailing 28 days' weekly mean."""
+    weekly_km = [20.0, 30.0, 40.0, 25.0, 45.0, 50.0, 30.0, 55.0]
+    first_monday = date(2026, 5, 4)
+    rows = [
+        _row(
+            9100 + 2 * week + run,
+            str(first_monday + timedelta(days=7 * week + offset)),
+            km * share,
+            150,
+        )
+        for week, km in enumerate(weekly_km)
+        for run, (offset, share) in enumerate([(1, 0.4), (6, 0.6)])
+    ]
+    _insert_activities(reader_db_path, rows)
+
+    weeks = TrainingLoadReader(db_path=str(reader_db_path)).get_load_trend(
+        lookback_weeks=8, end_date="2026-06-28"
+    )["weeks"]
+
+    assert [week["load_km"] for week in weeks] == weekly_km
+    for i, week in enumerate(weeks):
+        chronic_weekly = sum(weekly_km[max(0, i - 3) : i + 1]) / 4
+        assert week["acwr"] == pytest.approx(weekly_km[i] / chronic_weekly, abs=0.005)
 
 
 @pytest.mark.unit

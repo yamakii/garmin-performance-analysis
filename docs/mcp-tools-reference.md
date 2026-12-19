@@ -750,7 +750,7 @@ CLI: `garmin-db load trend`
 
 Remote: yes (served to cloud sessions, see remote-mcp.md)
 
-Get the weekly training-load and ACWR trend over the trailing lookback_weeks (default 12). Returns a weeks array (oldest to newest) with week_start, load_km (that week's total distance), acwr (null when there is no chronic baseline), and status. Distance-based and HR-independent.
+Get the weekly training-load and ACWR trend over the trailing lookback_weeks (default 12). Returns a weeks array (oldest to newest) with week_start, load_km (that week's total distance), acwr (null when there is no chronic baseline), and status. acwr is the one get_acwr gives on the week's last day, so in an unfinished week it covers the last 7 days, not load_km. Distance-based and HR-independent.
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
