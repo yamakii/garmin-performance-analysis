@@ -1,5 +1,5 @@
 import type { TrendNarration } from "../api/trends";
-import { sessionLabel, stridesSummary } from "./planLabels";
+import { purposeLabel, stridesSummary } from "./planLabels";
 import {
   RECOMMENDATION_LABELS,
   RECOVERY_STATE_LABELS,
@@ -55,7 +55,7 @@ function prescriptionText(prescription: Prescription): string {
   if (prescription.session_type === "rest") {
     return "今日は休養日。";
   }
-  const parts = [sessionLabel(prescription.session_type)];
+  const parts = [purposeLabel(prescription)];
   if (prescription.target_km != null) {
     parts.push(kmText(prescription.target_km));
   } else if (prescription.target_minutes != null) {

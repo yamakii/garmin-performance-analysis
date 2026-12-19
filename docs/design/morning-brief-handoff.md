@@ -157,14 +157,13 @@ QueryBoundary によるカード単位の失敗、URL に持つフィルタ)は�
 
 Layout: `flex flex-col gap-12`。
 1. **VerdictLine** — verdict = `RECOMMENDATION_LABELS[recommendation]` + 「。」、rest = 当日処方から
-   `今日は{sessionLabel} {target_km}km、心拍 {hr_high} 以下。`(処方なし → `今日の処方はありません。`)。
+   `今日は{purposeLabel} {target_km}km、心拍 {hr_high} 以下。`(処方なし → `今日の処方はありません。`)。
    tone: rest → bad, easy → warn, それ以外 neutral。lead = `reasons[0]`、基準外メトリクスがあれば
    `<span class="text-status-warn font-bold">` で強調。actions: 主ボタン「今日のメニュー詳細」(`px-4 py-2.5 bg-ink text-paper text-sm font-bold rounded-sm`、`/plan` へ)と mono リンク「判定の根拠 → コンディション」(`/condition`)。
 2. **VitalsRow** 4 セル: HRV 夜間(`latest_ms` ms、note `基準内 · {lo}–{hi}` / 基準外は warn `+{delta} · 上振れ {days}日目`)、安静時心拍(`median_7d`)、睡眠 / 準備度(`74 / 68` を `/` mono 13 muted 区切り、note 睡眠時間)、負荷 ACWR(note `{status label} · 週 {load_km}km`)。各セルは `/condition#recovery` 等へリンク。**Hero のチップと SnapshotTiles は削除**(重複排除)。
-3. **今週** — 見出し `今週` + mono note `MM/DD – MM/DD · {phase} {n}/{total}週 · 計画 {km}km`、右に「月間計画 →」。
-   **WeekStrip**: `grid grid-cols-7 border-t border-ink border-l border-hairline`、各セル `border-r border-b border-hairline p-3 min-h-[118px] flex flex-col gap-1.5`。
-   日付 mono 12 muted(今日は accent 600 + `TODAY` 10px tracking)。セッション名 14 bold、目標 mono 12。
-   状態: 今日 `bg-accent-tint`、休養指示/代替 `bg-warn-tint` + 文字 status-warn、休養日は名前を muted 400。
+3. **今週** — 見出し `今週` + mono note `MM/DD – MM/DD · {phase} {n}/{total}週 · 走った {km}km`（計画 km は時間で処方した日が 0km になるので出さない）、右に「月間計画 →」。
+   **WeekStrip**: Plan と同じ部品で描く。`md` 未満は **WeekList**（見出しなし、1 日 1 行）、`md` 以上は曜日の行と **DayCell** 7 つ。横スクロールなし。隣の月の日も薄くしない。
+   休養と代替に注意色は使わない（どちらも問題ではないため）。
    下に **CoachNote**(`recommendations[0]`、source = `/weekly-reviews/:weekStart`)。
 4. **進捗** 2 列 `grid md:grid-cols-2 gap-8 border-t border-hairline pt-6`。左: レース(`pickFeaturedRace` 維持)—mono 12 `{race_name} · {priority}`、数字 mono 44 + 「日」15 bold、mono 13 `予測 … · 目標 … · {gap}`。右(`border-l border-hairline pl-8`): 前回のラン 1 本のみ — mono 12 `前回 · MM/DD DDD · {name}`、距離 mono 44 + km、`{pace}/km · {hr}bpm`、`評価 {stars} — {summary lead}` + 「すべてのラン →」。**RecentRuns の 5 行リストは廃止。**
 
@@ -225,7 +224,7 @@ Layout: `flex flex-col gap-12`。
 - `stagger-in` アニメーションは削除(`index.css` から `@keyframes stagger-rise` を除去)。`prefers-reduced-motion` 配慮不要になる。
 - Loading: `CardSkeleton`(罫線 + 「——」)。Error: `bg-bad-tint border border-bad-line text-status-bad rounded-md px-4 py-3 text-sm` + 副ボタン「再試行」。
 - 空状態: `EmptyState`(text-sm muted + mono CLI コマンド)。
-- レスポンシブ: `md` 未満で VitalsRow は 2 列、SectionBlock は 1 列(ラベルが上)、Goal の A/B は縦積み、WeekStrip は横スクロール許容。
+- レスポンシブ: `md` 未満で VitalsRow は 2 列、SectionBlock は 1 列(ラベルが上)、Goal の A/B は縦積み、WeekStrip は 1 日 1 行。
 - スマホ（#1761 で対象に追加）: 横スクロールで読ませる表は、`md` 未満で縦の並びに組み替える。ナビゲーションやカレンダーなど、押して移動するものは高さ 44px 以上（文中のリンクは除く）。
 - 色の意味（#1761）: 注意色（warn）は、体の状態や記録が注意を求めているときだけ。休養日・内容の変更・やらなかった練習には使わない。練習の種別は、ロング = `accent` / `accent-tint`、ポイント練 = `quality` #6a4fb3 / `quality-tint` #ece7f4、レース = `ink` の塗り、その他 = 塗りなし。
 

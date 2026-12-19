@@ -108,7 +108,7 @@ function EntryRow({
 }
 
 /**
- * This week, one day per line — the plan page's first block on a phone (#1761).
+ * This week, one day per line — how a phone shows it on Plan and Home (#1761).
  *
  * The month grid needs seven columns of text, which a phone does not have, so
  * the week being lived gets the width instead. This is also where a rest day
@@ -118,23 +118,28 @@ export default function WeekList({
   week,
   weekStartDay,
   todayIso,
+  heading = true,
 }: {
   week: PlanWeek;
   weekStartDay: number;
   todayIso: string;
+  /** False where the page already heads the block with 今週. */
+  heading?: boolean;
 }): JSX.Element {
   const weekdays = weekdayLabels(weekStartDay);
   const km = distanceRun(week.days);
   return (
     <section className="flex flex-col gap-2">
-      <div className="flex items-baseline justify-between gap-2">
-        <h2 className="text-lg font-bold">
-          今週 {shortDate(week.week_start)}〜{shortDate(week.week_end)}
-        </h2>
-        {km > 0 && (
-          <span className="font-mono text-[13px] text-ink-muted">{km.toFixed(1)}km</span>
-        )}
-      </div>
+      {heading && (
+        <div className="flex items-baseline justify-between gap-2">
+          <h2 className="text-lg font-bold">
+            今週 {shortDate(week.week_start)}〜{shortDate(week.week_end)}
+          </h2>
+          {km > 0 && (
+            <span className="font-mono text-[13px] text-ink-muted">{km.toFixed(1)}km</span>
+          )}
+        </div>
+      )}
       <ul className="border-t border-ink">
         {week.days.map((day, index) => {
           const entries = dayEntries(
