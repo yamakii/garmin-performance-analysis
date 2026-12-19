@@ -1,0 +1,261 @@
+import type {
+  LadderStep,
+  PlanActivity,
+  PlanDay,
+  PlanWeek,
+  Prescription,
+} from "../types";
+import { purposeLabel, targetSummary } from "./planLabels";
+
+/**
+ * One plan day as the lines to draw (#1761).
+ *
+ * The month grid, the phone's week list and its small month all answer "what
+ * was this day, and what became of it", so the pairing of prescriptions with
+ * recorded runs lives here once and the components only lay it out.
+ */
+
+/** What a session is, which is what its colour says. */
+export type SessionKind = "easy" | "long" | "quality" | "race" | "other";
+
+const LONG_TYPES = new Set(["long", "long_run"]);
+const QUALITY_TYPES = new Set(["tempo", "threshold", "interval", "repetition"]);
+const QUALITY_PURPOSES = new Set(["intervals", "progression", "fartlek"]);
+/** Rows that ask for something other than a run. */
+const NON_RUN_TYPES = new Set(["rest", "strength", "cross"]);
+
+export function isRun(prescription: Prescription): boolean {
+  return !NON_RUN_TYPES.has(prescription.session_type);
+}
+
+export function sessionKind(prescription: Prescription): SessionKind {
+  const { session_type: type, purpose } = prescription;
+  if (!isRun(prescription)) {
+    return "other";
+  }
+  if (type === "race" || purpose === "race") {
+    return "race";
+  }
+  if (LONG_TYPES.has(type)) {
+    return "long";
+  }
+  if (
+    QUALITY_TYPES.has(type) ||
+    (purpose != null && QUALITY_PURPOSES.has(purpose))
+  ) {
+    return "quality";
+  }
+  return "easy";
+}
+
+/** How a prescribed run came out. */
+export type Outcome = "done" | "replaced" | "skipped" | "pending";
+
+export interface PlannedRun {
+  prescription: Prescription;
+  activity: PlanActivity | null;
+  outcome: Outcome;
+}
+
+/**
+ * The day's runs paired, in order, with what was recorded.
+ *
+ * A recorded run counts as done even while the row still says 予定: the status
+ * is settled by a later review, the run is already a fact.
+ */
+export function plannedRuns(day: PlanDay): PlannedRun[] {
+  return day.prescriptions.filter(isRun).map((prescription, index) => {
+    const activity = day.activities[index] ?? null;
+    const status = prescription.status;
+    const outcome: Outcome =
+      status === "done" || status === "replaced" || status === "skipped"
+        ? status
+        : activity != null
+          ? "done"
+          : "pending";
+    return { prescription, activity, outcome };
+  });
+}
+
+/** True once the run happened, as prescribed or in another form. */
+export function wasRun({ outcome, activity }: PlannedRun): boolean {
+  return outcome === "done" || (outcome === "replaced" && activity != null);
+}
+
+export interface DayEntry {
+  key: string;
+  kind: SessionKind;
+  name: string;
+  /** The recorded run; null while there is none. */
+  activity: PlanActivity | null;
+  /** "30km" — what was asked, stated only while nothing was run. */
+  target: string;
+  hrCeiling: number | null;
+  /** "MPロング 17km" — the original session of a replaced one. */
+  changedFrom: string | null;
+  skipped: boolean;
+  rest: boolean;
+  /** Why the day is a rest day. */
+  reason: string | null;
+}
+
+const BLANK: Omit<DayEntry, "key" | "kind" | "name"> = {
+  activity: null,
+  target: "",
+  hrCeiling: null,
+  changedFrom: null,
+  skipped: false,
+  rest: false,
+  reason: null,
+};
+
+/** The target without its heart-rate cap, which the caller words itself. */
+function amount(target: Parameters<typeof targetSummary>[0]): string {
+  return targetSummary({ ...target, hr_high: null, hr_ceiling: null });
+}
+
+/** Everything the day has to say, runs first. */
+export function dayEntries(
+  day: PlanDay,
+  ladderStep: LadderStep | null = null,
+): DayEntry[] {
+  const runs = plannedRuns(day);
+  const entries: DayEntry[] = runs.map(({ prescription, activity, outcome }) => {
+    const name = purposeLabel(prescription);
+    const asked = amount(prescription);
+    const key = `p${prescription.prescription_id}`;
+    if (outcome === "replaced") {
+      return {
+        ...BLANK,
+        key,
+        kind: "other",
+        name: "代替",
+        activity,
+        changedFrom: [name, asked].filter((part) => part !== "").join(" "),
+      };
+    }
+    return {
+      ...BLANK,
+      key,
+      kind: sessionKind(prescription),
+      name,
+      activity: outcome === "skipped" ? null : activity,
+      target: asked,
+      hrCeiling: prescription.hr_high,
+      skipped: outcome === "skipped",
+    };
+  });
+
+  // Recorded without a prescription, or beside one that was written off.
+  const shown = new Set(entries.map((entry) => entry.activity?.activity_id));
+  for (const activity of day.activities) {
+    if (!shown.has(activity.activity_id)) {
+      entries.push({
+        ...BLANK,
+        key: `a${activity.activity_id}`,
+        kind: "easy",
+        name: "ラン",
+        activity,
+      });
+    }
+  }
+
+  for (const prescription of day.prescriptions.filter((row) => !isRun(row))) {
+    const rest = prescription.session_type === "rest";
+    entries.push({
+      ...BLANK,
+      key: `p${prescription.prescription_id}`,
+      kind: "other",
+      name: purposeLabel(prescription),
+      target: rest ? "" : amount(prescription),
+      skipped: prescription.status === "skipped",
+      rest,
+      reason: rest ? (prescription.rationale ?? null) : null,
+    });
+  }
+
+  if (entries.length === 0 && ladderStep != null) {
+    const target = amount(ladderStep);
+    if (target !== "") {
+      entries.push({
+        ...BLANK,
+        key: "ladder",
+        kind: "long",
+        name: "ロング",
+        target,
+        hrCeiling: ladderStep.hr_ceiling ?? null,
+      });
+    }
+  }
+  return entries;
+}
+
+/**
+ * The ladder step a day still owes: only on the week's last day, only while it
+ * is ahead, and only until the week's long run is actually prescribed.
+ */
+export function ladderStepOn(
+  week: PlanWeek,
+  date: string,
+  todayIso: string,
+): LadderStep | null {
+  return date === week.week_end && date >= todayIso && !hasLongRun(week)
+    ? week.ladder_step
+    : null;
+}
+
+function hasLongRun(week: PlanWeek): boolean {
+  return week.days.some((day) =>
+    day.prescriptions.some((row) => sessionKind(row) === "long"),
+  );
+}
+
+export interface NextLong {
+  date: string;
+  target: string;
+  hrCeiling: number | null;
+}
+
+/**
+ * The next long run still ahead, prescribed or from the block's ladder.
+ *
+ * A week whose long run is behind the reader is finished with: its ladder step
+ * must not come back as "next" for the days that are left of it.
+ */
+export function nextLongRun(
+  weeks: PlanWeek[],
+  todayIso: string,
+): NextLong | null {
+  for (const week of weeks) {
+    for (const day of week.days) {
+      for (const { prescription, outcome } of plannedRuns(day)) {
+        const target = amount(prescription);
+        if (
+          day.date >= todayIso &&
+          outcome === "pending" &&
+          sessionKind(prescription) === "long" &&
+          target !== ""
+        ) {
+          return { date: day.date, target, hrCeiling: prescription.hr_high };
+        }
+      }
+    }
+    const step = ladderStepOn(week, week.week_end, todayIso);
+    if (step != null && amount(step) !== "") {
+      return {
+        date: week.week_end,
+        target: amount(step),
+        hrCeiling: step.hr_ceiling ?? null,
+      };
+    }
+  }
+  return null;
+}
+
+/** What was run in a set of days, in km, to one decimal. */
+export function distanceRun(days: PlanDay[]): number {
+  const km = days
+    .flatMap((day) => day.activities)
+    .reduce((sum, activity) => sum + (activity.total_distance_km ?? 0), 0);
+  return Math.round(km * 10) / 10;
+}

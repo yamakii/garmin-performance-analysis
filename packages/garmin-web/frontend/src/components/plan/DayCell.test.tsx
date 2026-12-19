@@ -1,171 +1,125 @@
 import { render, screen } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it } from "vitest";
-import type { PlanActivity, PlanDay, Prescription } from "../../types";
+import { day, row, run } from "../../test/planBuilders";
 import DayCell from "./DayCell";
 
-function prescription(overrides: Partial<Prescription> = {}): Prescription {
-  return {
-    prescription_id: 1,
-    session_type: "easy",
-    title: "イージー 8km",
-    target_km: 8,
-    target_minutes: null,
-    hr_high: 145,
-    status: "prescribed",
-    ...overrides,
-  };
-}
-
-const ACTIVITY: PlanActivity = {
-  activity_id: 9000000103,
-  activity_name: "ジョグ",
-  total_distance_km: 8.2,
-  avg_pace_seconds_per_km: 378.5,
-  avg_heart_rate: 141,
-};
-
-function day(overrides: Partial<PlanDay> = {}): PlanDay {
-  return {
-    date: "2026-09-15",
-    in_month: true,
-    prescriptions: [],
-    activities: [],
-    ...overrides,
-  };
-}
-
-/** The cell element itself, which carries the state's background. */
-function cell(): HTMLElement {
+function renderCell(props: Parameters<typeof DayCell>[0]): HTMLElement {
+  render(
+    <MemoryRouter>
+      <DayCell {...props} />
+    </MemoryRouter>,
+  );
   return screen.getByRole("cell");
 }
 
 describe("DayCell", () => {
-  it("test_day_cell_states", () => {
-    // Replaced: the original session is struck and the substitute follows it,
-    // both inside the 注意 tint.
-    const { rerender } = render(
-      <DayCell
-        day={day({
-          prescriptions: [prescription({ status: "replaced" })],
-          activities: [ACTIVITY],
-        })}
-      />,
-    );
-    expect(cell().className).toContain("bg-warn-tint");
-    expect(cell().querySelector("s")?.textContent).toBe("イージー 8km ≤145");
-    expect(screen.getByText("→ 8.2 · 6:19 · 141")).toBeInTheDocument();
+  it("test_day_cell_links_to_the_activity", () => {
+    const cell = renderCell({
+      day: day({
+        prescriptions: [row({ session_type: "long", status: "done" })],
+        activities: [run({ total_distance_km: 20 })],
+      }),
+    });
 
-    // Skipped: no badge, the name and its target are struck through.
-    rerender(
-      <DayCell day={day({ prescriptions: [prescription({ status: "skipped" })] })} />,
-    );
-    expect(screen.getByText("イージー").className).toContain("line-through");
-    expect(screen.getByText("8km ≤145").className).toContain("line-through");
-
-    // Outside the month the cell keeps its place but stops competing.
-    rerender(<DayCell day={day({ in_month: false })} />);
-    expect(cell().className).toContain("text-ink-faint");
-
-    // A week with no prescriptions still states the block's ladder target on
-    // its long-run column.
-    rerender(
-      <DayCell
-        day={day({ date: "2026-09-27" })}
-        ladderStep={{ week_start: "2026-09-21", target_km: 16, hr_ceiling: 150 }}
-      />,
-    );
-    expect(screen.getByText("ロング目標")).toBeInTheDocument();
-    expect(screen.getByText("16km ≤150")).toBeInTheDocument();
+    const link = screen.getByRole("link", { name: "9/15 ロング 20.0km の詳細" });
+    expect(link).toHaveAttribute("href", "/activities/9000000103");
+    // One run, so the whole cell opens it.
+    expect(link).toHaveClass("after:inset-0");
+    expect(link).toHaveTextContent("6:19/km141bpm");
+    expect(cell).toHaveClass("bg-accent-tint");
   });
 
-  it("states what was run under a bold name once the session is done", () => {
-    render(
-      <DayCell
-        day={day({
-          prescriptions: [prescription({ session_type: "long", status: "done" })],
-          activities: [ACTIVITY],
-        })}
-      />,
-    );
+  it("test_rest_day_is_quiet", () => {
+    const cell = renderCell({
+      day: day({
+        prescriptions: [
+          row({
+            session_type: "rest",
+            target_km: null,
+            hr_high: null,
+            rationale: "前日の疲れを抜く。",
+          }),
+        ],
+      }),
+    });
 
-    expect(screen.getByText("ロング").className).toContain("font-bold");
-    expect(screen.getByText("8.2 · 6:19 · 141")).toBeInTheDocument();
-    // The status is the presence of the actual row, not a badge.
-    expect(screen.queryByText("実施")).toBeNull();
+    expect(cell).toHaveTextContent(/^15休養$/);
+    expect(cell.outerHTML).not.toContain("warn");
   });
 
-  it("tints a rest directive and quotes its reason", () => {
-    render(
-      <DayCell
-        day={day({
-          prescriptions: [
-            prescription({
-              session_type: "rest",
-              target_km: null,
-              hr_high: null,
-              rationale: "HRV が2夜連続で基準割れ。",
-            }),
-          ],
-        })}
-      />,
-    );
+  it("names the original session of a changed one without a warning colour", () => {
+    const cell = renderCell({
+      day: day({
+        prescriptions: [
+          row({ session_type: "long", target_km: 17, status: "replaced" }),
+        ],
+        activities: [run()],
+      }),
+    });
 
-    expect(cell().className).toContain("bg-warn-tint");
-    expect(screen.getByText("休養").className).toContain("text-status-warn");
-    expect(screen.getByText("HRV が2夜連続で基準割れ。")).toBeInTheDocument();
+    expect(screen.getByText("代替")).toBeInTheDocument();
+    expect(screen.getByText("予定: ロング 17km")).toBeInTheDocument();
+    expect(cell.outerHTML).not.toContain("warn");
   });
 
-  it("shows strides add-on", () => {
-    // An easy run with strides states the add-on after its target (#1298).
-    render(
-      <DayCell
-        day={day({
-          prescriptions: [
-            prescription({
-              target_km: null,
-              target_minutes: 35,
-              strides: { reps: 4, run_seconds: 20, recovery_seconds: 60 },
-            }),
-          ],
-        })}
-      />,
-    );
+  it("strikes a session that was not done and says so", () => {
+    const cell = renderCell({
+      day: day({ prescriptions: [row({ status: "skipped" })] }),
+    });
 
-    expect(cell()).toHaveTextContent("流し4本");
-    expect(screen.getByText("35分 ≤145 ＋流し4本")).toBeInTheDocument();
+    expect(cell.querySelector("s")).toHaveTextContent("イージー 8km");
+    expect(screen.getByText("やらなかった")).toBeInTheDocument();
   });
 
-  it("shows purpose label", () => {
-    // A long run rehearsing goal pace is named for its purpose (#1315); a long
-    // run without one keeps the plain session label.
-    const { rerender } = render(
-      <DayCell
-        day={day({
-          prescriptions: [
-            prescription({ session_type: "long", purpose: "long_goal_pace" }),
-          ],
-        })}
-      />,
-    );
-    expect(screen.getByText("MPロング").className).toContain("font-bold");
-    expect(screen.queryByText("ロング")).toBeNull();
+  it("states what a run ahead asks for, strides and purpose included", () => {
+    renderCell({
+      day: day({
+        prescriptions: [
+          row({
+            session_type: "long",
+            purpose: "long_goal_pace",
+            target_km: null,
+            target_minutes: 35,
+            strides: { reps: 4 },
+          }),
+        ],
+      }),
+    });
 
-    rerender(
-      <DayCell
-        day={day({
-          prescriptions: [
-            prescription({ session_type: "long", purpose: "long_easy" }),
-          ],
-        })}
-      />,
-    );
-    expect(screen.getByText("ロング")).toBeInTheDocument();
+    expect(screen.getByText("MPロング")).toBeInTheDocument();
+    expect(screen.getByText("35分 ＋流し4本")).toBeInTheDocument();
+    expect(screen.getByText("≤145bpm")).toBeInTheDocument();
+    expect(screen.queryByRole("link")).toBeNull();
   });
 
-  it("marks today with an accent tint and a TODAY tag", () => {
-    render(<DayCell day={day()} isToday />);
+  it("keeps both runs of a day reachable", () => {
+    renderCell({
+      day: day({
+        activities: [run(), run({ activity_id: 2, total_distance_km: 3 })],
+      }),
+    });
 
-    expect(cell().className).toContain("bg-accent-tint");
-    expect(screen.getByText("TODAY")).toBeInTheDocument();
+    const links = screen.getAllByRole("link");
+    expect(links).toHaveLength(2);
+    for (const link of links) {
+      expect(link).not.toHaveClass("after:inset-0");
+    }
+  });
+
+  it("marks today and dates a neighbouring month in full", () => {
+    const cell = renderCell({ day: day(), isToday: true });
+    expect(cell).toHaveTextContent("15 今日");
+
+    renderCellOutside();
   });
 });
+
+function renderCellOutside(): void {
+  const { container } = render(
+    <MemoryRouter>
+      <DayCell day={day({ date: "2026-10-02", in_month: false })} />
+    </MemoryRouter>,
+  );
+  expect(container).toHaveTextContent("10/2");
+}

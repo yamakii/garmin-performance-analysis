@@ -10,8 +10,7 @@
  * hierarchy comes from type scale, hairlines and whitespace.
  *
  * Contrast (index.css.test.ts recomputes these): every text token clears WCAG
- * AA 4.5:1 on paper and on its own tint. `ink-faint` (2.67:1) is reserved for
- * disabled cells (days outside the month); `star` (3.30:1) is reserved for the
+ * AA 4.5:1 on paper and on its own tint. `star` (3.30:1) is reserved for the
  * ★ glyphs, a non-text symbol under the 3:1 rule.
  */
 @theme {
@@ -26,7 +25,6 @@
   --color-ink: #1c1b18;
   --color-ink-soft: #3d3a34;
   --color-ink-muted: #6b675e;
-  --color-ink-faint: #9a9489;
   --color-well: #ebe7de;
 
   /* accent / status */
@@ -40,6 +38,10 @@
   --color-bad-tint: #fbe7e3;
   --color-bad-line: #e6b3ab;
   --color-star: #b07a1d;
+
+  /* session type: a quality session (a long run uses accent, a race ink) */
+  --color-quality: #6a4fb3;
+  --color-quality-tint: #ece7f4;
 
   /* metric colors (chartTheme.ts METRIC_COLORS mirrors these) */
   --color-metric-hr: #b8433f;

@@ -1,5 +1,5 @@
 import type { JSX } from "react";
-import { sessionLabel, targetSummary } from "../../components/plan/DayCell";
+import { sessionLabel, targetSummary } from "../../utils/planLabels";
 import type { PlanActivity, PlanDay, Prescription, PlanWeek } from "../../types";
 import {
   formatBpmValue,

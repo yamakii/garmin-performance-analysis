@@ -1,3 +1,5 @@
+import type { MonthPlan, PlanWeek } from "../types";
+
 /**
  * Calendar-week helpers with a configurable start day (Issue #983).
  *
@@ -139,4 +141,43 @@ export function weekRowLabel(weekStart: string): string {
 export function formatMonthLabel(month: string): string {
   const match = /^(\d{4})-(\d{2})$/.exec(month);
   return match != null ? `${match[1]}年${Number(match[2])}月` : month;
+}
+
+/**
+ * Every week of the month with seven days each, whatever the payload holds.
+ *
+ * The geometry comes from `weekRowsForMonth` and the payload only fills it, so
+ * a row always has seven columns even if a week is missing from the response.
+ */
+export function fillWeeks(plan: MonthPlan): PlanWeek[] {
+  const byStart = new Map(plan.weeks.map((week) => [week.week_start, week]));
+  const byDate = new Map(
+    plan.weeks.flatMap((week) => week.days).map((day) => [day.date, day]),
+  );
+  return weekRowsForMonth(plan.month, plan.week_start_day).map((row) => {
+    const week = byStart.get(row.weekStart);
+    return {
+      week_start: row.weekStart,
+      week_end: row.days[row.days.length - 1],
+      in_month: week?.in_month ?? false,
+      ladder_step: week?.ladder_step ?? null,
+      review_exists: week?.review_exists ?? false,
+      adherence: week?.adherence ?? {
+        prescribed: 0,
+        done: 0,
+        replaced: 0,
+        skipped: 0,
+        pending: 0,
+      },
+      days: row.days.map(
+        (date) =>
+          byDate.get(date) ?? {
+            date,
+            in_month: date.slice(0, 7) === plan.month,
+            prescriptions: [],
+            activities: [],
+          },
+      ),
+    };
+  });
 }

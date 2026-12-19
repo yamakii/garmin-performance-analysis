@@ -181,26 +181,16 @@ Layout: `flex flex-col gap-12`。
 7. フェーズ評価: `grid grid-cols-[120px_80px_1fr]` 行(名前 15 bold / ★ mono 13 star / 評価 14 + `実際: …` mono 12 muted)。タイムラインの丸ドットは廃止。
 8. 効率分析: 見出し右に ★。GCT / VO / VR は VitalsRow 3 列(mono 28)、期待値差が悪化方向なら note を warn。lead 文 15、Disclosure「分析の詳細 ↓」。
 
-### 3. Plan `/plan` — `Plan Redesign`
+### 3. Plan `/plan` — #1761 で作り直し（元のモックから変更）
 
-`max-w-[960px]`、`gap-8`。
-1. 月ナビ: 「← 8月」「10月 →」を **副ボタン**(`px-3 py-[7px] border border-ink text-[13px] font-bold rounded-sm`)、中央 `<h1 text-[28px]>` `YYYY年M月`、右端「週次レビュー一覧 →」。
-2. 月の要約 1 文 `text-xl leading-[1.5]`: `{phase}期 {n}/{total} 週。` bold + `今月の処方 {prescribed} 本のうち {done} 本実施・{replaced} 本代替、{遅れなし|遅れ n 本}。今週のロングは {km}km に伸びる。` 400。
-   その下 dl mono: 計画 km / 実績 km / 実施率 `{done}/{resolved}` + `確定分` / ポイント練 `週{n}`(値 mono 18 500)。
-3. **BlockBands** → 1 本の帯: `grid grid-cols-[96px_repeat(7,1fr)]` の 2 列目以降に `grid-cols-{daysInView}` で日単位のスパン。ビルド系 = ~~`bg-ink text-paper`~~（**#1172 で改訂**: ビルド系の黒ベタは通常状態がページ最強の要素になり「色は例外だけ」の原則と逆転するため、`border border-hairline bg-well text-ink` の淡色地・罫線帯に変更。未知フェーズの fallback も `border border-hairline text-ink-muted` へ、ビルド系と区別できるよう塗りなしにした）、カットバック/テーパー = `bg-warn-tint text-status-warn border border-warn-line`、レース = `bg-bad-tint text-status-bad`（この2つは変更なし）。高さ 22、mono 11 tracking、内容 `{phase} · {title} · MM/DD – MM/DD · ポイント練 週{n} · 体重 {mode}`。
-4. **MonthGrid**: `<table>` → CSS grid 行(`grid-cols-[96px_repeat(7,1fr)] border-b border-hairline`)、ヘッダ mono 12 muted `border-b border-ink`。
-   週ヘッダ列(`/weekly-reviews/:weekStart` リンク、`border-r border-hairline`): 週ラベル mono 13 600(レビューあり = accent、なし = ink)、実施 `d/p 実施`(tone 判定は `adherenceTone` を維持、warn/bad のみ着色、進行中は `0/4 · 進行中`、未処方は `未処方`)、週合計 km または `計画 {km}km` / `ロング {km}km`。
-   **DayCell** `p-2.5 pr-2 min-h-[96px] border-r border-hairline flex flex-col gap-1`: 日 mono 12 muted / セッション 13 / 3 行目 mono 12。
-   - done: セッション **bold** + 実績 `{km} · {pace} · {hr}` を ink(実績行の有無が「実施」の表現。StatusBadge は使わない)。ロングは ★n(`text-star mono 11`)を名前の右に。
-   - prescribed(未来): セッション bold + 目標 `{km}km ≤{hr}` muted。
-   - replaced: `bg-warn-tint`、日付・文字 status-warn、`<s>元セッション 目標</s> → 代替内容`。
-   - skipped: 名前と目標に `line-through text-ink-muted`。
-   - rest 指示(完全休養): `bg-warn-tint`、名前 bold status-warn、理由 12。
-   - today: `bg-accent-tint`、日付 accent 600 + `TODAY`。
-   - 月外: 全体 `text-ink-faint`。
-   - ラダー目標のみの日(未処方週の最終列): `ロング目標` muted 13 + 目標 mono 12 muted。
-   - 凡例を表の下に mono 12 で 1 行(モックの文言)。
-5. 直近レビューの **CoachNote**(`/weekly-reviews/:weekStart` リンク)。
+幅はほかの画面と同じ列（左端をそろえる）。`gap-6`。
+1. 月ナビ: 「← 8月」「10月 →」の副ボタンと `<h1>` `YYYY年M月`、「週次レビュー一覧 →」。
+2. 月の要約 1 文: `{phase}期 {n}/{total} 週。`（今月だけ）+ `今月はここまで {km}km 走りました。次のロングは M/D の {目標}。`
+3. 数字 4 つ: 走った距離 / 予定したラン `{走った}/{結果が決まった}本` / やらなかった / 次のロング。計画 km は出さない（時間で処方した日が 0km になり、実績と比べられない）。ランの本数に休養・筋トレ・クロスを数えない。記録があれば、ステータスの更新前でも走ったとみなす。
+4. コーチの一言: 引用元の週を含む月にだけ出す。
+5. `md` 以上は **MonthGrid**（`grid-cols-[88px_repeat(7,minmax(0,1fr))]`）。期は帯ではなく、始まる週の上の見出し行（`bg-well`）。週の列は、週ラベル（レビューへのリンク）・走った km・`ラン n/m本`。
+   **DayCell**: 走った日は、名前・距離（mono 17 600、セルで一番大きい）・ペースと心拍。セル全体がアクティビティ詳細へのリンク。休養は muted の 1 語だけ。代替は「予定: {元のセッション}」を添える。やらなかったものは取り消し線と「やらなかった」。これからのロングは accent の細枠、今日は accent の太枠と「n 今日」。
+6. `md` 未満は **WeekList**（今週を 1 日 1 行。休養の理由はここに出す）の下に **MiniMonth**（距離だけの小さな月表、横スクロールなし）。数字 4 つは一番下。
 
 ### 4. Condition `/condition` — `Condition Redesign`
 
@@ -239,7 +229,9 @@ Layout: `flex flex-col gap-12`。
 - `stagger-in` アニメーションは削除(`index.css` から `@keyframes stagger-rise` を除去)。`prefers-reduced-motion` 配慮不要になる。
 - Loading: `CardSkeleton`(罫線 + 「——」)。Error: `bg-bad-tint border border-bad-line text-status-bad rounded-md px-4 py-3 text-sm` + 副ボタン「再試行」。
 - 空状態: `EmptyState`(text-sm muted + mono CLI コマンド)。
-- レスポンシブ: `md` 未満で VitalsRow は 2 列、SectionBlock は 1 列(ラベルが上)、Goal の A/B は縦積み、WeekStrip / MonthGrid は横スクロール許容。モバイル最適化は現時点で対象外。
+- レスポンシブ: `md` 未満で VitalsRow は 2 列、SectionBlock は 1 列(ラベルが上)、Goal の A/B は縦積み、WeekStrip は横スクロール許容。
+- スマホ（#1761 で対象に追加）: 横スクロールで読ませる表は、`md` 未満で縦の並びに組み替える。ナビゲーションやカレンダーなど、押して移動するものは高さ 44px 以上（文中のリンクは除く）。
+- 色の意味（#1761）: 注意色（warn）は、体の状態や記録が注意を求めているときだけ。休養日・内容の変更・やらなかった練習には使わない。練習の種別は、ロング = `accent` / `accent-tint`、ポイント練 = `quality` #6a4fb3 / `quality-tint` #ece7f4、レース = `ink` の塗り、その他 = 塗りなし。
 
 ## State Management
 

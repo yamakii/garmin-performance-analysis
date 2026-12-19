@@ -3,20 +3,23 @@ import { Link, useSearchParams } from "react-router-dom";
 import { useMonthPlan, useWeeklyReviews } from "../api/hooks";
 import CoachNote from "../components/CoachNote";
 import QueryBoundary from "../components/QueryBoundary";
-import BlockBands from "../components/plan/BlockBands";
+import MiniMonth from "../components/plan/MiniMonth";
 import MonthGrid from "../components/plan/MonthGrid";
+import SessionLegend from "../components/plan/SessionLegend";
+import WeekList from "../components/plan/WeekList";
 import { usePageTitle } from "../hooks/usePageTitle";
 import { toIsoDate } from "../utils/format";
-import { formatNumber } from "../utils/formatNumber";
+import { shortDate } from "../utils/planLabels";
 import {
   type MonthSummary,
   monthSentence,
   monthSummary,
 } from "../utils/planSummary";
 import {
+  fillWeeks,
   formatMonthLabel,
   shiftMonth,
-  weekRowsForMonth,
+  weekRowLabel,
 } from "../utils/week";
 
 const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
@@ -33,7 +36,7 @@ function shortMonthLabel(month: string): string {
 }
 
 const NAV_BUTTON =
-  "rounded-sm border border-ink px-3 py-[7px] text-[13px] font-bold text-ink";
+  "min-h-11 rounded-sm border border-ink px-3 text-[13px] font-bold whitespace-nowrap text-ink md:min-h-9";
 
 /** One figure of the month's summary row. */
 function Figure({
@@ -43,38 +46,67 @@ function Figure({
 }: {
   label: string;
   value: ReactNode;
-  note?: string;
+  note: string;
 }): JSX.Element {
   return (
-    <div className="flex flex-col gap-1 py-3 pr-4">
-      <dt className="font-mono text-xs text-ink-muted">{label}</dt>
-      <dd className="font-mono text-[18px] leading-none font-medium text-ink">
-        {value}
-        {note != null && (
-          <span className="ml-1.5 text-xs font-normal text-ink-muted">
-            {note}
-          </span>
-        )}
-      </dd>
+    <div className="flex flex-col gap-0.5 py-3 pr-3">
+      <dt className="text-[13px] text-ink-muted">{label}</dt>
+      <dd className="font-mono text-xl font-medium text-ink">{value}</dd>
+      <dd className="text-xs text-ink-muted">{note}</dd>
     </div>
   );
 }
 
-/** 計画 / 実績 / 実施率 / ポイント練 — the month in four numbers. */
-function MonthFigures({ summary }: { summary: MonthSummary }): JSX.Element {
+/** 走った距離 / ラン / やらなかった / 次のロング — the month in four numbers. */
+function MonthFigures({
+  summary,
+  todayIso,
+}: {
+  summary: MonthSummary;
+  todayIso: string;
+}): JSX.Element {
+  const { nextLong, skippedRuns, skippedOther } = summary;
+  const skipped = [
+    skippedRuns > 0 ? `ラン ${skippedRuns}` : "",
+    skippedOther > 0 ? `筋トレなど ${skippedOther}` : "",
+  ].filter((part) => part !== "");
   return (
-    <dl className="grid grid-cols-2 border-t border-ink border-b border-hairline md:grid-cols-4">
-      <Figure label="計画" value={`${formatNumber(summary.plannedKm, 1)}km`} />
-      <Figure label="実績" value={`${formatNumber(summary.actualKm, 1)}km`} />
+    <dl className="order-last grid grid-cols-2 border-t border-ink border-b border-hairline md:order-none md:grid-cols-4">
       <Figure
-        label="実施率"
-        value={`${summary.done}/${summary.resolved}`}
-        note="確定分"
+        label="走った距離"
+        value={`${summary.actualKm.toFixed(1)}km`}
+        note={summary.isCurrent ? `${shortDate(todayIso)} まで` : ""}
       />
       <Figure
-        label="ポイント練"
+        label="予定したラン"
         value={
-          summary.qualityPerWeek != null ? `週${summary.qualityPerWeek}` : "—"
+          summary.runsSettled > 0
+            ? `${summary.runsDone}/${summary.runsSettled}本`
+            : "—"
+        }
+        note={
+          summary.runsReplaced > 0
+            ? `うち ${summary.runsReplaced}本は内容を変更`
+            : ""
+        }
+      />
+      <Figure
+        label="やらなかった"
+        value={`${skippedRuns + skippedOther}本`}
+        note={skipped.join("・")}
+      />
+      <Figure
+        label="次のロング"
+        value={nextLong?.target ?? "—"}
+        note={
+          nextLong != null
+            ? [
+                shortDate(nextLong.date),
+                nextLong.hrCeiling != null
+                  ? `${nextLong.hrCeiling}bpm以下`
+                  : "",
+              ].join(" ")
+            : ""
         }
       />
     </dl>
@@ -82,16 +114,13 @@ function MonthFigures({ summary }: { summary: MonthSummary }): JSX.Element {
 }
 
 /**
- * "この1ヶ月どう積むか?" — the plan page (#983, redesigned in #1119).
+ * "この1ヶ月どう積むか?" — the plan page (#983, rebuilt in #1761).
  *
- * The month opens with one sentence (where it sits in the block, how much of
- * it happened) and its four numbers; below them the training blocks are drawn
- * as bands over the same columns the grid uses, so a phase change lands on a
- * calendar day instead of being a date range to decode. Rows are weeks and
- * columns run from the athlete's week start, so with a Monday start the Sunday
- * long run is the last column and the shape of a training week is visible at a
- * glance. The prose lives in the weekly review each row links to; the last
- * word on the page is the coach's, quoted from the latest one.
+ * The month opens with one sentence and four numbers, then the coach's word on
+ * the week, then the calendar. From `md` up that is the seven-column grid;
+ * below it the grid has no room, so this week is listed day by day with a
+ * small month under it. Both are in the document and CSS shows one, which
+ * keeps the page free of a viewport listener.
  *
  * The month lives in the URL (`?month=2026-09`), so a month is bookmarkable
  * and survives reload and back-navigation — the same rule `/activities` uses
@@ -121,8 +150,8 @@ export default function Plan() {
   const recommendation = review?.review_data?.recommendations?.[0] ?? null;
 
   return (
-    <div className="flex flex-col gap-8 lg:-mx-10">
-      <div className="flex flex-wrap items-center gap-3">
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 md:justify-start">
         <button
           type="button"
           aria-label="前の月"
@@ -131,7 +160,7 @@ export default function Plan() {
         >
           ← {shortMonthLabel(previous)}
         </button>
-        <h1 className="text-[28px] leading-tight font-bold text-ink">
+        <h1 className="text-[22px] leading-tight font-bold whitespace-nowrap text-ink md:text-[28px]">
           {formatMonthLabel(month)}
         </h1>
         <button
@@ -142,7 +171,10 @@ export default function Plan() {
         >
           {shortMonthLabel(next)} →
         </button>
-        <Link to="/weekly-reviews" className="ml-auto font-mono text-[13px]">
+        <Link
+          to="/weekly-reviews"
+          className="flex min-h-11 w-full items-center text-[13px] md:ml-auto md:w-auto"
+        >
           週次レビュー一覧 →
         </Link>
       </div>
@@ -151,46 +183,58 @@ export default function Plan() {
         {(plan) => {
           const summary = monthSummary(plan, todayIso);
           const sentence = monthSentence(summary);
-          const days = weekRowsForMonth(plan.month, plan.week_start_day).flatMap(
-            (row) => row.days,
+          const weeks = fillWeeks(plan);
+          const thisWeek = weeks.find(
+            (week) => week.week_start <= todayIso && todayIso <= week.week_end,
           );
+          // The note is about one week, so it stays off the months without it.
+          const noteInView =
+            recommendation != null &&
+            weeks.some((week) => week.week_start === review?.week_start_date);
           return (
-            <div className="flex flex-col gap-8">
-              <div className="flex flex-col gap-4">
-                <p className="max-w-[720px] text-xl leading-[1.5] text-ink-soft">
-                  {sentence.lead !== "" && (
-                    <span className="font-bold text-ink">{sentence.lead}</span>
-                  )}
-                  {sentence.rest}
-                </p>
-                <MonthFigures summary={summary} />
+            <div className="flex flex-col gap-6">
+              <p className="text-[17px] leading-[1.6] text-ink-soft md:text-xl">
+                {sentence.lead !== "" && (
+                  <span className="font-bold text-ink">{sentence.lead}</span>
+                )}
+                {sentence.rest}
+              </p>
+              <MonthFigures summary={summary} todayIso={todayIso} />
+              {thisWeek != null && (
+                <div className="md:hidden">
+                  <WeekList
+                    week={thisWeek}
+                    weekStartDay={plan.week_start_day}
+                    todayIso={todayIso}
+                  />
+                </div>
+              )}
+              {noteInView && review != null && (
+                <section className="flex flex-col gap-1.5">
+                  <h2 className="text-[13px] text-ink-muted">
+                    コーチの一言（{weekRowLabel(review.week_start_date)}のレビュー）
+                  </h2>
+                  <CoachNote
+                    source={{
+                      label: "レビュー全文 →",
+                      to: `/weekly-reviews/${review.week_start_date}`,
+                    }}
+                  >
+                    {recommendation}
+                  </CoachNote>
+                </section>
+              )}
+              <div className="md:hidden">
+                <MiniMonth plan={plan} todayIso={todayIso} />
               </div>
-
-              {/*
-               * The bands go through the grid rather than beside it: they
-               * share its day columns, so they have to share its horizontal
-               * scroller too or the two drift apart on a narrow screen
-               * (#1143).
-               */}
-              <MonthGrid
-                plan={plan}
-                bands={<BlockBands blocks={plan.blocks} days={days} />}
-              />
+              <div className="hidden flex-col gap-2.5 md:flex">
+                <SessionLegend />
+                <MonthGrid plan={plan} />
+              </div>
             </div>
           );
         }}
       </QueryBoundary>
-
-      {recommendation != null && review != null && (
-        <CoachNote
-          source={{
-            label: "レビュー全文 →",
-            to: `/weekly-reviews/${review.week_start_date}`,
-          }}
-        >
-          {recommendation}
-        </CoachNote>
-      )}
     </div>
   );
 }

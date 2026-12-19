@@ -16,7 +16,7 @@ import {
   statusLabel,
   statusTone,
   targetSummary,
-} from "../components/plan/DayCell";
+} from "../utils/planLabels";
 import MarkdownText from "../components/report/MarkdownText";
 
 import { usePageTitle } from "../hooks/usePageTitle";

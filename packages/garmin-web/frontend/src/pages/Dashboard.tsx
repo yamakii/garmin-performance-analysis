@@ -17,7 +17,7 @@ import QueryBoundary, { type QueryLike } from "../components/QueryBoundary";
 import SectionHeading from "../components/SectionHeading";
 import VerdictLine from "../components/VerdictLine";
 import VitalsRow, { type VitalItem } from "../components/VitalsRow";
-import { phaseLabel } from "../components/plan/BlockBands";
+import { phaseLabel } from "../utils/planLabels";
 import { usePageTitle } from "../hooks/usePageTitle";
 import type {
   AcwrStatus,
