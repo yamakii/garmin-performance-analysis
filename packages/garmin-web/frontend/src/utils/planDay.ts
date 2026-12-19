@@ -58,14 +58,52 @@ export interface PlannedRun {
 }
 
 /**
- * The day's runs paired, in order, with what was recorded.
+ * Which recorded run answers which prescription.
+ *
+ * The recording order says nothing: a warm-up is recorded before the race it
+ * belongs to. A row with a distance takes the run closest to it, then the
+ * remaining rows take the longest run left. A row written off takes none.
+ */
+function matchRuns(
+  rows: Prescription[],
+  activities: PlanActivity[],
+): Map<Prescription, PlanActivity> {
+  const left = [...activities];
+  const matched = new Map<Prescription, PlanActivity>();
+  const open = rows.filter((row) => row.status !== "skipped");
+  const km = (activity: PlanActivity) => activity.total_distance_km ?? 0;
+  const take = (row: Prescription, score: (a: PlanActivity) => number) => {
+    if (left.length > 0) {
+      const best = left.reduce((a, b) => (score(b) > score(a) ? b : a));
+      left.splice(left.indexOf(best), 1);
+      matched.set(row, best);
+    }
+  };
+  for (const row of open) {
+    const target = row.target_km;
+    if (target != null) {
+      take(row, (activity) => -Math.abs(km(activity) - target));
+    }
+  }
+  for (const row of open) {
+    if (row.target_km == null) {
+      take(row, km);
+    }
+  }
+  return matched;
+}
+
+/**
+ * The day's prescribed runs, each with the run that answered it.
  *
  * A recorded run counts as done even while the row still says 予定: the status
  * is settled by a later review, the run is already a fact.
  */
 export function plannedRuns(day: PlanDay): PlannedRun[] {
-  return day.prescriptions.filter(isRun).map((prescription, index) => {
-    const activity = day.activities[index] ?? null;
+  const rows = day.prescriptions.filter(isRun);
+  const matched = matchRuns(rows, day.activities);
+  return rows.map((prescription) => {
+    const activity = matched.get(prescription) ?? null;
     const status = prescription.status;
     const outcome: Outcome =
       status === "done" || status === "replaced" || status === "skipped"
@@ -94,6 +132,8 @@ export interface DayEntry {
   /** "MPロング 17km" — the original session of a replaced one. */
   changedFrom: string | null;
   skipped: boolean;
+  /** True for a run still to come; false once its day is behind the reader. */
+  ahead: boolean;
   rest: boolean;
   /** Why the day is a rest day. */
   reason: string | null;
@@ -105,6 +145,7 @@ const BLANK: Omit<DayEntry, "key" | "kind" | "name"> = {
   hrCeiling: null,
   changedFrom: null,
   skipped: false,
+  ahead: false,
   rest: false,
   reason: null,
 };
@@ -117,6 +158,7 @@ function amount(target: Parameters<typeof targetSummary>[0]): string {
 /** Everything the day has to say, runs first. */
 export function dayEntries(
   day: PlanDay,
+  todayIso: string,
   ladderStep: LadderStep | null = null,
 ): DayEntry[] {
   const runs = plannedRuns(day);
@@ -139,10 +181,11 @@ export function dayEntries(
       key,
       kind: sessionKind(prescription),
       name,
-      activity: outcome === "skipped" ? null : activity,
+      activity,
       target: asked,
       hrCeiling: prescription.hr_high,
       skipped: outcome === "skipped",
+      ahead: outcome === "pending" && day.date >= todayIso,
     };
   });
 
@@ -180,9 +223,10 @@ export function dayEntries(
       entries.push({
         ...BLANK,
         key: "ladder",
-        kind: "long",
-        name: "ロング",
+        kind: ladderStep.kind === "race" ? "race" : "long",
+        name: ladderStep.kind === "race" ? "レース" : "ロング",
         target,
+        ahead: day.date >= todayIso,
         hrCeiling: ladderStep.hr_ceiling ?? null,
       });
     }
@@ -190,24 +234,54 @@ export function dayEntries(
   return entries;
 }
 
+/** Which run speaks for a day with several: the race before its warm-up. */
+const KIND_RANK: Record<SessionKind, number> = {
+  race: 3,
+  long: 2,
+  quality: 1,
+  easy: 0,
+  other: 0,
+};
+
+export function mainRun(entries: DayEntry[]): DayEntry | null {
+  const km = (entry: DayEntry) => entry.activity?.total_distance_km ?? 0;
+  return entries
+    .filter((entry) => entry.activity != null)
+    .reduce<DayEntry | null>((best, entry) => {
+      if (best == null) {
+        return entry;
+      }
+      const rank = KIND_RANK[entry.kind] - KIND_RANK[best.kind];
+      return rank > 0 || (rank === 0 && km(entry) > km(best)) ? entry : best;
+    }, null);
+}
+
+/** The long run or race a day is still waiting for, if any. */
+export function keySessionAhead(entries: DayEntry[]): DayEntry | null {
+  return (
+    entries.find(
+      (entry) => entry.ahead && (entry.kind === "long" || entry.kind === "race"),
+    ) ?? null
+  );
+}
+
 /**
  * The ladder step a day still owes: only on the week's last day, only while it
- * is ahead, and only until the week's long run is actually prescribed.
+ * is ahead, and only until the week is prescribed. From then on the
+ * prescriptions are the plan, also when they hold no long run.
  */
 export function ladderStepOn(
   week: PlanWeek,
   date: string,
   todayIso: string,
 ): LadderStep | null {
-  return date === week.week_end && date >= todayIso && !hasLongRun(week)
+  return date === week.week_end && date >= todayIso && !isPrescribed(week)
     ? week.ladder_step
     : null;
 }
 
-function hasLongRun(week: PlanWeek): boolean {
-  return week.days.some((day) =>
-    day.prescriptions.some((row) => sessionKind(row) === "long"),
-  );
+export function isPrescribed(week: PlanWeek): boolean {
+  return week.days.some((day) => day.prescriptions.length > 0);
 }
 
 export interface NextLong {
@@ -241,7 +315,7 @@ export function nextLongRun(
       }
     }
     const step = ladderStepOn(week, week.week_end, todayIso);
-    if (step != null && amount(step) !== "") {
+    if (step != null && step.kind !== "race" && amount(step) !== "") {
       return {
         date: week.week_end,
         target: amount(step),

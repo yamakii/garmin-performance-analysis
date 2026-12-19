@@ -246,10 +246,14 @@ export function useWeeklyReviewVersions(
  * months is instant after the first visit; omitting it asks the server for the
  * current month (keyed separately, since the answer is clock-dependent).
  */
-export function useMonthPlan(month?: string): UseQueryResult<MonthPlan, Error> {
+export function useMonthPlan(
+  month?: string,
+  enabled = true,
+): UseQueryResult<MonthPlan, Error> {
   return useQuery({
     queryKey: ["monthPlan", month ?? null],
     queryFn: () => fetchMonthPlan(month),
+    enabled,
   });
 }
 

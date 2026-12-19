@@ -4,6 +4,7 @@ import type { MonthPlan, PlanWeek, TrainingBlock } from "../../types";
 import { toIsoDate } from "../../utils/format";
 import {
   distanceRun,
+  isPrescribed,
   ladderStepOn,
   plannedRuns,
   wasRun,
@@ -81,7 +82,6 @@ function PhaseRow({ block }: { block: TrainingBlock }): JSX.Element {
 function WeekHeader({ week }: { week: PlanWeek }): JSX.Element {
   const km = distanceRun(week.days);
   const runs = week.days.flatMap(plannedRuns);
-  const planned = week.days.some((day) => day.prescriptions.length > 0);
   return (
     <div
       role="rowheader"
@@ -103,7 +103,7 @@ function WeekHeader({ week }: { week: PlanWeek }): JSX.Element {
       <p className="text-xs text-ink-muted">
         {runs.length > 0
           ? `ラン ${runs.filter(wasRun).length}/${runs.length}本`
-          : planned
+          : isPrescribed(week)
             ? ""
             : "未処方"}
       </p>
@@ -162,7 +162,7 @@ export default function MonthGrid({
                   <DayCell
                     key={day.date}
                     day={day}
-                    isToday={day.date === todayIso}
+                    todayIso={todayIso}
                     ladderStep={ladderStepOn(week, day.date, todayIso)}
                   />
                 ))}

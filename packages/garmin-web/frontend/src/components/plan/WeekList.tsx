@@ -25,7 +25,10 @@ function detail(entry: DayEntry): string {
   if (entry.skipped) {
     return "やらなかった";
   }
-  return entry.reason ?? (entry.hrCeiling != null ? `${entry.hrCeiling}bpm以下` : "");
+  if (entry.ahead) {
+    return entry.hrCeiling != null ? `${entry.hrCeiling}bpm以下` : "";
+  }
+  return entry.reason ?? (entry.kind !== "other" ? "記録なし" : "");
 }
 
 function EntryRow({
@@ -44,7 +47,7 @@ function EntryRow({
   const nameClass =
     activity != null
       ? `font-bold ${SESSION_NAME[kind]}`
-      : entry.rest || entry.skipped
+      : !entry.ahead
         ? "text-ink-muted"
         : kind === "race"
           ? "font-bold text-ink"
@@ -136,6 +139,7 @@ export default function WeekList({
         {week.days.map((day, index) => {
           const entries = dayEntries(
             day,
+            todayIso,
             ladderStepOn(week, day.date, todayIso),
           );
           const isToday = day.date === todayIso;

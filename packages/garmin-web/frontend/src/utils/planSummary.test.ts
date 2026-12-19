@@ -54,6 +54,31 @@ describe("monthSummary", () => {
     expect(summary.runsReplaced).toBe(1);
   });
 
+  it("counts a run swapped for something else among those not done", () => {
+    const summary = monthSummary(
+      planOf({ "2026-09-15": { prescriptions: [row({ status: "replaced" })] } }),
+      "2026-09-16",
+    );
+
+    expect([summary.runsDone, summary.runsSettled]).toEqual([0, 1]);
+    expect(summary.skippedRuns).toBe(1);
+  });
+
+  it("test_next_long_crosses_into_the_next_month", () => {
+    const september = planOf({});
+    const october: MonthPlan = {
+      ...makeMonthPlan("2026-10"),
+      weeks: [week("2026-10-05", {}, { ladder_step: { target_km: 26 } })],
+    };
+
+    expect(monthSummary(september, "2026-09-30").nextLong).toBeNull();
+    expect(
+      monthSummary(september, "2026-09-30", october).nextLong,
+    ).toMatchObject({ date: "2026-10-11", target: "26km" });
+    // Another month on screen has no "next".
+    expect(monthSummary(october, "2026-09-30").nextLong).toBeNull();
+  });
+
   it("states where the month sits in its block", () => {
     const summary = monthSummary(makeMonthPlan(), "2026-09-13");
 

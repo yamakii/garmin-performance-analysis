@@ -37,11 +37,13 @@ export interface MonthSummary {
   runsSettled: number;
   /** Runs among `runsDone` whose content was changed. */
   runsReplaced: number;
+  /** Settled runs that did not happen, whatever took their place. */
   skippedRuns: number;
   /** Strength and cross sessions that were not done. */
   skippedOther: number;
   /** Sum of what was actually run inside the month, in km. */
   actualKm: number;
+  /** Null for any month but the current one, where "next" means nothing. */
   nextLong: NextLong | null;
 }
 
@@ -81,7 +83,11 @@ function blockFor(
  * into the neighbouring month is geometry, not this month's workload. Rest
  * days are not counted at all, since a day off is not a session completed.
  */
-export function monthSummary(plan: MonthPlan, todayIso: string): MonthSummary {
+export function monthSummary(
+  plan: MonthPlan,
+  todayIso: string,
+  nextMonth: MonthPlan | null = null,
+): MonthSummary {
   const monthStart = `${plan.month}-01`;
   const monthEnd = `${plan.month}-31`;
   const isCurrent = todayIso >= monthStart && todayIso <= monthEnd;
@@ -95,6 +101,7 @@ export function monthSummary(plan: MonthPlan, todayIso: string): MonthSummary {
   const rows = days.flatMap((day) => day.prescriptions);
   const runs = days.flatMap(plannedRuns);
   const done = runs.filter(wasRun);
+  const settled = runs.filter((run) => run.outcome !== "pending");
 
   const block = blockFor(plan.blocks, anchor, monthStart, monthEnd);
   const blockStart = utcDay(block?.start_date);
@@ -117,15 +124,17 @@ export function monthSummary(plan: MonthPlan, todayIso: string): MonthSummary {
     isCurrent,
     prescribed: rows.length,
     runsDone: done.length,
-    runsSettled: runs.filter((run) => run.outcome !== "pending").length,
+    runsSettled: settled.length,
     runsReplaced: done.filter((run) => run.outcome === "replaced").length,
-    skippedRuns: runs.filter((run) => run.outcome === "skipped").length,
+    skippedRuns: settled.length - done.length,
     skippedOther: rows.filter(
       (row) =>
         !isRun(row) && row.session_type !== "rest" && row.status === "skipped",
     ).length,
     actualKm: distanceRun(days),
-    nextLong: nextLongRun(plan.weeks, todayIso),
+    nextLong: isCurrent
+      ? nextLongRun([...plan.weeks, ...(nextMonth?.weeks ?? [])], todayIso)
+      : null,
   };
 }
 

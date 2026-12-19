@@ -71,7 +71,11 @@ function MonthFigures({
     skippedOther > 0 ? `筋トレなど ${skippedOther}` : "",
   ].filter((part) => part !== "");
   return (
-    <dl className="order-last grid grid-cols-2 border-t border-ink border-b border-hairline md:order-none md:grid-cols-4">
+    <dl
+      className={`order-last grid grid-cols-2 border-t border-ink border-b border-hairline md:order-none ${
+        summary.isCurrent ? "md:grid-cols-4" : "md:grid-cols-3"
+      }`}
+    >
       <Figure
         label="走った距離"
         value={`${summary.actualKm.toFixed(1)}km`}
@@ -95,20 +99,22 @@ function MonthFigures({
         value={`${skippedRuns + skippedOther}本`}
         note={skipped.join("・")}
       />
-      <Figure
-        label="次のロング"
-        value={nextLong?.target ?? "—"}
-        note={
-          nextLong != null
-            ? [
-                shortDate(nextLong.date),
-                nextLong.hrCeiling != null
-                  ? `${nextLong.hrCeiling}bpm以下`
-                  : "",
-              ].join(" ")
-            : ""
-        }
-      />
+      {summary.isCurrent && (
+        <Figure
+          label="次のロング"
+          value={nextLong?.target ?? "—"}
+          note={
+            nextLong != null
+              ? [
+                  shortDate(nextLong.date),
+                  nextLong.hrCeiling != null
+                    ? `${nextLong.hrCeiling}bpm以下`
+                    : "",
+                ].join(" ")
+              : ""
+          }
+        />
+      )}
     </dl>
   );
 }
@@ -137,6 +143,12 @@ export default function Plan() {
   const monthPlanQuery = useMonthPlan(month);
   const reviewsQuery = useWeeklyReviews(1);
   const todayIso = toIsoDate(new Date());
+  // At the end of a month the next long run is on the following page.
+  const needsNextMonth =
+    month === todayIso.slice(0, 7) &&
+    monthPlanQuery.data != null &&
+    monthSummary(monthPlanQuery.data, todayIso).nextLong == null;
+  const nextMonthQuery = useMonthPlan(shiftMonth(month, 1), needsNextMonth);
 
   function goToMonth(next: string) {
     const params = new URLSearchParams(searchParams);
@@ -181,7 +193,11 @@ export default function Plan() {
 
       <QueryBoundary label="月間プラン" query={monthPlanQuery}>
         {(plan) => {
-          const summary = monthSummary(plan, todayIso);
+          const summary = monthSummary(
+            plan,
+            todayIso,
+            needsNextMonth ? nextMonthQuery.data : null,
+          );
           const sentence = monthSentence(summary);
           const weeks = fillWeeks(plan);
           const thisWeek = weeks.find(

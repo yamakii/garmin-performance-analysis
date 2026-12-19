@@ -2,7 +2,12 @@ import type { JSX } from "react";
 import { Link } from "react-router-dom";
 import type { LadderStep, PlanDay } from "../../types";
 import { formatBpmValue, formatPaceValue } from "../../utils/format";
-import { type DayEntry, dayEntries } from "../../utils/planDay";
+import {
+  type DayEntry,
+  dayEntries,
+  keySessionAhead,
+  mainRun,
+} from "../../utils/planDay";
 import { shortDate } from "../../utils/planLabels";
 import { dayOfMonthLabel } from "../../utils/week";
 import { SESSION_FILL, SESSION_NAME } from "./sessionLook";
@@ -12,11 +17,14 @@ function RunEntry({
   entry,
   date,
   muted,
+  onInk,
   stretched,
 }: {
   entry: DayEntry;
   date: string;
   muted: boolean;
+  /** The cell is filled with ink, so every line in it has to be light. */
+  onInk: boolean;
   /** Spread the link over the whole cell; only when it is the only one. */
   stretched: boolean;
 }): JSX.Element | null {
@@ -24,8 +32,7 @@ function RunEntry({
   if (activity == null) {
     return null;
   }
-  const race = !muted && entry.kind === "race";
-  const quiet = race ? "text-hairline" : "text-ink-muted";
+  const quiet = onInk ? "text-hairline" : "text-ink-muted";
   const km =
     activity.total_distance_km != null
       ? activity.total_distance_km.toFixed(1)
@@ -40,14 +47,18 @@ function RunEntry({
     >
       <span
         className={`text-[13px] font-bold ${
-          muted ? "text-ink-muted" : SESSION_NAME[entry.kind]
+          muted
+            ? "text-ink-muted"
+            : onInk
+              ? "text-paper"
+              : SESSION_NAME[entry.kind]
         }`}
       >
         {entry.name}
       </span>
       <span
         className={`font-mono text-[17px] leading-tight font-semibold ${
-          muted ? "text-ink-muted" : race ? "text-paper" : "text-ink"
+          muted ? "text-ink-muted" : onInk ? "text-paper" : "text-ink"
         }`}
       >
         {km}
@@ -59,7 +70,7 @@ function RunEntry({
         {formatBpmValue(activity.avg_heart_rate)}bpm
       </span>
       {entry.changedFrom != null && (
-        <span className="text-xs text-ink-muted">予定: {entry.changedFrom}</span>
+        <span className={`text-xs ${quiet}`}>予定: {entry.changedFrom}</span>
       )}
     </Link>
   );
@@ -69,33 +80,33 @@ function RunEntry({
 function PlainEntry({
   entry,
   muted,
+  onInk,
 }: {
   entry: DayEntry;
   muted: boolean;
+  onInk: boolean;
 }): JSX.Element {
+  const quiet = onInk ? "text-hairline" : "text-ink-muted";
   if (entry.rest) {
-    return <p className="text-[13px] text-ink-muted">{entry.name}</p>;
+    return <p className={`text-[13px] ${quiet}`}>{entry.name}</p>;
   }
+  const asked = [entry.name, entry.target].filter(Boolean).join(" ");
   if (entry.skipped) {
     return (
-      <p className="text-xs text-ink-muted">
-        <s>{[entry.name, entry.target].filter(Boolean).join(" ")}</s>
+      <p className={`text-xs ${quiet}`}>
+        <s>{asked}</s>
         <span className="block">やらなかった</span>
       </p>
     );
   }
-  if (entry.changedFrom != null) {
+  if (!entry.ahead) {
     return (
-      <p className="text-xs text-ink-muted">
-        {entry.name}
-        <span className="block">予定: {entry.changedFrom}</span>
-      </p>
-    );
-  }
-  if (entry.kind === "other") {
-    return (
-      <p className="text-xs text-ink-muted">
-        {[entry.name, entry.target].filter(Boolean).join(" ")}
+      <p className={`text-xs ${quiet}`}>
+        {asked}
+        {entry.changedFrom != null && (
+          <span className="block">予定: {entry.changedFrom}</span>
+        )}
+        {entry.kind !== "other" && <span className="block">記録なし</span>}
       </p>
     );
   }
@@ -103,20 +114,26 @@ function PlainEntry({
     <div className="flex flex-col gap-0.5">
       <p
         className={`text-[13px] ${
-          muted || entry.kind === "race"
-            ? "text-ink-muted"
-            : SESSION_NAME[entry.kind]
+          onInk
+            ? "text-paper"
+            : muted
+              ? "text-ink-muted"
+              : entry.kind === "race"
+                ? "font-bold text-ink"
+                : SESSION_NAME[entry.kind]
         }`}
       >
         {entry.name}
       </p>
       {entry.target !== "" && (
-        <p className="font-mono text-[15px] leading-tight text-ink-soft">
+        <p
+          className={`font-mono text-[15px] leading-tight ${onInk ? "text-paper" : "text-ink-soft"}`}
+        >
           {entry.target}
         </p>
       )}
       {entry.hrCeiling != null && (
-        <p className="font-mono text-xs text-ink-muted">≤{entry.hrCeiling}bpm</p>
+        <p className={`font-mono text-xs ${quiet}`}>≤{entry.hrCeiling}bpm</p>
       )}
     </div>
   );
@@ -132,26 +149,24 @@ function PlainEntry({
  */
 export default function DayCell({
   day,
-  isToday = false,
+  todayIso,
   ladderStep = null,
 }: {
   day: PlanDay;
-  isToday?: boolean;
+  todayIso: string;
   /** The block's long-run target, when the day still owes it. */
   ladderStep?: LadderStep | null;
 }): JSX.Element {
-  const entries = dayEntries(day, ladderStep);
+  const entries = dayEntries(day, todayIso, ladderStep);
   const runs = entries.filter((entry) => entry.activity != null);
+  const isToday = day.date === todayIso;
   const muted = !day.in_month;
-  const main = runs[0] ?? null;
+  const main = mainRun(entries);
   const fill = main != null && !muted ? SESSION_FILL[main.kind] : "";
-  const longAhead = entries.some(
-    (entry) =>
-      entry.kind === "long" && entry.activity == null && !entry.skipped,
-  );
+  const onInk = main?.kind === "race" && !muted;
   const ring = isToday
     ? "shadow-[inset_0_0_0_2px_var(--color-accent)]"
-    : longAhead
+    : keySessionAhead(entries) != null
       ? "shadow-[inset_0_0_0_1px_var(--color-accent)]"
       : "";
   const dateLabel = muted ? shortDate(day.date) : dayOfMonthLabel(day.date);
@@ -171,7 +186,7 @@ export default function DayCell({
       ) : (
         <p
           className={`font-mono text-xs ${
-            main?.kind === "race" && !muted ? "text-hairline" : "text-ink-muted"
+            onInk ? "text-hairline" : "text-ink-muted"
           }`}
         >
           {dateLabel}
@@ -184,10 +199,16 @@ export default function DayCell({
             entry={entry}
             date={day.date}
             muted={muted}
+            onInk={onInk}
             stretched={runs.length === 1}
           />
         ) : (
-          <PlainEntry key={entry.key} entry={entry} muted={muted} />
+          <PlainEntry
+            key={entry.key}
+            entry={entry}
+            muted={muted}
+            onInk={onInk}
+          />
         ),
       )}
     </div>

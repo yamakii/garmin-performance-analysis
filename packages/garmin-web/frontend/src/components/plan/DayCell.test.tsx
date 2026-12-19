@@ -4,10 +4,14 @@ import { describe, expect, it } from "vitest";
 import { day, row, run } from "../../test/planBuilders";
 import DayCell from "./DayCell";
 
-function renderCell(props: Parameters<typeof DayCell>[0]): HTMLElement {
+function renderCell(
+  props: Omit<Parameters<typeof DayCell>[0], "todayIso"> & {
+    todayIso?: string;
+  },
+): HTMLElement {
   render(
     <MemoryRouter>
-      <DayCell {...props} />
+      <DayCell todayIso="2026-09-14" {...props} />
     </MemoryRouter>,
   );
   return screen.getByRole("cell");
@@ -93,6 +97,35 @@ describe("DayCell", () => {
     expect(screen.queryByRole("link")).toBeNull();
   });
 
+  it("test_race_day_text_stays_light_on_ink", () => {
+    const cell = renderCell({
+      day: day({
+        prescriptions: [
+          row({ session_type: "race", target_km: 10 }),
+          row({ prescription_id: 2, session_type: "strength", target_km: null }),
+        ],
+        activities: [
+          run({ activity_id: 1, total_distance_km: 2 }),
+          run({ activity_id: 2, total_distance_km: 10 }),
+        ],
+      }),
+    });
+
+    expect(cell).toHaveClass("bg-ink");
+    // The warm-up and the strength row sit on the same ink ground.
+    expect(cell.outerHTML).not.toMatch(/text-ink\b/);
+  });
+
+  it("stops outlining a long run once its day has passed", () => {
+    const cell = renderCell({
+      day: day({ prescriptions: [row({ session_type: "long" })] }),
+      todayIso: "2026-09-16",
+    });
+
+    expect(cell.className).not.toContain("shadow");
+    expect(cell).toHaveTextContent("記録なし");
+  });
+
   it("keeps both runs of a day reachable", () => {
     renderCell({
       day: day({
@@ -108,7 +141,7 @@ describe("DayCell", () => {
   });
 
   it("marks today and dates a neighbouring month in full", () => {
-    const cell = renderCell({ day: day(), isToday: true });
+    const cell = renderCell({ day: day(), todayIso: "2026-09-15" });
     expect(cell).toHaveTextContent("15 今日");
 
     renderCellOutside();
@@ -118,7 +151,10 @@ describe("DayCell", () => {
 function renderCellOutside(): void {
   const { container } = render(
     <MemoryRouter>
-      <DayCell day={day({ date: "2026-10-02", in_month: false })} />
+      <DayCell
+        day={day({ date: "2026-10-02", in_month: false })}
+        todayIso="2026-09-15"
+      />
     </MemoryRouter>,
   );
   expect(container).toHaveTextContent("10/2");

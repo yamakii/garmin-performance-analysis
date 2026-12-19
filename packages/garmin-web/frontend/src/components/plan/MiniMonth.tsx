@@ -1,7 +1,13 @@
 import type { JSX } from "react";
 import { Link } from "react-router-dom";
 import type { LadderStep, MonthPlan, PlanDay } from "../../types";
-import { dayEntries, distanceRun, ladderStepOn } from "../../utils/planDay";
+import {
+  dayEntries,
+  distanceRun,
+  keySessionAhead,
+  ladderStepOn,
+  mainRun,
+} from "../../utils/planDay";
 import { shortDate } from "../../utils/planLabels";
 import { dayOfMonthLabel, fillWeeks, weekdayLabels } from "../../utils/week";
 import SessionLegend from "./SessionLegend";
@@ -9,32 +15,20 @@ import { SESSION_FILL } from "./sessionLook";
 
 function MiniDay({
   day,
-  isToday,
+  todayIso,
   isThisWeek,
   ladderStep,
 }: {
   day: PlanDay;
-  isToday: boolean;
+  todayIso: string;
   isThisWeek: boolean;
   ladderStep: LadderStep | null;
 }): JSX.Element {
-  const entries = dayEntries(day, ladderStep);
-  const runs = entries.filter((entry) => entry.activity != null);
-  // Two runs on one day share the square: the total is shown, the longer opens.
-  const main = runs.reduce<(typeof runs)[number] | null>(
-    (best, entry) =>
-      (entry.activity?.total_distance_km ?? 0) >
-      (best?.activity?.total_distance_km ?? -1)
-        ? entry
-        : best,
-    null,
-  );
-  const ahead = entries.find(
-    (entry) =>
-      (entry.kind === "long" || entry.kind === "race") &&
-      entry.activity == null &&
-      !entry.skipped,
-  );
+  const entries = dayEntries(day, todayIso, ladderStep);
+  // Runs on one day share the square: the total is shown, the main one opens.
+  const main = mainRun(entries);
+  const ahead = keySessionAhead(entries);
+  const isToday = day.date === todayIso;
   const km = /^([\d.]+)km/.exec(ahead?.target ?? "")?.[1] ?? null;
   const total = distanceRun([day]);
 
@@ -109,7 +103,7 @@ export default function MiniMonth({
             <MiniDay
               key={day.date}
               day={day}
-              isToday={day.date === todayIso}
+              todayIso={todayIso}
               isThisWeek={
                 week.week_start <= todayIso && todayIso <= week.week_end
               }
