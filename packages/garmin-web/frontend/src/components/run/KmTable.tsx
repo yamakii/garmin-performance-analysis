@@ -35,12 +35,15 @@ export default function KmTable({
   splits,
   flagged,
   steps,
+  positions = null,
   caption,
 }: {
   splits: SplitRow[];
   flagged: Map<number, string[]>;
   /** Step name per lap, on a session whose record is its steps (#1269). */
   steps?: Map<number, string>;
+  /** Where each lap was run, when its number is not its kilometre. */
+  positions?: Map<number, string> | null;
   caption: string;
 }): JSX.Element {
   const scale = splitBarScale(splits, "pace_seconds_per_km");
@@ -65,7 +68,15 @@ export default function KmTable({
               {columns.length > 1 ? `${caption}（${index + 1}/2）` : caption}
             </caption>
             <colgroup>
-              <col className={steps != null ? "w-[104px]" : "w-[68px]"} />
+              <col
+                className={
+                  steps != null
+                    ? "w-[112px]"
+                    : positions != null
+                      ? "w-[88px]"
+                      : "w-[68px]"
+                }
+              />
               <col />
               <col className="w-[48px]" />
               <col className="w-[56px]" />
@@ -75,7 +86,8 @@ export default function KmTable({
             <thead className={index > 0 ? "max-md:sr-only" : ""}>
               <tr className="border-b border-ink text-xs text-ink-muted">
                 <th scope="col" className="py-1.5 text-left font-medium">
-                  km
+                  {/* A lap number is not a kilometre (#1268). */}
+                  {steps != null ? "ラップ" : "km"}
                 </th>
                 <th scope="col" className="py-1.5 text-left font-medium">
                   ペース
@@ -115,13 +127,13 @@ export default function KmTable({
                     }
                   >
                     <td className="truncate py-1.5 text-ink-muted">
-                      {split.split_index}
+                      {positions?.get(split.split_index) ?? split.split_index}
                       {steps != null && (
                         <span className="ml-1.5">
                           {steps.get(split.split_index) ?? ""}
                         </span>
                       )}
-                      {offKm && (
+                      {offKm && positions == null && (
                         <span className="ml-1 text-[11px]">
                           {formatDistanceKmValue(split.distance)}
                         </span>

@@ -17,8 +17,12 @@ const FAMILIES: { key: RunSignal["family"]; title: string }[] = [
  * Label / track / reading, shared by every signal row and by the axis caption
  * that names the track's two sides — they have to be one set of columns or the
  * caption would point at the wrong part of the bar.
+ *
+ * The width that matters is the section's own, not the screen's: on a wide
+ * screen it has half the page, where the two fixed columns alone are wider
+ * than the row and left the track 0px (#1766). Hence container queries.
  */
-const ROW_COLUMNS = "md:grid-cols-[110px_minmax(0,1fr)_270px]";
+const ROW_COLUMNS = "@xl:grid-cols-[110px_minmax(0,1fr)_270px]";
 
 /**
  * Metrics whose *low* side is the unfavourable one.
@@ -134,7 +138,7 @@ function SignalRow({
           )}
         </span>
         <span
-          className={`font-mono text-xs whitespace-nowrap md:text-right ${
+          className={`font-mono text-xs whitespace-nowrap @xl:text-right ${
             adverse ? "font-bold text-status-warn" : "text-ink-muted"
           }`}
         >
@@ -192,7 +196,7 @@ function ZoneBar({ zones }: { zones: RunZoneShare[] }): JSX.Element | null {
  * What the track's two sides mean, written out once above the first one.
  *
  * It sits in the track's own column so each caption lands over the part of the
- * bar it names, and it is dropped below `md` along with the columns — stacked,
+ * bar it names, and it is dropped on a narrow section along with the columns — stacked,
  * the rows are read one at a time and the words in each reading already say
  * which side it fell on.
  */
@@ -200,7 +204,7 @@ function AxisCaption(): JSX.Element {
   return (
     <span
       aria-hidden="true"
-      className="hidden justify-between font-mono text-[11px] text-ink-muted md:flex"
+      className="hidden justify-between font-mono text-[11px] text-ink-muted @xl:flex"
     >
       <span>← 良い側</span>
       <span>いつもの範囲</span>
@@ -310,7 +314,7 @@ export default function NormalRangeRows({
       note={normalRangeNote(signals)}
       stacked
     >
-      <div className="flex flex-col gap-4">
+      <div className="@container flex flex-col gap-4">
         {outside.length > 0 && (
           <SignalGroups signals={outside} noteOf={noteOf} />
         )}

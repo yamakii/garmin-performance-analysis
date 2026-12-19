@@ -435,6 +435,19 @@ describe("RunFlow panels", () => {
     expect(seriesNamed(three, "ケイデンス")?.data?.at(-1)).toEqual([5, 176]);
   });
 
+  it("test_unrecorded_metric_is_said_not_drawn", () => {
+    const power = SERIES.metrics.speed.map(() => null);
+    const option = renderFlow(STEADY_FLOW, [], [], 150, {
+      series: { ...SERIES, metrics: { ...SERIES.metrics, power } },
+      metrics: ["speed", "heart_rate", "power"],
+    });
+
+    expect(canvasTexts(option).join()).not.toContain("パワー");
+    expect(
+      screen.getByText("パワーは、このランでは記録されていません。"),
+    ).toBeInTheDocument();
+  });
+
   it("draws the steps alone while the readings are missing", () => {
     const option = renderFlow();
 
@@ -462,6 +475,20 @@ describe("RunFlow panels", () => {
       [2, 401],
       [2, 380],
       [3, 380],
+    ]);
+  });
+
+  it("leaves a gap where the report left a fragment out", () => {
+    const spans: [number, number][] = [
+      [0, 1],
+      [1.1, 2.1],
+    ];
+    expect(stepPoints(spans, [400, 300], 1)).toEqual([
+      [0, 400],
+      [1, 400],
+      [1, null],
+      [1.1, 300],
+      [2.1, 300],
     ]);
   });
 

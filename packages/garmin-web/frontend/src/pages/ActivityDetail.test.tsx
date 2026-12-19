@@ -910,6 +910,23 @@ describe("ActivityDetail splits table bars", () => {
     ).toEqual(["2", "6:00", "142", "+2m"]);
   });
 
+  it("test_km_table_places_laps_that_are_off_the_marks", async () => {
+    // A lap press at 1.6 km: lap 4 is 2.6–3.6 km, and the chart above says so.
+    const rows = await renderSplits([
+      splitRow(1, 390, 138),
+      splitRow(2, 360, 142, 0.6),
+      splitRow(3, 345, 146),
+      splitRow(4, 330, 150),
+    ]);
+
+    expect(
+      rows.map((row) => within(row).getAllByRole("cell")[0].textContent),
+    ).toEqual(["0.0–1.0", "1.0–1.6", "1.6–2.6", "2.6–3.6"]);
+    expect(
+      screen.getByRole("heading", { name: "ラップごとの記録" }),
+    ).toBeInTheDocument();
+  });
+
   it("test_split_table_inline_bars", async () => {
     // 5:30 (fastest) .. 6:30 (slowest): the faster, the longer.
     const rows = await renderSplits([
@@ -1142,6 +1159,9 @@ describe("ActivityDetail splits table reading aids", () => {
 
     const trigger = screen.getByText(/記録されたラップ 9 本を見る/);
     expect(trigger.closest("details")?.hasAttribute("open")).toBe(false);
+    expect(
+      screen.getAllByRole("columnheader", { name: "ラップ" }).length,
+    ).toBeGreaterThan(0);
     // Each lap says which step it belongs to: lap 4 is the rest of rep 1.
     expect(
       screen

@@ -478,6 +478,20 @@ function momentSpan(flow: RunFlowData, moment: RunMoment): [number, number] {
   return lapsSpan(flow, moment.split_from, moment.split_to) ?? span;
 }
 
+/** Whether the run is known to carry no value at all for a metric. */
+function isUnrecorded(
+  flow: RunFlowData,
+  key: string,
+  series: TimeSeriesResponse | null,
+): boolean {
+  const readings = series?.metrics[key];
+  return (
+    readings != null &&
+    rawPoints(flow, series, key).every(([, value]) => value == null) &&
+    segmentValues(flow, key, []).every((value) => value == null)
+  );
+}
+
 /** One value per drawn segment: the report's for pace and HR, else the mean. */
 function segmentValues(
   flow: RunFlowData,
@@ -520,12 +534,14 @@ export function stepPoints(
       [from, value],
       [to, value],
     ];
-    if (
+    // A fragment the report left out: nothing is known between the two.
+    const apart = index + 1 < spans.length && spans[index + 1][0] > to;
+    const tiny =
       value != null &&
       next != null &&
       value !== next &&
-      Math.abs(next - value) <= shortest
-    ) {
+      Math.abs(next - value) <= shortest;
+    if (apart || tiny) {
       points.push([to, null]);
     }
     return points;
@@ -1060,11 +1076,17 @@ export default function RunFlow({
     if (flow == null || flow.segments.length === 0) {
       return null;
     }
-    const drawn = FLOW_METRICS.map(({ key }) => key).filter((key) =>
-      metrics.includes(key),
+    // A metric nobody recorded gets a line of words, not an empty panel with
+    // made-up ticks; one still loading keeps its panel.
+    const missing = FLOW_METRICS.filter(
+      ({ key }) => metrics.includes(key) && isUnrecorded(flow, key, series),
     );
+    const drawn = FLOW_METRICS.filter(
+      (metric) => metrics.includes(metric.key) && !missing.includes(metric),
+    ).map(({ key }) => key);
     const bands = numbered ? moments : [];
     return {
+      missing: missing.map(({ label }) => label),
       option: runFlowOption(flow, bands, hrCeiling, { series, metrics: drawn }),
       height: flowLayout(drawn, {
         captions: sceneBands(flow, bands).length > 0,
@@ -1094,6 +1116,11 @@ export default function RunFlow({
             height={chart.height}
           />
         </>
+      )}
+      {chart != null && chart.missing.length > 0 && (
+        <p className="mt-1 text-[13px] text-ink-muted">
+          {chart.missing.join("・")}は、このランでは記録されていません。
+        </p>
       )}
       {notice}
       {moments.length > 0 && (

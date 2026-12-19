@@ -126,3 +126,33 @@ export function flaggedSplitMetrics(
   }
   return flagged;
 }
+
+/** A lap this far from a whole kilometre puts the next one off the marks. */
+const FULL_KM_TOLERANCE = 0.05;
+
+/**
+ * Where each lap was run ("1.6–2.6"), or null when the lap number already says
+ * it: every lap starts at its own kilometre mark.
+ *
+ * One manual lap press puts every later number off by one, and the table sits
+ * under a chart whose axis is the road (#1268, #1766).
+ */
+export function lapPositions(
+  flow: RunFlowData | null,
+): Map<number, string> | null {
+  const segments = flow?.segments ?? [];
+  const onMarks = segments.every(
+    (segment) =>
+      Math.abs(segment.start_km - (segment.split_from - 1)) <=
+      FULL_KM_TOLERANCE * segment.split_from,
+  );
+  if (onMarks) {
+    return null;
+  }
+  return new Map(
+    segments.map((segment) => [
+      segment.split_from,
+      `${segment.start_km.toFixed(1)}–${segment.end_km.toFixed(1)}`,
+    ]),
+  );
+}

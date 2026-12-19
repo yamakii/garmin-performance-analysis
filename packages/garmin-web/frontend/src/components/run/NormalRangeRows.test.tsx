@@ -273,6 +273,18 @@ describe("NormalRangeRows", () => {
     expect(screen.getByText("判定対象外: 心拍ドリフト")).toBeInTheDocument();
   });
 
+  it("test_tracks_lay_out_by_the_section_width", () => {
+    renderRows(SIGNALS);
+
+    // Half a page is 396px and the fixed columns take 412: keyed to the
+    // screen, the track was 0px wide exactly on a PC. jsdom does no layout,
+    // so this pins the mechanism.
+    const row = rowOf("上下動比").firstElementChild as HTMLElement;
+    expect(row.className).toContain("@xl:grid-cols-");
+    expect(row.className).not.toMatch(/(^|\s)(md|lg):grid-cols-/);
+    expect(row.closest(".\\@container")).not.toBeNull();
+  });
+
   it("test_normal_range_note_counts_judged_rows_only", () => {
     const [within, edge, outside, , unread] = SIGNALS;
     // The edge of the usual range is still inside it.

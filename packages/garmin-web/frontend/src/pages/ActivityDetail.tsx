@@ -58,11 +58,16 @@ import {
   drawnSplitIndices,
   flaggedSplitMetrics,
   fragmentNote,
+  lapPositions,
   stepLabels,
 } from "../utils/splits";
 
 /** The readings every run's chart draws; the rest load when asked for. */
 const BASE_SERIES = ["speed", "heart_rate", "elevation"];
+const EXTRA_SERIES = FLOW_METRICS.map(({ key }) => key).filter(
+  (key) => !BASE_SERIES.includes(key),
+);
+const NO_SERIES: string[] = [];
 
 /**
  * Toggles offered up front on a wide screen. A phone offers pace and heart
@@ -293,10 +298,14 @@ export default function ActivityDetail() {
   const reportQuery = useRunReport(id);
   const versionsQuery = useSectionVersions(id);
   const sectionsQuery = useSections(id, selectedRunId ?? undefined);
-  // Two queries, so that adding a panel never blanks the ones on screen.
-  const extraMetrics = selectedMetrics.filter(
+  // Two queries, so that the page never waits for what it may not draw. The
+  // second asks for every extra at once: a key that grew with each switch
+  // blanked the added panels while the longer list loaded.
+  const extraMetrics = selectedMetrics.some(
     (metric) => !BASE_SERIES.includes(metric),
-  );
+  )
+    ? EXTRA_SERIES
+    : NO_SERIES;
   const seriesQuery = useTimeSeries(id, BASE_SERIES);
   const extraSeriesQuery = useTimeSeries(id, extraMetrics);
   const trackQuery = useTrack(id);
@@ -421,6 +430,12 @@ export default function ActivityDetail() {
     !multiStep && drawn.size > 0
       ? splits.filter((split) => drawn.has(split.split_index))
       : splits;
+  const positions = multiStep ? null : lapPositions(flow);
+  const recordTitle = multiStep
+    ? "区間ごとの記録"
+    : positions != null
+      ? "ラップごとの記録"
+      : "1kmごとの記録";
   const splitsNote = multiStep ? null : fragmentNote(flow);
 
   return (
@@ -519,7 +534,7 @@ export default function ActivityDetail() {
         {splits.length > 0 && (
           <div className="mt-6">
             <h3 className="mb-2 text-[15px] font-bold text-ink">
-              {multiStep ? "区間ごとの記録" : "1kmごとの記録"}
+              {recordTitle}
             </h3>
             {multiStep ? (
               <>
@@ -540,7 +555,8 @@ export default function ActivityDetail() {
               <KmTable
                 splits={listedSplits}
                 flagged={flagged}
-                caption="1kmごとの記録"
+                positions={positions}
+                caption={recordTitle}
               />
             )}
             {splitsNote != null && (
