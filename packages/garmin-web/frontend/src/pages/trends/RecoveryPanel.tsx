@@ -17,12 +17,15 @@ import type { RecoveryTrend, WellnessBaselineDeviation } from "../../types";
 import { formatDateLabel } from "../../utils/format";
 import { formatNumber } from "../../utils/formatNumber";
 import {
+  bandNote,
   bandOf,
-  isAdverse,
+  isAdverseReading,
+  judgedMorning,
   morningOf,
   morningSentence,
   rollingMean,
   type Band,
+  type JudgedMorning,
   type Reading,
 } from "./recoverySeries";
 
@@ -75,6 +78,7 @@ function panelOption(
   metric: Metric,
   readings: Reading[],
   band: Band | null,
+  judged: JudgedMorning | null,
 ): EChartsOption {
   const means = rollingMean(readings);
   const measured = readings.filter((r) => r.value != null);
@@ -145,7 +149,7 @@ function panelOption(
           symbolSize: r.date === latest ? 9 : 5,
           itemStyle: {
             opacity: 1,
-            color: isAdverse(r.value, band, metric.adverse)
+            color: isAdverseReading(r, band, metric.adverse, judged)
               ? THRESHOLD_LINE.warn
               : READING_DOT_COLOR,
           },
@@ -160,10 +164,12 @@ function MetricPanel({
   metric,
   readings,
   band,
+  judged,
 }: {
   metric: Metric;
   readings: Reading[];
   band: Band | null;
+  judged: JudgedMorning | null;
 }) {
   // Memoised so the chart option keeps its identity across renders: EChart
   // re-initialises whenever `option` changes.
@@ -171,9 +177,9 @@ function MetricPanel({
   const option = useMemo(
     () =>
       readings.some((r) => r.value != null)
-        ? panelOption(metric, readings, band)
+        ? panelOption(metric, readings, band, judged)
         : null,
-    [metric, readings, band],
+    [metric, readings, band, judged],
   );
   const latest = measured[measured.length - 1];
   if (option == null || latest == null) {
@@ -185,7 +191,9 @@ function MetricPanel({
         title={metric.title}
         status={`${morningOf(latest.date)} ${formatNumber(latest.value, 0)}${metric.unit}`}
         statusTone={
-          isAdverse(latest.value, band, metric.adverse) ? "warn" : "muted"
+          isAdverseReading(latest, band, metric.adverse, judged)
+            ? "warn"
+            : "muted"
         }
       />
       <EChart
@@ -210,6 +218,8 @@ export default function RecoveryPanel({ data, baseline }: RecoveryPanelProps) {
   const { series } = data;
   const rhrBand = useMemo(() => bandOf(baseline?.rhr), [baseline?.rhr]);
   const hrvBand = useMemo(() => bandOf(baseline?.hrv), [baseline?.hrv]);
+  const rhrJudged = useMemo(() => judgedMorning(baseline, "rhr"), [baseline]);
+  const hrvJudged = useMemo(() => judgedMorning(baseline, "hrv"), [baseline]);
   const rhr = useMemo(
     () => series.map((p) => ({ date: p.date, value: p.resting_hr })),
     [series],
@@ -231,16 +241,29 @@ export default function RecoveryPanel({ data, baseline }: RecoveryPanelProps) {
     readings: Reading[],
     band: Band | null,
     adverse: "above" | "below",
-  ) => readings.filter((r) => isAdverse(r.value, band, adverse)).length;
+    judged: JudgedMorning | null,
+  ) =>
+    readings.filter((r) => isAdverseReading(r, band, adverse, judged)).length;
   const counts = [
     ...(rhrBand != null
-      ? [{ text: "安静時心拍が高い日が", days: daysOutside(rhr, rhrBand, "above") }]
+      ? [
+          {
+            text: "安静時心拍が高い日が",
+            days: daysOutside(rhr, rhrBand, "above", rhrJudged),
+          },
+        ]
       : []),
     ...(hrvBand != null
-      ? [{ text: "HRVが低い日が", days: daysOutside(hrv, hrvBand, "below") }]
+      ? [
+          {
+            text: "HRVが低い日が",
+            days: daysOutside(hrv, hrvBand, "below", hrvJudged),
+          },
+        ]
       : []),
   ];
   const hasBand = counts.length > 0;
+  const note = bandNote(baseline);
 
   return (
     <div className="flex flex-col gap-4">
@@ -277,13 +300,21 @@ export default function RecoveryPanel({ data, baseline }: RecoveryPanelProps) {
             : []),
         ]}
       />
-      <MetricPanel metric={RHR} readings={rhr} band={rhrBand} />
-      <MetricPanel metric={HRV} readings={hrv} band={hrvBand} />
-      <p className="text-[13px] leading-[1.6] text-ink-muted">
-        {hasBand
-          ? "基準の範囲は、直近30日の平均±標準偏差です。"
-          : "個人の基準がまだ無いので、範囲は描いていません。"}
-      </p>
+      <MetricPanel
+        metric={RHR}
+        readings={rhr}
+        band={rhrBand}
+        judged={rhrJudged}
+      />
+      <MetricPanel
+        metric={HRV}
+        readings={hrv}
+        band={hrvBand}
+        judged={hrvJudged}
+      />
+      {note !== "" && (
+        <p className="text-[13px] leading-[1.6] text-ink-muted">{note}</p>
+      )}
     </div>
   );
 }

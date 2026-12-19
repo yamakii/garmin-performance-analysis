@@ -288,7 +288,9 @@ const DURABILITY: DurabilityTrend = {
 
 describe("TrainingLoadBlock", () => {
   it("test_training_load_two_panels", () => {
-    const [option] = optionsOf(<TrainingLoadBlock data={LOAD} />);
+    const [option] = optionsOf(
+      <TrainingLoadBlock data={LOAD} today="2026-07-05" />,
+    );
     const [load, acwr] = (option.series ?? []) as (Series & {
       yAxisIndex?: number;
       data?: { value: number; itemStyle?: ColorStyle }[];
@@ -297,7 +299,7 @@ describe("TrainingLoadBlock", () => {
     // Distance and ratio no longer share a plot: each has its own grid.
     expect(option.grid).toHaveLength(2);
     expect([load.yAxisIndex, acwr.yAxisIndex]).toEqual([0, 1]);
-    // The trend ends on 7/1, a Wednesday: the last week is still being run.
+    // 7/5 is the Sunday of the last week: it is still being run.
     expect(load.data?.map((d) => d.itemStyle?.color)).toEqual([
       PAST_BAR_COLOR,
       CURRENT_BAR_COLOR,
@@ -315,14 +317,17 @@ describe("TrainingLoadBlock", () => {
   it("test_training_load_marks_high_risk_weeks", () => {
     const weeks = LOAD.trend.weeks.map((week, index) => ({
       ...week,
-      acwr: index === 0 ? 1.8 : 1.5,
+      // 1.503 is high risk and served as 1.5; 1.5 itself is not.
+      acwr: 1.5,
+      status: index === 0 ? ("high_risk" as const) : ("caution" as const),
     }));
     const [option] = optionsOf(
       <TrainingLoadBlock
         data={{
-          current: { ...LOAD.current, end_date: "2026-07-05" },
+          current: { ...LOAD.current, end_date: "2026-07-04" },
           trend: { ...LOAD.trend, weeks },
         }}
+        today="2026-07-07"
       />,
     );
     const [load, acwr] = (option.series ?? []) as {
@@ -332,7 +337,8 @@ describe("TrainingLoadBlock", () => {
       THRESHOLD_LINE.bad,
       undefined,
     ]);
-    // Sunday: the week is complete, so no bar is set apart.
+    // The last run was on Saturday and the next week has begun: that week is
+    // over although the trend ends before its Sunday.
     expect(load.data?.[1].itemStyle?.color).toBe(PAST_BAR_COLOR);
   });
 });
@@ -390,7 +396,17 @@ describe("RecoveryPanel", () => {
             { date: "2026-07-01", resting_hr: 45, hrv_overnight_ms: 40 },
           ],
         }}
-        baseline={BASELINE}
+        baseline={{
+          ...BASELINE,
+          rhr: { ...BASELINE.rhr, today: 45, z: 0 },
+          hrv: {
+            ...BASELINE.hrv,
+            today: 40,
+            z: -1.67,
+            flag: "low",
+            adverse: true,
+          },
+        }}
       />,
     );
 

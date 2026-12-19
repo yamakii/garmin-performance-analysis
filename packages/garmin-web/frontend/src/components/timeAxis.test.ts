@@ -40,6 +40,15 @@ describe("timeAxis", () => {
     ]);
   });
 
+  it("test_month_axis_inside_one_month_is_labelled", () => {
+    const labels = (from: string, to: string) => {
+      const { axisLabel } = dateAxis(from, to, "month");
+      return axisLabel.customValues.map(axisLabel.formatter);
+    };
+    expect(labels("2026-03-05", "2026-03-20")).toEqual(["3/9", "3/16"]);
+    expect(labels("2026-03-05", "2026-03-05")).toEqual(["3/5"]);
+  });
+
   it("test_date_axis_leaves_room_for_the_end_marks", () => {
     const axis = dateAxis("2026-01-20", "2026-03-05", "month");
     expect(axis.type).toBe("time");

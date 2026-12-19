@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 import type { MetricBaseline, WellnessBaselineDeviation } from "../../types";
-import { isAdverse, morningSentence, rollingMean } from "./recoverySeries";
+import {
+  bandNote,
+  bandOf,
+  isAdverse,
+  isAdverseReading,
+  judgedMorning,
+  morningSentence,
+  rollingMean,
+} from "./recoverySeries";
 
 const TODAY = new Date(2026, 2, 10);
 
@@ -72,6 +80,50 @@ describe("isAdverse", () => {
   });
 });
 
+/** What the server returns for a night without a reading: no band either. */
+const NOT_MEASURED = { mean: null, std: null, today: null, z: null } as const;
+
+describe("isAdverseReading", () => {
+  it("test_judged_morning_follows_the_server", () => {
+    // The served band is rounded: 47 sits on 44.9 + 2.1, but is adverse.
+    const served = baseline(
+      { mean: 44.9, std: 2.1, today: 47, adverse: true },
+      {},
+    );
+    const band = bandOf(served.rhr);
+    const judged = judgedMorning(served, "rhr");
+    expect(
+      isAdverseReading({ date: "2026-03-10", value: 47 }, band, "above", judged),
+    ).toBe(true);
+    // Any other day is compared with the band itself.
+    expect(
+      isAdverseReading({ date: "2026-03-09", value: 47 }, band, "above", judged),
+    ).toBe(false);
+    expect(
+      isAdverseReading({ date: "2026-03-09", value: 48 }, band, "above", judged),
+    ).toBe(true);
+  });
+});
+
+describe("bandNote", () => {
+  it("test_band_note_names_the_reason", () => {
+    const drawn = "基準の範囲は、直近30日の平均±標準偏差です。";
+    expect(bandNote(baseline({}, {}), TODAY)).toBe(drawn);
+    // 30 nights of history, but none last night.
+    expect(bandNote(baseline({}, NOT_MEASURED), TODAY)).toBe(
+      `${drawn}HRVは今朝の記録が無いので、範囲を描いていません。`,
+    );
+    expect(bandNote(baseline(NOT_MEASURED, NOT_MEASURED), TODAY)).toBe(
+      "安静時心拍とHRVは今朝の記録が無いので、範囲を描いていません。",
+    );
+    expect(
+      bandNote(baseline({}, { mean: null, std: null, n: 5 }), TODAY),
+    ).toBe(`${drawn}HRVは個人の基準がまだ無いので、範囲を描いていません。`);
+    // Loading or failed: nothing is claimed about the baseline.
+    expect(bandNote(null, TODAY)).toBe("");
+  });
+});
+
 describe("morningSentence", () => {
   it("test_recovery_sentence", () => {
     expect(
@@ -84,7 +136,7 @@ describe("morningSentence", () => {
       "今朝は2つとも、悪いほうには外れていません。",
     );
     // A night that was not recorded is not called fine.
-    expect(morningSentence(baseline({}, { today: null }), TODAY)).toBe(
+    expect(morningSentence(baseline({}, NOT_MEASURED), TODAY)).toBe(
       "今朝の安静時心拍は、悪いほうには外れていません。",
     );
     // An old reading is dated rather than called this morning.

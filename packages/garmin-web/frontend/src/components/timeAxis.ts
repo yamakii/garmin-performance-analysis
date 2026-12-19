@@ -77,10 +77,12 @@ export function dateAxis(
   ticks: "week" | "month",
   padDays = 1,
 ) {
-  const values =
-    ticks === "week"
-      ? thinned(mondaysBetween(from, to))
-      : monthStartsBetween(from, to);
+  const months = ticks === "month" ? monthStartsBetween(from, to) : [];
+  // A few weeks inside one month hold no month start: label the days instead
+  // of leaving the axis without a date.
+  const byMonth = months.length > 0;
+  const weeks = byMonth ? [] : thinned(mondaysBetween(from, to));
+  const values = byMonth ? months : weeks.length > 0 ? weeks : [dayTime(to)];
   return {
     type: "time" as const,
     min: dayTime(from) - padDays * DAY_MS,
@@ -90,7 +92,7 @@ export function dateAxis(
       ...X_AXIS_STYLE.axisLabel,
       customValues: values,
       formatter: (value: number) =>
-        ticks === "week" ? shortDay(value) : monthName(value),
+        byMonth ? monthName(value) : shortDay(value),
     },
   };
 }

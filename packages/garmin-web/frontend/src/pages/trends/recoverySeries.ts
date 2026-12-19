@@ -62,6 +62,78 @@ export function isAdverse(
   return adverse === "above" ? value > band.hi : value < band.lo;
 }
 
+/**
+ * {@link isAdverse} for one reading of the series. The morning the server
+ * judged keeps the server's own `adverse`: the served mean and σ are rounded,
+ * so recomputing it can call a reading fine that the sentence calls out.
+ */
+export function isAdverseReading(
+  reading: Reading,
+  band: Band | null,
+  adverse: "above" | "below",
+  judged: JudgedMorning | null,
+): boolean {
+  return judged != null && reading.date === judged.date && reading.value != null
+    ? judged.adverse
+    : isAdverse(reading.value, band, adverse);
+}
+
+/** The server's verdict on one metric's latest morning. */
+export interface JudgedMorning {
+  date: string;
+  adverse: boolean;
+}
+
+export function judgedMorning(
+  baseline: WellnessBaselineDeviation | null | undefined,
+  metric: "rhr" | "hrv",
+): JudgedMorning | null {
+  if (baseline?.date == null || bandOf(baseline[metric]) == null) {
+    return null;
+  }
+  return { date: baseline.date, adverse: baseline[metric].adverse };
+}
+
+/**
+ * Why the band is or is not drawn, one sentence per reason. The server serves
+ * no mean for a morning without a reading, however long the history is, so a
+ * missing band is not the same as a baseline that does not exist yet. Empty
+ * while the baseline is loading or failed: the caller reports those.
+ */
+export function bandNote(
+  baseline: WellnessBaselineDeviation | null | undefined,
+  today: Date = new Date(),
+): string {
+  if (baseline == null) {
+    return "";
+  }
+  const metrics = [
+    { name: "安静時心拍", metric: baseline.rhr },
+    { name: "HRV", metric: baseline.hrv },
+  ];
+  const missing = metrics.filter(({ metric }) => bandOf(metric) == null);
+  const names = (list: typeof metrics) => list.map((m) => m.name).join("と");
+  const unread = missing.filter(
+    ({ metric }) => metric.today == null && metric.n > 0,
+  );
+  const unformed = missing.filter((m) => !unread.includes(m));
+  const morning =
+    baseline.date == null ? "最新の朝" : morningOf(baseline.date, today);
+  return [
+    ...(missing.length < metrics.length
+      ? ["基準の範囲は、直近30日の平均±標準偏差です。"]
+      : []),
+    ...(unread.length > 0
+      ? [
+          `${names(unread)}は${morning}の記録が無いので、範囲を描いていません。`,
+        ]
+      : []),
+    ...(unformed.length > 0
+      ? [`${names(unformed)}は個人の基準がまだ無いので、範囲を描いていません。`]
+      : []),
+  ].join("");
+}
+
 /** "今朝", or "12/7の朝" when the latest reading is from another day. */
 export function morningOf(iso: string, today: Date = new Date()): string {
   return iso.slice(0, 10) === toIsoDate(today) ? "今朝" : `${shortDay(iso)}の朝`;

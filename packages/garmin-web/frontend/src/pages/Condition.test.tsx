@@ -390,7 +390,7 @@ describe("Condition", () => {
 
     expect(await screen.findByText(/HRVが基準の外です。/)).toBeInTheDocument();
     expect(container.querySelector("#recovery")).toHaveTextContent(
-      "HRVが低い日が 0日",
+      "HRVが低い日が 1日",
     );
   });
 
@@ -424,6 +424,9 @@ describe("Condition", () => {
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("個人の基準の読み込みに失敗しました");
     expect(container.querySelector("#recovery")).toContainElement(alert);
+    expect(container.querySelector("#recovery")).not.toHaveTextContent(
+      "個人の基準がまだ無い",
+    );
   });
 
   it("test_condition_quiet_sections_are_one_line", async () => {

@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import type { TopLevelFormatterParams } from "echarts/types/dist/shared";
+import ChartKey from "../../components/ChartKey";
 import EChart from "../../components/EChart";
 import {
   AXIS_LABEL_COLOR,
@@ -16,10 +17,13 @@ import {
 import { dayTime, shortDay } from "../../components/timeAxis";
 import type { EChartsOption } from "../../lib/echarts";
 import type { AcwrStatus, AcwrTrend, AcwrWeek } from "../../types";
+import { toIsoDate } from "../../utils/format";
 import { formatNumber } from "../../utils/formatNumber";
 
 interface TrainingLoadBlockProps {
   data: AcwrTrend;
+  /** Injectable clock for tests; decides whether the last week is over. */
+  today?: string;
 }
 
 /** ACWR warning line: ratios above 1.5 carry elevated injury risk. */
@@ -156,10 +160,10 @@ function loadOption(weeks: AcwrWeek[], ongoing: boolean): EChartsOption {
         lineStyle: { color: INK_COLOR, width: 2 },
         data: weeks.map((w, index) => ({
           value: w.acwr,
-          ...(w.acwr != null &&
-            w.acwr > ACWR_WARNING_LINE && {
-              itemStyle: { color: THRESHOLD_LINE.bad },
-            }),
+          // The served status, not the rounded ratio: 1.503 arrives as 1.5.
+          ...(w.status === "high_risk" && {
+            itemStyle: { color: THRESHOLD_LINE.bad },
+          }),
           ...(index === last && {
             label: {
               show: true,
@@ -196,25 +200,29 @@ function loadOption(weeks: AcwrWeek[], ongoing: boolean): EChartsOption {
   };
 }
 
-/** Is the last week of the trend the one `endDate` falls in, and not over? */
-function isOngoing(weeks: AcwrWeek[], endDate: string | null): boolean {
+/**
+ * Is the last week of the trend still being run? Judged by today: the trend
+ * ends on the last day that has a run, which can be weeks ago.
+ */
+function isOngoing(weeks: AcwrWeek[], today: string): boolean {
   const last = weeks[weeks.length - 1];
-  if (last == null || endDate == null) {
+  if (last == null) {
     return false;
   }
-  const sunday = new Date(dayTime(last.week_start));
-  sunday.setDate(sunday.getDate() + 6);
-  return dayTime(endDate) < sunday.getTime();
+  const lastDay = new Date(dayTime(last.week_start));
+  lastDay.setDate(lastDay.getDate() + 6);
+  return dayTime(today) <= lastDay.getTime();
 }
 
 /** 訓練の負荷: what the ratio says now, then the weeks behind it. */
-export default function TrainingLoadBlock({ data }: TrainingLoadBlockProps) {
+export default function TrainingLoadBlock({
+  data,
+  today = toIsoDate(new Date()),
+}: TrainingLoadBlockProps) {
   const { current, trend } = data;
   const weeks = trend.weeks;
-  const option = useMemo(
-    () => loadOption(weeks, isOngoing(weeks, current.end_date)),
-    [weeks, current.end_date],
-  );
+  const ongoing = isOngoing(weeks, today);
+  const option = useMemo(() => loadOption(weeks, ongoing), [weeks, ongoing]);
 
   if (current.status === "insufficient_data" || current.acwr == null) {
     return (
@@ -239,6 +247,14 @@ export default function TrainingLoadBlock({ data }: TrainingLoadBlockProps) {
         >
           急性負荷が慢性負荷を大きく上回っています。故障リスクが高いため、ボリュームを抑えてください。
         </p>
+      )}
+      {ongoing && (
+        <ChartKey
+          items={[
+            { mark: "bar", color: PAST_BAR_COLOR, label: "終わった週" },
+            { mark: "bar", color: CURRENT_BAR_COLOR, label: "今週（途中）" },
+          ]}
+        />
       )}
       <EChart
         option={option}
