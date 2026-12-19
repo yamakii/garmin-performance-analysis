@@ -1,0 +1,31 @@
+{
+  "_doc": "Source for scripts/build-plugins.py (#1755). Every directory in .claude/skills/ is listed once: in a plugin's skills, or in not_distributed (development skills that need a repo checkout). Edit this file, run `uv run python scripts/build-plugins.py`, and commit the built plugins/<name>/ and .claude-plugin/marketplace.json with it.",
+  "marketplace": {
+    "name": "garmin-performance-analysis",
+    "description": "Coaching skills for the garmin-db connector",
+    "owner": {"name": "yamakii"}
+  },
+  "plugins": [
+    {
+      "name": "garmin-coach",
+      "description": "Running coach skills over the garmin-db connector: daily check-in, run debrief, coaching questions, weekly review, block and goal planning, Garmin workout scheduling, and run analysis.",
+      "skills": [
+        "coach",
+        "daily-checkin",
+        "run-debrief",
+        "weekly-review",
+        "schedule-workout",
+        "plan-block",
+        "set-goal",
+        "analyze-activity"
+      ]
+    }
+  ],
+  "not_distributed": [
+    "decompose",
+    "maintenance",
+    "project-status",
+    "ship-pr",
+    "verify"
+  ]
+}
