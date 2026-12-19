@@ -7,6 +7,7 @@ import {
 import type {
   FormAnomalyFlagsResponse,
   GoalRace,
+  PlanActivity,
   PlanWeek,
   Prescription,
   RaceReadiness,
@@ -66,14 +67,25 @@ function prescriptionText(prescription: Prescription): string {
     : `今日は${session}。`;
 }
 
+/** "今日は 10.0km を走りました。" — the run that already happened today. */
+function activityText(activity: PlanActivity): string {
+  return activity.total_distance_km != null
+    ? `今日は ${activity.total_distance_km.toFixed(1)}km を走りました。`
+    : "今日のランは記録済みです。";
+}
+
 /**
  * The verdict line of the home page: the morning recommendation plus today's
  * prescription. A day with no prescription says so rather than guessing — the
  * plan is the coach's, not the page's.
+ *
+ * Once today's run is recorded the sentence reports it instead of still asking
+ * for it: the prescription's own status can lag the run by a review (#1758).
  */
 export function homeVerdict(
   status: RecoveryStatus,
   prescription: Prescription | null,
+  activity: PlanActivity | null = null,
 ): Verdict {
   const label =
     RECOMMENDATION_LABELS[status.recommendation] ??
@@ -82,9 +94,11 @@ export function homeVerdict(
     verdict: `${label}。`,
     tone: TONE_BY_RECOMMENDATION[status.recommendation] ?? "neutral",
     rest:
-      prescription != null
-        ? prescriptionText(prescription)
-        : "今日の処方はありません。",
+      activity != null
+        ? activityText(activity)
+        : prescription != null
+          ? prescriptionText(prescription)
+          : "今日の処方はありません。",
   };
 }
 
@@ -120,7 +134,9 @@ export function conditionVerdict(
 
   if (flags != null) {
     parts.push(
-      flags.flags.length > 0 ? `${flags.flags.length} 件の注意点` : "注意点なし",
+      flags.flags.length > 0
+        ? `フォームの注意点 ${flags.flags.length} 件`
+        : "フォームの注意点なし",
     );
   }
 
@@ -142,6 +158,15 @@ export function todayPrescription(
 ): Prescription | null {
   const day = week?.days.find((planDay) => planDay.date === todayIso) ?? null;
   return day?.prescriptions[0] ?? null;
+}
+
+/** The first run recorded today, or null while the day is still ahead. */
+export function todayActivity(
+  week: PlanWeek | null,
+  todayIso: string,
+): PlanActivity | null {
+  const day = week?.days.find((planDay) => planDay.date === todayIso) ?? null;
+  return day?.activities[0] ?? null;
 }
 
 /**

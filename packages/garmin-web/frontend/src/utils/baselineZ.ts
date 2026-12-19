@@ -31,9 +31,6 @@ const HIGHER_IS_BETTER: Record<MetricBaseline["metric"], boolean> = {
   rhr: false,
 };
 
-/** Outside the personal band: |z| beyond this is what the page calls 基準外. */
-export const Z_OUTSIDE = 1.5;
-
 /** Half-width of the bar track, in percent of the track. */
 const HALF_TRACK = 50;
 
@@ -69,7 +66,12 @@ export interface ZRow extends ZBarRow {
   label: string;
   /** The reader's own adverse flag, as served. */
   adverse: boolean;
-  /** |z| > 1.5 — far enough out to be called 基準外. */
+  /**
+   * What every surface calls 基準外: past the personal band (mean ± σ) on the
+   * unfavourable side. This is the server's `adverse` flag, never a second
+   * threshold of the page's own — a row quiet here while the vitals row says
+   * 基準外 about the same reading is the contradiction #1758 removed.
+   */
   outside: boolean;
 }
 
@@ -111,7 +113,7 @@ export function baselineZRows(data: WellnessBaselineDeviation): ZRow[] {
       label: BASELINE_METRIC_LABELS[key],
       z,
       adverse: baseline.adverse,
-      outside: z != null && Math.abs(z) > Z_OUTSIDE,
+      outside: z != null && baseline.adverse,
       direction: directionOf(key, z),
     };
   });

@@ -109,8 +109,10 @@ function vitalsItems(
           : "muted",
     },
     {
+      // Last night's reading, because that is what the note judges. The 7-day
+      // median stands in only when the night was not recorded (#1758).
       label: "安静時心拍",
-      value: reading(rhr?.median_7d),
+      value: reading(rhrBaseline?.today ?? rhr?.median_7d),
       unit: "bpm",
       note: bandNote(rhrBaseline, "基準", false),
       noteTone: rhrBaseline?.adverse === true ? "warn" : "muted",

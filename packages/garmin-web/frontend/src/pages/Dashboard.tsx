@@ -36,7 +36,7 @@ import {
   toIsoDate,
 } from "../utils/format";
 import { formatNumber } from "../utils/formatNumber";
-import { homeVerdict, todayPrescription } from "../utils/verdict";
+import { homeVerdict, todayActivity, todayPrescription } from "../utils/verdict";
 import ProgressRow from "./dashboard/ProgressRow";
 import WeekStrip from "./dashboard/WeekStrip";
 
@@ -168,6 +168,7 @@ function vitalsItems(
   const hrvBand = baselineBand(baseline?.hrv ?? null);
   const rhrBaseline = baseline?.rhr ?? null;
   const rhrBand = baselineBand(rhrBaseline);
+  const rhrShown = rhrBaseline?.today ?? rhr?.median_7d ?? null;
   const rhrDelta =
     rhrBaseline?.today != null && rhrBaseline.mean != null
       ? rhrBaseline.today - rhrBaseline.mean
@@ -190,7 +191,9 @@ function vitalsItems(
     },
     {
       label: "安静時心拍",
-      value: rhr?.median_7d != null ? formatNumber(rhr.median_7d, 0) : "—",
+      // Last night's reading, because that is what the note judges. The 7-day
+      // median stands in only when the night was not recorded (#1758).
+      value: rhrShown != null ? formatNumber(rhrShown, 0) : "—",
       unit: "bpm",
       note:
         rhrBaseline?.adverse === true && rhrDelta != null
@@ -318,6 +321,7 @@ export default function Dashboard() {
           const verdict = homeVerdict(
             status,
             todayPrescription(currentWeek, todayIso),
+            todayActivity(currentWeek, todayIso),
           );
           return (
             <VerdictLine

@@ -48,6 +48,37 @@ def test_get_goal_empty(empty_goal_db_path):
 
 
 @pytest.mark.integration
+def test_goal_result_is_the_run_matching_the_race_distance(goal_db_path):
+    """A finished race carries its own time, not the same day's warm-up jog."""
+    conn = duckdb.connect(str(goal_db_path))
+    try:
+        conn.execute(
+            "CREATE TABLE IF NOT EXISTS activities (activity_id BIGINT, "
+            "activity_date DATE, total_distance_km DOUBLE, "
+            "total_time_seconds INTEGER)"
+        )
+        conn.execute(
+            "UPDATE athlete_goals SET distance_km = 42.195 "
+            "WHERE race_name = 'つくばマラソン'"
+        )
+        for activity_id, km, seconds in [(901, 2.0, 800), (902, 42.6, 16000)]:
+            conn.execute(
+                "INSERT INTO activities (activity_id, activity_date, "
+                "total_distance_km, total_time_seconds) VALUES (?, ?, ?, ?)",
+                [activity_id, "2026-11-22", km, seconds],
+            )
+    finally:
+        conn.close()
+
+    with get_connection(goal_db_path) as read_conn:
+        goals = get_goal(read_conn)["goals"]
+
+    assert goals[0]["result_time_seconds"] == 16000
+    # No race date yet, so nothing can have been run.
+    assert goals[1]["result_time_seconds"] is None
+
+
+@pytest.mark.integration
 def test_goal_focus_notes_strips_pictographs(goal_db_path):
     """A profile saved before the write gate is served without emoji (#1428)."""
     conn = duckdb.connect(str(goal_db_path))

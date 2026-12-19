@@ -63,7 +63,7 @@ describe("baselineZRows", () => {
       outside: false,
       z: -0.4,
     });
-    // A high resting HR is bad in the opposite sign, and |z| > 1.5.
+    // A high resting HR is bad in the opposite sign, and flagged adverse.
     expect(row(rows, "rhr")).toMatchObject({
       direction: "unfavorable",
       outside: true,
@@ -71,6 +71,21 @@ describe("baselineZRows", () => {
     });
     // Readiness above the baseline is simply good news.
     expect(row(rows, "readiness").direction).toBe("favorable");
+  });
+
+  it("test_outside_follows_the_server_adverse_flag", () => {
+    // z -1.2 is past the mean ± σ band: the vitals row calls it 基準外, so
+    // the bar has to as well.
+    const rows = baselineZRows(
+      deviation({
+        hrv: metric("hrv", { z: -1.2, flag: "low", adverse: true }),
+        readiness: metric("readiness", { z: 1.8, flag: "high" }),
+      }),
+    );
+
+    expect(row(rows, "hrv").outside).toBe(true);
+    // Far out on the good side is not a caution.
+    expect(row(rows, "readiness").outside).toBe(false);
   });
 
   it("reports an insufficient baseline as no reading at all", () => {

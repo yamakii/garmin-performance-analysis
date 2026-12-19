@@ -275,7 +275,7 @@ describe("Condition", () => {
     // it (nothing out of band, one caution from the recent runs).
     const heading = await screen.findByRole("heading", { level: 1 });
     expect(heading).toHaveTextContent("回復は良好。");
-    expect(heading).toHaveTextContent("1 件の注意点");
+    expect(heading).toHaveTextContent("フォームの注意点 1 件");
     expect(screen.getByText(RECOVERY_STATUS.reasons[0])).toBeInTheDocument();
 
     // ② The four numbers sit directly under it, at the `#today` anchor.
@@ -423,7 +423,31 @@ describe("Condition", () => {
     ).toBeInTheDocument();
     // The verdict counts the same zero.
     expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent(
-      "注意点なし",
+      "フォームの注意点なし",
     );
+  });
+
+  it("test_rhr_vital_shows_the_reading_its_note_judges", async () => {
+    stubConditionFetch({
+      wellnessBaseline: {
+        ...WELLNESS_BASELINE_WITHIN,
+        rhr: {
+          metric: "rhr",
+          mean: 50.0,
+          std: 2.0,
+          today: 54,
+          z: 2.0,
+          flag: "high",
+          adverse: true,
+          n: 30,
+        },
+        overall_flag: true,
+      },
+    });
+
+    const { container } = renderCondition();
+
+    expect(await screen.findByText("基準外 48–52")).toBeInTheDocument();
+    expect(container.querySelector("#today")).toHaveTextContent("54bpm");
   });
 });
