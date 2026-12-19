@@ -68,7 +68,7 @@ describe("StepsTable", () => {
       "1本目",
       "1.11",
       "6:00",
-      "5:24/km",
+      "5:24",
       "170",
       "175",
     ]);
@@ -76,7 +76,7 @@ describe("StepsTable", () => {
       within(screen.getByRole("table")).getAllByRole("columnheader").map(
         (header) => header.textContent,
       ),
-    ).toEqual(["区間", "KM", "時間", "ペース", "平均心拍", "最大心拍"]);
+    ).toEqual(["区間", "km", "時間", "ペース", "心拍", "最大"]);
   });
 
   it("test_step_duration_reads_as_a_clock", () => {

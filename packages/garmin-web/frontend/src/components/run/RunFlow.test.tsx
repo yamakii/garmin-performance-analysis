@@ -5,17 +5,20 @@ import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import RunFlow, {
   CARRIER_SERIES_NAME,
+  flowLayout,
   SCENE_TINTS,
   segmentAt,
   segmentTooltipHtml,
+  stepPoints,
 } from "./RunFlow";
-import { CHART_FONT_SIZE, METRIC_COLORS, THRESHOLD_LINE } from "../chartTheme";
+import { CHART_FONT_SIZE, INK_COLOR, METRIC_COLORS } from "../chartTheme";
 import { REGISTERED_SERIES_TYPES } from "../../lib/echarts";
 import type {
   RunFlowData,
   RunFlowSegment,
   RunFlowStep,
   RunMoment,
+  TimeSeriesResponse,
 } from "../../types";
 
 // The chart's canvas says nothing in jsdom; what matters is the option the
@@ -33,12 +36,13 @@ type MarkItem = {
   xAxis?: number;
   yAxis?: number;
   itemStyle?: { color?: string };
-  lineStyle?: { color?: string; type?: string };
+  lineStyle?: { color?: string; type?: string; width?: number; opacity?: number };
   label?: { show?: boolean; formatter?: string; position?: string };
 };
 type Series = {
   name?: string;
   type?: string;
+  lineStyle?: { color?: string; width?: number; opacity?: number };
   tooltip?: { show?: boolean };
   data?: [number, number | null][];
   markArea?: { data?: MarkItem[][] };
@@ -47,7 +51,9 @@ type Series = {
 type Axis = {
   type?: string;
   gridIndex?: number;
+  min?: number;
   max?: number;
+  inverse?: boolean;
   interval?: number;
   name?: string;
   nameLocation?: string;
@@ -56,7 +62,7 @@ type Grid = { top?: number; height?: number; right?: number };
 type Graphic = {
   top?: number;
   right?: number;
-  style?: { text?: string; align?: string; fontSize?: number };
+  style?: { text?: string; fill?: string; align?: string; fontSize?: number };
 };
 type ChartOption = {
   grid?: Grid[];
@@ -167,6 +173,25 @@ const STEADY_SEGMENTS = [400, 386, 380, 372, 360].map((pace, index) =>
 );
 const STEADY_FLOW = flowOf(STEADY_SEGMENTS);
 
+/** The same road as two steps: the scenes are then numbered on the chart. */
+const STEPPED_FLOW = flowOf(STEADY_SEGMENTS, {
+  steps: [
+    step("s1", ["ウォームアップ", "アップ"], [1, 2]),
+    step("s2", ["本編", "本編"], [3, 5]),
+  ],
+});
+
+/** A reading every 100 s of the steady run: five kilometres in 2000 s. */
+const SERIES: TimeSeriesResponse = {
+  timestamps: Array.from({ length: 21 }, (_, index) => 7 + index * 100),
+  metrics: {
+    speed: Array.from({ length: 21 }, () => 2.5),
+    heart_rate: Array.from({ length: 21 }, (_, index) => 130 + index),
+    elevation: Array.from({ length: 21 }, (_, index) => 10 + (index % 5) * 4),
+    cadence: Array.from({ length: 21 }, (_, index) => (index < 10 ? 170 : 176)),
+  },
+};
+
 const MOMENTS = [
   moment("m1", "start", [1, 1], { label_ja: "1 km" }),
   moment("m2", "climb", [2, 2], { label_ja: "2 km" }),
@@ -186,6 +211,7 @@ function renderFlow(
   moments: RunMoment[] = MOMENTS,
   timeline = TIMELINE,
   hrCeiling: number | null = 150,
+  extra: { series?: TimeSeriesResponse; metrics?: string[] } = {},
 ) {
   captured.options.length = 0;
   render(
@@ -194,6 +220,7 @@ function renderFlow(
       moments={moments}
       timeline={timeline}
       hrCeiling={hrCeiling}
+      {...extra}
     />,
   );
   return captured.options[0];
@@ -276,7 +303,7 @@ describe("RunFlow chart axis", () => {
     for (const axis of option.xAxis ?? []) {
       expect(axis.name).toBeUndefined();
     }
-    const unit = option.graphic?.[0];
+    const unit = option.graphic?.at(-1);
     expect(unit?.style?.text).toBe("km");
     expect(unit?.style?.align).toBe("right");
     const lower = (option.grid ?? [])[2];
@@ -298,83 +325,150 @@ describe("RunFlow chart axis", () => {
     }
   });
 
-  it("states the axis and what a step's width means", () => {
-    renderFlow();
-    expect(
-      screen.getByText(/横軸は実際の距離（km）/),
-    ).toHaveTextContent("段の幅 = そのスプリット（区間）が覆った距離");
+  it("names the two line weights, and the axis when it is time", () => {
+    renderFlow(STEADY_FLOW, MOMENTS, TIMELINE, 150, { series: SERIES });
+    expect(screen.getByText("太線は1kmごと、細線は実測")).toBeInTheDocument();
 
+    // No readings yet: the note must not promise a line that is not drawn.
     renderFlow(flowOf(STEADY_SEGMENTS, { axis: "time", total_s: 2000 }), []);
-    expect(screen.getByText(/横軸は経過時間（分）/)).toBeInTheDocument();
+    expect(
+      screen.getByText("区間ごとの平均。横軸は経過時間"),
+    ).toBeInTheDocument();
   });
 });
 
-describe("RunFlow series legend", () => {
-  it("test_run_flow_legend_names_the_series", () => {
-    renderFlow();
+/** The text of every label drawn on the canvas outside the plots. */
+function canvasTexts(option: ChartOption): string[] {
+  return (option.graphic ?? []).map((item) => item.style?.text ?? "");
+}
 
-    // The y-axis titles are gone (#1277), so this row is the only thing that
-    // says which line is which.
-    expect(screen.getByText("ペース /km（上が速い）")).toBeInTheDocument();
-    expect(screen.getByText("平均心拍")).toBeInTheDocument();
-    expect(screen.getByText("最大心拍")).toBeInTheDocument();
+describe("RunFlow panels", () => {
+  it("test_panel_titles_sit_in_a_row_of_their_own", () => {
+    const option = renderFlow(STEADY_FLOW, MOMENTS, TIMELINE, 150, {
+      series: SERIES,
+    });
+
+    expect(canvasTexts(option)).toEqual([
+      "ペース /km（上が速い）",
+      "心拍 bpm",
+      "高低差 16m",
+      "点線は上限 150",
+      "km",
+    ]);
+    const pace = option.graphic?.[0];
+    expect(pace?.style?.fill).toBe(METRIC_COLORS.speed);
+    // Above its own plot and below the one before it: inside the plot every
+    // position ended up under a tick label or the line (#1277, #1285).
+    const grids = option.grid ?? [];
+    option.graphic?.slice(0, 3).forEach((title, index) => {
+      const above = grids[index];
+      const own = grids[index + 1];
+      const top = title.top ?? 0;
+      expect(top + CHART_FONT_SIZE).toBeLessThan(own.top ?? 0);
+      if (index > 0) {
+        expect(top).toBeGreaterThan((above.top ?? 0) + (above.height ?? 0));
+      }
+    });
   });
 
-  it("test_run_flow_legend_swatches_use_series_colours", () => {
-    const { container } = render(
-      <RunFlow flow={STEADY_FLOW} moments={MOMENTS} timeline={TIMELINE} hrCeiling={150} />,
-    );
-
-    const pace = container.querySelector<HTMLElement>('[data-series="pace"]');
-    const heartRate = container.querySelector<HTMLElement>(
-      '[data-series="heart_rate"]',
-    );
-    // jsdom normalises the inline colour to rgb(); compare through a probe so
-    // the test follows METRIC_COLORS instead of pinning a literal.
-    const probe = document.createElement("span");
-    probe.style.backgroundColor = METRIC_COLORS.speed;
-    expect(pace?.style.backgroundColor).toBe(probe.style.backgroundColor);
-    probe.style.backgroundColor = METRIC_COLORS.heart_rate;
-    expect(heartRate?.style.backgroundColor).toBe(probe.style.backgroundColor);
-  });
-
-  it("test_ceiling_is_named_in_the_legend_not_on_the_canvas", () => {
-    const { container } = render(
-      <RunFlow flow={STEADY_FLOW} moments={MOMENTS} timeline={TIMELINE} hrCeiling={150} />,
-    );
-    const option = captured.options[captured.options.length - 1];
-
-    // The line stays; its label left the canvas. At the start it met the y
-    // axis' tick (#1277), outside the end the scene number (#1269), inside the
-    // end the max-HR rings of a run that finished at its ceiling (#1285).
+  it("test_ceiling_is_named_beside_the_panel_title", () => {
+    const option = renderFlow();
     const ceiling = seriesNamed(option, "心拍")?.markLine?.data?.find(
       (item) => item.yAxis === 150,
     );
-    expect(ceiling?.lineStyle?.type).toBe("dotted");
+    // The colour is ink: the cap is a fact of the plan, not a warning.
+    expect(ceiling?.lineStyle).toEqual({ type: "dotted", color: INK_COLOR });
     expect(ceiling?.label?.show).toBe(false);
 
-    const swatch = container.querySelector<HTMLElement>(
-      '[data-series="hr_ceiling"]',
-    );
-    const probe = document.createElement("span");
-    probe.style.borderColor = THRESHOLD_LINE.warn;
-    expect(swatch?.style.borderColor).toBe(probe.style.borderColor);
-    expect(swatch?.parentElement?.textContent).toBe("上限 150");
+    const free = renderFlow(STEADY_FLOW, MOMENTS, TIMELINE, null);
+    expect(canvasTexts(free).join()).not.toContain("上限");
   });
 
-  it("test_legend_has_no_ceiling_entry_without_a_prescription", () => {
-    const { container } = render(
-      <RunFlow flow={STEADY_FLOW} moments={MOMENTS} timeline={TIMELINE} hrCeiling={null} />,
-    );
+  it("test_flow_draws_raw_line_under_the_steps", () => {
+    const option = renderFlow(STEADY_FLOW, [], [], 150, { series: SERIES });
+    const names = option.series?.map((series) => series.name) ?? [];
+    expect(names.indexOf("心拍（実測）")).toBeLessThan(names.indexOf("心拍"));
 
-    expect(container.querySelector('[data-series="hr_ceiling"]')).toBeNull();
-    expect(screen.queryByText(/上限/)).not.toBeInTheDocument();
+    const raw = seriesNamed(option, "心拍（実測）");
+    const steps = seriesNamed(option, "心拍");
+    expect(raw?.lineStyle?.width).toBeLessThan(steps?.lineStyle?.width ?? 0);
+    expect(raw?.lineStyle?.color).toBe(steps?.lineStyle?.color);
+    // The clock starts at the first reading and lands on the run's own axis:
+    // 200 s into 400 s kilometres is half a kilometre.
+    expect(raw?.data?.[2]).toEqual([0.5, 132]);
+    expect(raw?.data?.at(-1)?.[0]).toBe(5);
+    // 2.5 m/s is 400 s/km.
+    expect(seriesNamed(option, "ペース（実測）")?.data?.[0]).toEqual([0, 400]);
   });
 
-  it("draws no legend when there is nothing to draw", () => {
-    render(<RunFlow flow={null} moments={MOMENTS} timeline={TIMELINE} hrCeiling={null} />);
+  it("draws a stop as a gap, not as a line to the bottom", () => {
+    const speed = SERIES.metrics.speed.map((value, index) =>
+      index === 8 ? 0 : index === 9 ? 0.4 : value,
+    );
+    const option = renderFlow(STEADY_FLOW, [], [], 150, {
+      series: { ...SERIES, metrics: { ...SERIES.metrics, speed } },
+    });
+    const raw = seriesNamed(option, "ペース（実測）")?.data ?? [];
 
-    expect(screen.queryByText("平均心拍")).not.toBeInTheDocument();
+    // Standing still has no pace, and 41:40/km would flatten the run itself.
+    expect(raw[8][1]).toBeNull();
+    expect(raw[9][1]).toBeNull();
+    expect(option.yAxis?.[1].max ?? 0).toBeLessThan(600);
+  });
+
+  it("test_flow_toggle_adds_a_panel", () => {
+    const two = renderFlow(STEADY_FLOW, [], [], 150, { series: SERIES });
+    const three = renderFlow(STEADY_FLOW, [], [], 150, {
+      series: SERIES,
+      metrics: ["cadence", "speed", "heart_rate"],
+    });
+
+    expect(three.grid).toHaveLength((two.grid ?? []).length + 1);
+    // Always in one order, whatever order the switches were pressed in.
+    expect(canvasTexts(three).slice(0, 3)).toEqual([
+      "ペース /km（上が速い）",
+      "心拍 bpm",
+      "ケイデンス spm",
+    ]);
+    // Its steps are the mean of the readings inside each kilometre.
+    expect(seriesNamed(three, "ケイデンス")?.data?.[0]).toEqual([0, 170]);
+    expect(seriesNamed(three, "ケイデンス")?.data?.at(-1)).toEqual([5, 176]);
+  });
+
+  it("draws the steps alone while the readings are missing", () => {
+    const option = renderFlow();
+
+    expect(option.series?.map((series) => series.name)).toEqual([
+      "場面",
+      "区間",
+      "ペース",
+      "心拍",
+    ]);
+  });
+
+  it("test_small_riser_breaks_the_line_instead_of_sloping", () => {
+    // ECharts drops a piece of 2px or less, so two kilometres 1 s apart
+    // were joined by one long slope.
+    const spans: [number, number][] = [
+      [0, 1],
+      [1, 2],
+      [2, 3],
+    ];
+    expect(stepPoints(spans, [400, 401, 380], 1.2)).toEqual([
+      [0, 400],
+      [1, 400],
+      [1, null],
+      [1, 401],
+      [2, 401],
+      [2, 380],
+      [3, 380],
+    ]);
+  });
+
+  it("reserves no caption row when no scene is numbered", () => {
+    const plain = flowLayout(["speed"], { captions: false, elevation: false });
+    const bands = flowLayout(["speed"], { captions: true, elevation: false });
+    expect(bands.height).toBeGreaterThan(plain.height);
   });
 });
 
@@ -386,7 +480,6 @@ describe("RunFlow series", () => {
     // split that the heart-rate line still plots (#1268).
     expect(seriesNamed(option, "ペース")?.data).toHaveLength(10);
     expect(seriesNamed(option, "心拍")?.data).toHaveLength(10);
-    expect(seriesNamed(option, "最大心拍")?.data).toHaveLength(5);
     // Nothing else is plotted: 場面 is the caption row, which carries one
     // invisible point so its labels have somewhere to hang, and 区間 is the
     // invisible series the tooltip reads (#1285).
@@ -395,27 +488,24 @@ describe("RunFlow series", () => {
       "区間",
       "ペース",
       "心拍",
-      "最大心拍",
     ]);
     expect(seriesNamed(option, "場面")?.data).toEqual([[0, 0]]);
   });
 
   it("test_run_flow_only_uses_registered_series_types", () => {
-    const option = renderFlow();
+    const option = renderFlow(STEADY_FLOW, MOMENTS, TIMELINE, 150, {
+      series: SERIES,
+    });
 
     // ECharts is tree-shaken: a series whose chart module is not registered in
-    // lib/echarts.ts is accepted, drawn nowhere and reported nowhere. The max
-    // heart-rate markers were exactly that until ScatterChart was registered
-    // (#1283), while every assertion on the option object kept passing.
+    // lib/echarts.ts is accepted, drawn nowhere and reported nowhere. A series
+    // was exactly that once (#1283), while every assertion on the option object
+    // kept passing.
     const types = option.series?.map((series) => series.type) ?? [];
     expect(types.length).toBeGreaterThan(0);
     for (const type of types) {
       expect(REGISTERED_SERIES_TYPES).toContain(type);
     }
-
-    const maxHr = seriesNamed(option, "最大心拍");
-    expect(maxHr?.type).toBe("scatter");
-    expect(maxHr?.data).toHaveLength(STEADY_SEGMENTS.length);
   });
 
   it("test_run_flow_component_has_no_fragment_rule", () => {
@@ -442,7 +532,7 @@ describe("RunFlow series", () => {
       (item) => item.yAxis === 150,
     );
     expect(ceiling?.lineStyle?.type).toBe("dotted");
-    expect(ceiling?.lineStyle?.color).toBe(THRESHOLD_LINE.warn);
+    expect(ceiling?.lineStyle?.color).toBe(INK_COLOR);
   });
 
   it("draws no ceiling on a day without a prescription", () => {
@@ -470,7 +560,7 @@ describe("RunFlow tooltip", () => {
 
     // ECharts reports the nearest *point*, and a step has two: left to the
     // drawn series the tooltip showed pace twice and lost 心拍 (#1285).
-    for (const name of ["場面", "ペース", "心拍", "最大心拍"]) {
+    for (const name of ["場面", "ペース", "心拍"]) {
       expect(seriesNamed(option, name)?.tooltip?.show).toBe(false);
     }
     expect(seriesNamed(option, CARRIER_SERIES_NAME)?.tooltip?.show).not.toBe(
@@ -555,7 +645,7 @@ describe("RunFlow tooltip", () => {
 
 describe("RunFlow scene bands", () => {
   it("test_single_split_scene_is_a_band", () => {
-    const option = renderFlow(STEADY_FLOW, [
+    const option = renderFlow(STEPPED_FLOW, [
       moment("m1", "start", [1, 1], { km_from: 0, km_to: 1 }),
     ]);
 
@@ -564,8 +654,20 @@ describe("RunFlow scene bands", () => {
     expect(bandSpans(option)).toEqual([[0, 1]]);
   });
 
-  it("keeps adjacent bands countable", () => {
+  it("leaves the chart of a plain run to its lines", () => {
     const option = renderFlow();
+
+    // "1–13 km" is already a place on the axis: a number and a tint over
+    // most of the plot only hid the lines (#1766).
+    expect(bandSpans(option)).toEqual([]);
+    expect(screen.getAllByRole("listitem")[0]).not.toHaveTextContent("①");
+
+    renderFlow(STEPPED_FLOW);
+    expect(screen.getAllByRole("listitem")[4]).toHaveTextContent("①");
+  });
+
+  it("keeps adjacent bands countable", () => {
+    const option = renderFlow(STEPPED_FLOW);
 
     const areas = seriesNamed(option, "ペース")?.markArea?.data ?? [];
     expect(areas.map((range) => range[0].itemStyle?.color)).toEqual([
@@ -595,7 +697,10 @@ describe("RunFlow scene bands", () => {
       km_to: 17,
     });
 
-    const option = renderFlow(flowOf(segments), [walk, between]);
+    const option = renderFlow(
+      flowOf(segments, { steps: STEPPED_FLOW.steps }),
+      [walk, between],
+    );
 
     // One slab over km 13–22 both overstated the break and swallowed the
     // scene that happened at km 17, so the numbers read "④③" (#1269).
@@ -782,7 +887,8 @@ describe("RunFlow scene list", () => {
     expect(concern.parentElement?.title).toBe("上限到達：懸念");
     expect(rows[1]).toHaveTextContent("許容");
     expect(screen.getByText("許容").dataset.tone).toBe("info");
-    expect(rows[2]).toHaveTextContent("参考");
+    // Nearly every scene is neutral; a tag saying so hid the ones that are not.
+    expect(rows[2]).not.toHaveTextContent("参考");
     // A report older than #1314 carries no policy, and no badge is invented.
     expect(rows[3]).not.toHaveTextContent(/懸念|許容|参考/);
   });
@@ -822,9 +928,7 @@ describe("RunFlow scene list", () => {
     expect(screen.getByText("許容").parentElement?.title).toBe(
       "歩き：ロング（有酸素）では許容",
     );
-    expect(screen.getByText("参考").parentElement?.title).toBe(
-      "入り：参考（判定の対象外）",
-    );
+    expect(screen.queryByText("参考")).toBeNull();
     expect(document.body.innerHTML).not.toContain("is acceptable on");
   });
 
@@ -873,8 +977,9 @@ describe("RunFlow scene list", () => {
     );
 
     const label = screen.getByTestId("scene-label");
-    expect(label.className).not.toContain("whitespace-nowrap");
-    expect(label.className).toContain("[overflow-wrap:anywhere]");
+    const column = label.parentElement;
+    expect(column?.className).not.toContain("whitespace-nowrap");
+    expect(column?.className).toContain("[overflow-wrap:anywhere]");
   });
 
   it("test_scene_without_timeline_text_has_empty_text", () => {

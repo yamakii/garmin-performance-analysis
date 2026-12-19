@@ -25,7 +25,7 @@ export default function Disclosure({
 }) {
   return (
     <details open={defaultOpen} className={className}>
-      <summary className="flex cursor-pointer list-none items-center gap-1.5 py-1 font-mono text-[13px] text-accent hover:underline">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1.5 py-1 md:min-h-0 font-mono text-[13px] text-accent hover:underline">
         <span className="min-w-0">{title}</span>
         {/*
          * `group-open:` matches ANY open ancestor `.group`, not just this

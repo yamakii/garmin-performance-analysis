@@ -2,17 +2,17 @@ import type { RunFlowStep } from "../../types";
 import {
   formatBpmValue,
   formatDistanceKmValue,
-  formatPace,
+  formatPaceValue,
   MISSING,
 } from "../../utils/format";
 
 const STEP_COLUMNS = [
   "区間",
-  "KM",
+  "km",
   "時間",
   "ペース",
-  "平均心拍",
-  "最大心拍",
+  "心拍",
+  "最大",
 ];
 
 /**
@@ -47,7 +47,7 @@ export function formatStepDuration(seconds: number | null): string {
 export default function StepsTable({ steps }: { steps: RunFlowStep[] }) {
   return (
     <div className="overflow-x-auto">
-      <table className="w-full min-w-[420px] font-mono text-sm">
+      <table className="w-full font-mono text-[13px] md:text-sm">
         <caption className="sr-only">区間ごとの距離・時間・ペース・心拍</caption>
         <thead>
           <tr className="border-b border-ink text-[11px] tracking-[0.04em] text-ink-muted">
@@ -55,7 +55,7 @@ export default function StepsTable({ steps }: { steps: RunFlowStep[] }) {
               <th
                 key={column}
                 scope="col"
-                className={`px-2 py-2 font-medium ${
+                className={`px-1 py-2 md:px-2 font-medium ${
                   index === 0 ? "text-left" : "text-right"
                 }`}
               >
@@ -67,22 +67,22 @@ export default function StepsTable({ steps }: { steps: RunFlowStep[] }) {
         <tbody>
           {steps.map((step) => (
             <tr key={step.id} className="border-b border-hairline">
-              <td className="px-2 py-2 text-left text-ink-muted">
+              <td className="px-1 py-2 md:px-2 text-left text-ink-muted">
                 {step.label_ja}
               </td>
-              <td className="px-2 py-2 text-right">
+              <td className="px-1 py-2 md:px-2 text-right">
                 {formatDistanceKmValue(step.distance_km)}
               </td>
-              <td className="px-2 py-2 text-right">
+              <td className="px-1 py-2 md:px-2 text-right">
                 {formatStepDuration(step.duration_s)}
               </td>
-              <td className="px-2 py-2 text-right">
-                {formatPace(step.pace_s_per_km)}
+              <td className="px-1 py-2 md:px-2 text-right">
+                {formatPaceValue(step.pace_s_per_km)}
               </td>
-              <td className="px-2 py-2 text-right">
+              <td className="px-1 py-2 md:px-2 text-right">
                 {formatBpmValue(step.avg_hr)}
               </td>
-              <td className="px-2 py-2 text-right">
+              <td className="px-1 py-2 md:px-2 text-right">
                 {formatBpmValue(step.max_hr)}
               </td>
             </tr>

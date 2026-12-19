@@ -9,6 +9,7 @@ import {
   fetchRunReport,
   fetchSections,
   fetchSectionVersions,
+  fetchSimilarRun,
   fetchSplitAnomalies,
   fetchTimeSeries,
   fetchTrack,
@@ -64,6 +65,7 @@ import type {
   RunReport,
   SectionsResponse,
   SectionVersion,
+  SimilarRunResponse,
   SplitAnomaliesResponse,
   TimeSeriesResponse,
   TrackResponse,
@@ -135,6 +137,17 @@ export function useSplitAnomalies(
   return useQuery({
     queryKey: ["splitAnomalies", id],
     queryFn: () => fetchSplitAnomalies(id as string),
+    enabled: id != null,
+  });
+}
+
+/** The earlier run this one is set beside, or null in the payload (#1766). */
+export function useSimilarRun(
+  id: string | undefined,
+): UseQueryResult<SimilarRunResponse, Error> {
+  return useQuery({
+    queryKey: ["similarRun", id],
+    queryFn: () => fetchSimilarRun(id as string),
     enabled: id != null,
   });
 }

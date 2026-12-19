@@ -1,7 +1,7 @@
 import { MemoryRouter } from "react-router-dom";
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import NormalRangeRows from "./NormalRangeRows";
+import NormalRangeRows, { normalRangeNote } from "./NormalRangeRows";
 import type { RunSignal } from "../../types";
 
 function signal(overrides: Partial<RunSignal> & { metric: string }): RunSignal {
@@ -92,7 +92,10 @@ function renderRows(
 
 /** The `<li>` a metric's row is drawn in. */
 function rowOf(label: string): HTMLElement {
-  const row = screen.getByText(label).closest("li");
+  const row = screen
+    .getAllByText(label)
+    .map((element) => element.closest("li"))
+    .find((element) => element != null);
   if (row == null) throw new Error(`no row for ${label}`);
   return row;
 }
@@ -236,8 +239,9 @@ describe("NormalRangeRows", () => {
 
     // Named once, above the first track — the figure has to say which side is
     // the unfavourable one on its own.
-    for (const caption of ["← 良い側", "いつもの範囲", "悪い側 →"]) {
-      expect(screen.getAllByText(caption)).toHaveLength(1);
+    // Once for the rows that are open, once for the folded ones.
+    for (const caption of ["← 良い側", "悪い側 →"]) {
+      expect(screen.getAllByText(caption)).toHaveLength(2);
     }
   });
 
@@ -250,6 +254,33 @@ describe("NormalRangeRows", () => {
     expect(row.querySelector('[data-part="dot"]')).toBeNull();
     expect(row.querySelector('[data-part="band"]')).toBeNull();
     expect(row.querySelector('[data-part="track"]')).not.toBeNull();
+  });
+
+  it("test_normal_range_folds_rows_within", () => {
+    renderRows(SIGNALS);
+
+    expect(screen.getByText("4項目のうち2項目が範囲外")).toBeInTheDocument();
+    // Open: only what left the usual range. The rest are names, with their
+    // tracks one tap away.
+    const folded = screen
+      .getByText(/範囲の図と数値を見る/)
+      .closest("details") as HTMLElement;
+    expect(folded).not.toHaveAttribute("open");
+    expect(folded).toContainElement(rowOf("接地時間"));
+    expect(folded).toContainElement(rowOf("心拍ドリフト"));
+    expect(folded).not.toContainElement(rowOf("上下動比"));
+    expect(screen.getByText("いつもの範囲: 接地時間・上下動")).toBeInTheDocument();
+    expect(screen.getByText("判定対象外: 心拍ドリフト")).toBeInTheDocument();
+  });
+
+  it("test_normal_range_note_counts_judged_rows_only", () => {
+    const [within, edge, outside, , unread] = SIGNALS;
+    // The edge of the usual range is still inside it.
+    expect(normalRangeNote([within, edge, unread])).toBe(
+      "2項目すべていつもの範囲",
+    );
+    expect(normalRangeNote([within, outside])).toBe("2項目のうち1項目が範囲外");
+    expect(normalRangeNote([unread])).toBe("比べられるデータがまだありません");
   });
 
   it("shows the zone split and the way to the long view", () => {

@@ -850,6 +850,23 @@ export interface NextSession {
   source: "prescription" | "ladder" | "same_type";
 }
 
+/**
+ * The latest earlier run of the same kind and a like distance (#1766). Every
+ * delta is this run minus that one, null when the pair cannot be compared.
+ */
+export interface SimilarRun {
+  activity_id: number;
+  activity_date: string;
+  distance_km: number;
+  pace_delta_s_per_km: number | null;
+  hr_delta_bpm: number | null;
+  temp_delta_c: number | null;
+}
+
+export interface SimilarRunResponse {
+  similar_run: SimilarRun | null;
+}
+
 export interface RunReport {
   activity_id: number;
   activity_date: string;

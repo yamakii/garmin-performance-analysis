@@ -2,7 +2,12 @@ import { SVGRenderer } from "echarts/renderers";
 import { afterEach, describe, expect, it } from "vitest";
 import { echarts } from "../../lib/echarts";
 import type { RunFlowData, RunFlowSegment } from "../../types";
-import { runFlowOption, segmentAt } from "./RunFlow";
+import {
+  DEFAULT_FLOW_METRICS,
+  flowLayout,
+  runFlowOption,
+  segmentAt,
+} from "./RunFlow";
 
 // The option-object tests cannot see what ECharts does with the option: which
 // series answer a hover, and at which value. That is exactly where the tooltip
@@ -15,11 +20,15 @@ echarts.setPlatformAPI({
 });
 
 const WIDTH = 720;
-const HEIGHT = 320;
-const GRID_LEFT = 56;
-const GRID_RIGHT = 16;
-const PACE_PANEL_Y = 76;
-const HR_PANEL_Y = 200;
+const LAYOUT = flowLayout(DEFAULT_FLOW_METRICS, {
+  captions: false,
+  elevation: false,
+});
+const HEIGHT = LAYOUT.height;
+const { left: GRID_LEFT, right: GRID_RIGHT } = LAYOUT.panels[0].grid;
+const [PACE_PANEL_Y, HR_PANEL_Y] = LAYOUT.panels.map(
+  ({ grid }) => grid.top + grid.height / 2,
+);
 
 function segment(
   index: number,

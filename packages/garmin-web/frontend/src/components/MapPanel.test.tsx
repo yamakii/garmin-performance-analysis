@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { TrackPoint } from "../types";
-import MapPanel, { nearestPointIndex } from "./MapPanel";
+import MapPanel from "./MapPanel";
 
 // Leaflet needs a real DOM/canvas, which jsdom does not provide.
 vi.mock("react-leaflet", () => ({
@@ -10,7 +10,6 @@ vi.mock("react-leaflet", () => ({
   ),
   TileLayer: () => <div data-testid="tile-layer" />,
   Polyline: () => <div data-testid="polyline" />,
-  CircleMarker: () => <div data-testid="hover-marker" />,
 }));
 vi.mock("leaflet/dist/leaflet.css", () => ({}));
 
@@ -40,24 +39,9 @@ describe("MapPanel", () => {
     render(<MapPanel points={POINTS} />);
 
     // Tiles and a polyline carry no text, so without a name the map is an
-    // unlabeled 400px hole in the page (#912).
+    // unlabeled hole in the page (#912).
     expect(
       screen.getByRole("region", { name: "コース地図" }),
     ).toBeInTheDocument();
-  });
-
-  it("shows hover marker for the nearest seq_no", () => {
-    render(<MapPanel points={POINTS} hoverSeqNo={6} />);
-
-    expect(screen.getByTestId("hover-marker")).toBeInTheDocument();
-  });
-
-  it("nearestPointIndex picks the closest seq_no", () => {
-    expect(nearestPointIndex(POINTS, 0)).toBe(0);
-    expect(nearestPointIndex(POINTS, 2)).toBe(0);
-    expect(nearestPointIndex(POINTS, 3)).toBe(1);
-    expect(nearestPointIndex(POINTS, 6)).toBe(1);
-    expect(nearestPointIndex(POINTS, 9)).toBe(2);
-    expect(nearestPointIndex(POINTS, 999)).toBe(2);
   });
 });

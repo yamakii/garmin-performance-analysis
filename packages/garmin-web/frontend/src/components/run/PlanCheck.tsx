@@ -1,4 +1,5 @@
 import type { JSX, ReactNode } from "react";
+import Disclosure from "../Disclosure";
 import SectionBlock from "../SectionBlock";
 import type {
   HrCeiling,
@@ -287,10 +288,7 @@ function CheckRow({
   ceiling: HrCeiling | null;
 }): JSX.Element {
   const label = axisLabel(check);
-  const steps =
-    STEP_AXIS.test(check.axis) && check.segments != null
-      ? check.segments
-      : [];
+  const steps = stepsOf(check);
   const cell = steps.length > 0 ? CELL_OVER_STEPS : CELL;
   return (
     <div
@@ -332,6 +330,72 @@ function CheckRow({
   );
 }
 
+/** The steps listed under a row, when its axis is read step by step. */
+function stepsOf(check: PlanCheckRow): PlanCheckSegment[] {
+  return STEP_AXIS.test(check.axis) ? (check.segments ?? []) : [];
+}
+
+/** The 項目 / 目標 / 実績 / 状態 table for the given rows. */
+function CheckTable({
+  checks,
+  ceiling,
+}: {
+  checks: PlanCheckRow[];
+  ceiling: HrCeiling | null;
+}): JSX.Element {
+  return (
+    <div className={`md:grid ${GRID_COLUMNS}`}>
+      <div aria-hidden="true" className="hidden md:contents">
+        {COLUMNS.map((column) => (
+          <span
+            key={column}
+            className="border-b border-ink pb-2 pr-3 font-mono text-[11px] tracking-[0.04em] text-ink-muted"
+          >
+            {column}
+          </span>
+        ))}
+      </div>
+      {checks.map((check) => (
+        <CheckRow
+          key={check.axis}
+          check={check}
+          ceiling={check.axis === "hr_ceiling" ? ceiling : null}
+        />
+      ))}
+    </div>
+  );
+}
+
+/** The rows that went to plan: the reading and what it was read against. */
+function OnPlanList({
+  checks,
+  first,
+}: {
+  checks: PlanCheckRow[];
+  /** Nothing stands above it, so it draws its own top rule. */
+  first: boolean;
+}): JSX.Element {
+  return (
+    <dl
+      data-testid="plan-on-plan"
+      className={`grid grid-cols-2 border-b border-hairline md:grid-cols-4 ${
+        first ? "border-t" : ""
+      }`}
+    >
+      {checks.map((check) => (
+        <div key={check.axis} className="min-w-0 py-2 pr-3">
+          <dt className="text-[13px] text-ink-muted">{axisLabel(check)}</dt>
+          <dd className="text-sm text-ink">{check.actual}</dd>
+          <dd className="text-xs text-ink-muted">目標 {check.target}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/** A judged share from here up is the whole run for any purpose. */
+const FULL_SHARE = 0.95;
+
 /**
  * 計画との照合 (#1252): what the day asked for, what the run did, per axis.
  *
@@ -343,6 +407,9 @@ function CheckRow({
  * table push the 状態 column off a 400px screen, and the answer the reader
  * came for is precisely that column. Stacked, each check becomes four lines
  * with the status on the first one.
+ *
+ * Rows that went to plan are one short list and only a deviation opens the
+ * table (#1766): four rows of 計画どおり took a phone screen to say one thing.
  *
  * Above the grid sits what the run was *for* (#1315) — the purpose every scene
  * of the run was judged against — whether an unprescribed run delivered it
@@ -364,6 +431,9 @@ export default function PlanCheck({
 }): JSX.Element | null {
   const purposeLabel = purposeText(purpose);
   const shareLabel = judgedShareText(judgedShare);
+  const partial = [judgedShare?.hr, judgedShare?.form].some(
+    (share) => share != null && share < FULL_SHARE,
+  );
   const hasChecks = plan != null && plan.checks.length > 0;
   // With a prescription the purpose is the prescription's, and whether the
   // run delivered it is the table's 継続 row (#1354); a separate line would
@@ -377,19 +447,40 @@ export default function PlanCheck({
   if (!hasChecks && purposeLabel == null && shareLabel == null) {
     return null;
   }
-  const note =
-    plan == null
+  const checks = plan?.checks ?? [];
+  const onPlan = checks.filter(
+    (check) => check.on_plan && check.status !== "insufficient",
+  );
+  const open = checks.filter((check) => !onPlan.includes(check));
+  // On plan, and still with something to look at: the steps of a structured
+  // session, or a cap that was passed for a moment.
+  const detailed = onPlan.filter(
+    (check) =>
+      stepsOf(check).length > 0 ||
+      (check.axis === "hr_ceiling" && (plan?.hr_ceiling?.seconds_over ?? 0) > 0),
+  );
+  const note = !hasChecks
+    ? plan == null
       ? "処方なし"
-      : plan.title !== ""
-        ? `処方「${plan.title}」`
-        : undefined;
+      : undefined
+    : open.length === 0
+      ? `${checks.length}項目すべて計画どおり`
+      : `${checks.length}項目のうち${onPlan.length}項目が計画どおり`;
+  // How much of the run was judged only matters when some of it was not.
+  const showShare = shareLabel != null && (partial || !hasChecks);
   return (
-    <SectionBlock id={id} title="計画との照合" note={note} noteMono>
-      {(purposeLabel != null || shareLabel != null) && (
+    <SectionBlock id={id} title="計画との照合" note={note} stacked>
+      {(plan != null || purposeLabel != null || showShare) && (
         // One label column shared by every row, so the values start at the
         // same x however long each label is (#1350). Each item is
         // `display: contents` so its dt / dd sit in the shared tracks.
         <dl className="mb-3 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 font-mono text-[13px]">
+          {plan != null && plan.title !== "" && (
+            <div className="contents" data-testid="plan-title">
+              <dt className="text-ink-muted">処方</dt>
+              <dd className="text-ink">{plan.title}</dd>
+            </div>
+          )}
           {purposeLabel != null && (
             <div className="contents" data-testid="plan-purpose">
               <dt className="text-ink-muted">目的</dt>
@@ -410,7 +501,7 @@ export default function PlanCheck({
               </dd>
             </div>
           )}
-          {shareLabel != null && (
+          {showShare && (
             <div className="contents" data-testid="plan-judged-share">
               <dt className="text-ink-muted">判定した範囲</dt>
               <dd className="text-ink-soft">{shareLabel}</dd>
@@ -418,27 +509,19 @@ export default function PlanCheck({
           )}
         </dl>
       )}
-      {hasChecks && plan != null && (
-        <div className={`md:grid ${GRID_COLUMNS}`}>
-          <div aria-hidden="true" className="hidden md:contents">
-            {COLUMNS.map((column) => (
-              <span
-                key={column}
-                className="border-b border-ink pb-2 pr-3 font-mono text-[11px] tracking-[0.04em] text-ink-muted"
-              >
-                {column}
-              </span>
-            ))}
-          </div>
-          {plan.checks.map((check) => (
-            <CheckRow
-              key={check.axis}
-              check={check}
-              ceiling={check.axis === "hr_ceiling" ? plan.hr_ceiling : null}
-            />
-          ))}
-        </div>
-      )}
+      <div className="flex flex-col gap-4">
+        {open.length > 0 && (
+          <CheckTable checks={open} ceiling={plan?.hr_ceiling ?? null} />
+        )}
+        {onPlan.length > 0 && (
+          <OnPlanList checks={onPlan} first={open.length === 0} />
+        )}
+        {detailed.length > 0 && (
+          <Disclosure title={`${detailed.map(axisLabel).join("・")}の内訳を見る`}>
+            <CheckTable checks={detailed} ceiling={plan?.hr_ceiling ?? null} />
+          </Disclosure>
+        )}
+      </div>
     </SectionBlock>
   );
 }
