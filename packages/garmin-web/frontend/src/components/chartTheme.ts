@@ -25,7 +25,7 @@ export const BASELINE_BAND_COLOR = "rgba(28,27,24,0.06)";
 export const THRESHOLD_LINE = { warn: "#9a5b12", bad: "#a83a2e" } as const;
 
 /**
- * Semantic color per metric key. Used consistently by TimeSeriesChart, the
+ * Semantic color per metric key. Used consistently by the run chart, the
  * metric toggles and the trend blocks.
  *
  * Two groups live in one map so that no chart has to borrow a hue that already

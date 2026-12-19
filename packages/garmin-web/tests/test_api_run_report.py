@@ -140,3 +140,29 @@ def test_api_run_report_404(detail_db_path: Path) -> None:
     response = client.get("/api/activities/999999/report")
 
     assert response.status_code == 404
+
+
+@pytest.mark.integration
+def test_api_similar_run(detail_db_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The counterpart run, or an explicit null when there is none (#1766)."""
+    from garmin_mcp.database.db_reader import GarminDBReader
+
+    client = TestClient(create_app(db_path=detail_db_path))
+    url = f"/api/activities/{FULL_ACTIVITY_ID}/similar-run"
+
+    response = client.get("/api/activities/1/similar-run")
+    assert response.status_code == 200
+    assert response.json() == {"similar_run": None}
+
+    similar = {
+        "activity_id": 9000000100,
+        "activity_date": "2025-09-01",
+        "distance_km": 11.0,
+        "pace_delta_s_per_km": -20.0,
+        "hr_delta_bpm": -3.0,
+        "temp_delta_c": -5.0,
+    }
+    monkeypatch.setattr(
+        GarminDBReader, "get_similar_run", lambda _self, _activity_id: similar
+    )
+    assert client.get(url).json() == {"similar_run": similar}

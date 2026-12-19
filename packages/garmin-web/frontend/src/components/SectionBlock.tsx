@@ -14,6 +14,7 @@ export default function SectionBlock({
   note,
   noteMono = false,
   headingExtra,
+  stacked = false,
   children,
 }: {
   id?: string;
@@ -24,8 +25,34 @@ export default function SectionBlock({
   noteMono?: boolean;
   /** Rendered inside the heading, e.g. a ★ rating. */
   headingExtra?: ReactNode;
+  /**
+   * Title and caption on one line above full-width content, at every width.
+   * For a page whose sections are charts and tables: the label column would
+   * take 190px from each of them (#1766).
+   */
+  stacked?: boolean;
   children: ReactNode;
 }): JSX.Element {
+  if (stacked) {
+    return (
+      <section id={id} className="flex min-w-0 flex-col gap-3">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+          <h2 className="text-lg font-bold text-ink">
+            {title}
+            {headingExtra}
+          </h2>
+          {note != null && (
+            <p
+              className={`text-[13px] text-ink-muted ${noteMono ? "font-mono" : ""}`}
+            >
+              {note}
+            </p>
+          )}
+        </div>
+        <div className="min-w-0">{children}</div>
+      </section>
+    );
+  }
   return (
     <section
       id={id}

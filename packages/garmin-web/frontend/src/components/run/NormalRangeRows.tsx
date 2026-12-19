@@ -1,5 +1,6 @@
 import type { JSX } from "react";
 import { Link } from "react-router-dom";
+import Disclosure from "../Disclosure";
 import SectionBlock from "../SectionBlock";
 import { ZONE_COLORS } from "../chartTheme";
 import type { RunNoteSignalNote, RunSignal, RunZoneShare } from "../../types";
@@ -16,8 +17,12 @@ const FAMILIES: { key: RunSignal["family"]; title: string }[] = [
  * Label / track / reading, shared by every signal row and by the axis caption
  * that names the track's two sides — they have to be one set of columns or the
  * caption would point at the wrong part of the bar.
+ *
+ * The width that matters is the section's own, not the screen's: on a wide
+ * screen it has half the page, where the two fixed columns alone are wider
+ * than the row and left the track 0px (#1766). Hence container queries.
  */
-const ROW_COLUMNS = "md:grid-cols-[110px_minmax(0,1fr)_270px]";
+const ROW_COLUMNS = "@xl:grid-cols-[110px_minmax(0,1fr)_270px]";
 
 /**
  * Metrics whose *low* side is the unfavourable one.
@@ -133,7 +138,7 @@ function SignalRow({
           )}
         </span>
         <span
-          className={`font-mono text-xs whitespace-nowrap md:text-right ${
+          className={`font-mono text-xs whitespace-nowrap @xl:text-right ${
             adverse ? "font-bold text-status-warn" : "text-ink-muted"
           }`}
         >
@@ -176,6 +181,7 @@ function ZoneBar({ zones }: { zones: RunZoneShare[] }): JSX.Element | null {
         ))}
       </span>
       <div className="flex flex-wrap gap-x-4 gap-y-1 font-mono text-xs text-ink-muted">
+        <span>心拍ゾーン</span>
         {shown.map((zone) => (
           <span key={zone.zone}>
             Z{zone.zone} {formatNumber(zone.pct, 0)}%
@@ -190,7 +196,7 @@ function ZoneBar({ zones }: { zones: RunZoneShare[] }): JSX.Element | null {
  * What the track's two sides mean, written out once above the first one.
  *
  * It sits in the track's own column so each caption lands over the part of the
- * bar it names, and it is dropped below `md` along with the columns — stacked,
+ * bar it names, and it is dropped on a narrow section along with the columns — stacked,
  * the rows are read one at a time and the words in each reading already say
  * which side it fell on.
  */
@@ -198,13 +204,70 @@ function AxisCaption(): JSX.Element {
   return (
     <span
       aria-hidden="true"
-      className="hidden justify-between font-mono text-[11px] text-ink-muted md:flex"
+      className="hidden justify-between font-mono text-[11px] text-ink-muted @xl:flex"
     >
       <span>← 良い側</span>
       <span>いつもの範囲</span>
       <span>悪い側 →</span>
     </span>
   );
+}
+
+/** The given rows on their tracks, grouped into form and cardio. */
+function SignalGroups({
+  signals,
+  noteOf,
+}: {
+  signals: RunSignal[];
+  noteOf: Map<string, string>;
+}): JSX.Element {
+  const groups = FAMILIES.map(({ key, title }) => ({
+    key,
+    title,
+    rows: signals.filter((signal) => signal.family === key),
+  })).filter((group) => group.rows.length > 0);
+  return (
+    <div className="flex flex-col gap-6">
+      {groups.map(({ key, title, rows }, index) => (
+        <div key={key}>
+          <div
+            className={`grid grid-cols-[minmax(0,1fr)] items-baseline gap-x-4 ${ROW_COLUMNS}`}
+          >
+            <h3 className="font-mono text-xs text-ink-muted">{title}</h3>
+            {/* Named once, over the first track: without it the dot has a
+                position but no meaning — which side is the bad one, and
+                where the athlete's usual range ends (#1270). */}
+            {index === 0 && <AxisCaption />}
+          </div>
+          <ul className="mt-1 divide-y divide-hairline">
+            {rows.map((signal) => (
+              <SignalRow
+                key={signal.metric}
+                signal={signal}
+                note={
+                  signal.adverse && signal.status === "outside"
+                    ? (noteOf.get(signal.metric) ?? null)
+                    : null
+                }
+              />
+            ))}
+          </ul>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** "7項目すべていつもの範囲" — the section's answer, before any track. */
+export function normalRangeNote(signals: RunSignal[]): string | undefined {
+  const judged = signals.filter((signal) => signal.status !== "insufficient");
+  const outside = judged.filter((signal) => signal.status === "outside");
+  if (judged.length === 0) {
+    return signals.length > 0 ? "比べられるデータがまだありません" : undefined;
+  }
+  return outside.length === 0
+    ? `${judged.length}項目すべていつもの範囲`
+    : `${judged.length}項目のうち${outside.length}項目が範囲外`;
 }
 
 /**
@@ -216,6 +279,9 @@ function AxisCaption(): JSX.Element {
  * for it. Only an *adverse* excursion takes colour: an unusually short ground
  * contact time is not a thing to warn about, and tinting it would teach the
  * reader to ignore the tint.
+ *
+ * Only a reading outside the range is drawn up front (#1766). Seven tracks
+ * with the dot in the middle say "all normal" slower than the words do.
  */
 export default function NormalRangeRows({
   id,
@@ -232,50 +298,46 @@ export default function NormalRangeRows({
     return null;
   }
   const noteOf = new Map(notes.map((note) => [note.signal, note.text]));
-  const groups = FAMILIES.map(({ key, title }) => ({
-    key,
-    title,
-    rows: signals.filter((signal) => signal.family === key),
-  })).filter((group) => group.rows.length > 0);
+  const outside = signals.filter((signal) => signal.status === "outside");
+  const usual = signals.filter(
+    (signal) => signal.status === "within" || signal.status === "edge",
+  );
+  const unread = signals.filter((signal) => signal.status === "insufficient");
+  const folded = [...usual, ...unread];
+  const names = (rows: RunSignal[]) =>
+    rows.map((signal) => signal.label_ja).join("・");
 
   return (
-    <SectionBlock id={id} title="いつもと比べて">
-      <div className="flex flex-col gap-6">
-        {groups.map(({ key, title, rows }, index) => {
-          return (
-            <div key={key}>
-              <div
-                className={`grid grid-cols-[minmax(0,1fr)] items-baseline gap-x-4 ${ROW_COLUMNS}`}
-              >
-                <h3 className="font-mono text-xs text-ink-muted">{title}</h3>
-                {/* Named once, over the first track: without it the dot has a
-                    position but no meaning — which side is the bad one, and
-                    where the athlete's usual range ends (#1270). */}
-                {index === 0 && <AxisCaption />}
-              </div>
-              <ul className="mt-1 divide-y divide-hairline">
-                {rows.map((signal) => (
-                  <SignalRow
-                    key={signal.metric}
-                    signal={signal}
-                    note={
-                      signal.adverse && signal.status === "outside"
-                        ? (noteOf.get(signal.metric) ?? null)
-                        : null
-                    }
-                  />
-                ))}
-              </ul>
-            </div>
-          );
-        })}
-        <div>
-          <h3 className="font-mono text-xs text-ink-muted">心拍ゾーン</h3>
-          <ZoneBar zones={zones} />
-          <Link to="/performance" className="mt-3 block font-mono text-[13px]">
-            長期の推移を見る →
-          </Link>
-        </div>
+    <SectionBlock
+      id={id}
+      title="いつもと比べて"
+      note={normalRangeNote(signals)}
+      stacked
+    >
+      <div className="@container flex flex-col gap-4">
+        {outside.length > 0 && (
+          <SignalGroups signals={outside} noteOf={noteOf} />
+        )}
+        {folded.length > 0 && (
+          <div className="flex flex-col gap-1 text-sm leading-[1.7] text-ink-soft">
+            {usual.length > 0 && (
+              <p>
+                {outside.length > 0 && "いつもの範囲: "}
+                {names(usual)}
+              </p>
+            )}
+            {unread.length > 0 && <p>判定対象外: {names(unread)}</p>}
+          </div>
+        )}
+        <ZoneBar zones={zones} />
+        {folded.length > 0 && (
+          <Disclosure title="範囲の図と数値を見る">
+            <SignalGroups signals={folded} noteOf={noteOf} />
+          </Disclosure>
+        )}
+        <Link to="/performance" className="flex min-h-11 items-center text-[13px] md:min-h-0">
+          長期の推移を見る →
+        </Link>
       </div>
     </SectionBlock>
   );

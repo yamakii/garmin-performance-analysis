@@ -165,21 +165,16 @@ Layout: `flex flex-col gap-12`。
    下に **CoachNote**(`recommendations[0]`、source = `/weekly-reviews/:weekStart`)。
 4. **進捗** 2 列 `grid md:grid-cols-2 gap-8 border-t border-hairline pt-6`。左: レース(`pickFeaturedRace` 維持)—mono 12 `{race_name} · {priority}`、数字 mono 44 + 「日」15 bold、mono 13 `予測 … · 目標 … · {gap}`。右(`border-l border-hairline pl-8`): 前回のラン 1 本のみ — mono 12 `前回 · MM/DD DDD · {name}`、距離 mono 44 + km、`{pace}/km · {hr}bpm`、`評価 {stars} — {summary lead}` + 「すべてのラン →」。**RecentRuns の 5 行リストは廃止。**
 
-### 2. Activity Detail `/activities/:id` — `Activity Detail Redesign`
+### 2. Activity Detail `/activities/:id` — #1766 で作り直し（元のモックから変更）
 
-`gap-12`、各セクションは **SectionBlock**(左 160px ラベル列)。
-1. ヘッダ: 「← 一覧」mono 13 / 1 行目 mono 13 muted `YYYY-MM-DD DDD · HH:MM · {sessionLabel}(処方 {target})`、右端に VersionSelect を mono 12 テキスト「分析 v{n} · MM/DD HH:MM ▾」。
-   `<h1 text-[36px]>` = activity_name + ★評価(`font-mono font-medium text-[28px] text-star tracking-[0.05em]`)。
-   結論 1 文 `text-lg leading-[1.6]` = `splitLead(summary).lead`、改善点があればその要点を `text-status-warn font-bold` で。
-   **KPI dl** = VitalsRow 流儀で 距離 / 時間 / 平均ペース / 平均心拍(mono 40)、心拍セルに note `上限 {hr_high} · 超過 {mm:ss}`。
-   その下 mono 13 muted `前回比({days}日前・{type} {km}): ペース {±}秒/km · HR {±} · GCT {±}ms · ケイデンス {±}`(VsPreviousChips を1行テキストに)。
-2. **SectionNav**(sticky)。
-3. 総合評価: body 15、強み `✓`(ink) / 改善 `!`(status-warn bold)の `flex gap-3` リスト(各先頭 1 件ずつではなく全件、4 件超で Disclosure)、`next_action` を **CoachNote** 太字で、末尾 Disclosure リンク「強み・改善点をすべて見る(n / m) ↓」。
-4. タイムシリーズ: トグルは mono 12。ON = `bg-ink text-paper rounded-sm px-2.5 py-1` + 先頭に metric 色の 14×2px バー、OFF = `border border-hairline text-ink-soft`。既定 ON は HR とペース。5 番目以降は「+ パワー / 高度 / 上下動 / 上下動比」リンクで展開。チャート高 260。
-5. コース: Leaflet、タイル grayscale(`filter: grayscale(1) opacity(.85)`)、トラック ink 2px。
-6. スプリット: `font-mono text-sm`、ヘッダ mono 11 muted `border-b border-ink`、行 `border-b border-hairline py-2`。比例バーは維持、色 `rgba(31,111,107,.14)`(ペース)/ `rgba(184,67,63,.14)`(HR)。**フォーム異常が検出されたスプリット行は `bg-warn-tint`、該当セル値を `text-status-warn font-semibold`。** 10 行超は「全 n スプリットと解説を表示 ↓」で Disclosure。
-7. フェーズ評価: `grid grid-cols-[120px_80px_1fr]` 行(名前 15 bold / ★ mono 13 star / 評価 14 + `実際: …` mono 12 muted)。タイムラインの丸ドットは廃止。
-8. 効率分析: 見出し右に ★。GCT / VO / VR は VitalsRow 3 列(mono 28)、期待値差が悪化方向なら note を warn。lead 文 15、Disclosure「分析の詳細 ↓」。
+`gap-8 md:gap-10`。SectionBlock は `stacked`（見出しと右の補足が 1 行、中身は全幅）。点数と★は出さない。SectionNav は置かない。
+1. ヘッダ: 「← 一覧へ」と右端に VersionSelect / 13px muted `YYYY年M月D日（曜） HH:MM · {場所}` / `<h1 text-[26px] md:text-[32px]>` = `{目的} {距離}km`（レースと目的不明のランは元の名前）/ VerdictLine（計画どおりか、注意点）/ **KPI** 距離・時間・平均ペース・平均心拍（mono 30、心拍に `上限 {bpm} · 超過 {m:ss}`）/ 距離の近い前回のランとの比較を 1 文（`/similar-run`。心拍 ±2bpm、ペース 3 秒未満は「ほぼ同じ」、気温は 3℃ 以上の差だけ）。
+2. コーチの総評: 本文と「持ち越す 1 点」だけを開き、良かった点・伸ばせる点・確認したいことは、件数を書いた Disclosure に入れる。
+3. ランの流れ: 図は 1 枚。横軸は距離（レップのある日は経過時間）。指標ごとに段を分け、太線が 1km（区間）ごとの値、細線（opacity .35）が実測、いちばん下に高低。段の名前と `点線は上限 {bpm}` は段の上の専用の行に置く（図の中に文字を重ねない）。上限は ink の点線。既定はペースと心拍で、ほかの指標はトグルで段を足す。スマホのトグルはペース・心拍・「その他の指標」。場面の帯と番号は、区間が 2 つ以上あるランだけ。場面の一覧は、参考（neutral）の札を出さない。
+   その下に **1kmごとの記録**: km / ペース + 棒 / 心拍 / 上り の 4 列で全行。横スクロールなし、9 行以上は `md` で 2 列に割る。フォーム異常の行は `bg-warn-tint` と凡例 1 行。区間が 2 つ以上なら区間の表を出し、ラップは Disclosure。
+4. 計画との照合: 計画どおりの項目は実績と目標の短い一覧、ずれた項目だけを 項目 / 目標 / 実績 / 状態 の表にする。見出しの右に `N項目すべて計画どおり`。判定に使えた割合は 95% を切ったときだけ。
+5. `lg` で 2 列。左: いつもと比べて（範囲を外れた項目だけ図にし、残りは名前。図と数値は Disclosure）。右: コースと条件（条件 1 行、Leaflet 高 280、タイル grayscale、トラック ink 2px）。
+6. 次のセッション（計画に名前があるときだけ）、フェーズ別の平均と旧形式の分析の Disclosure。
 
 ### 3. Plan `/plan` — #1761 で作り直し（元のモックから変更）
 

@@ -1,6 +1,5 @@
-import type { JSX } from "react";
-import type { RunConditions } from "../../types";
-import { formatNumber } from "../../utils/formatNumber";
+import type { RunConditions } from "../types";
+import { formatNumber } from "./formatNumber";
 
 /** Japanese name per terrain band, as the analysis contract classifies it. */
 const TERRAIN_LABELS: Record<string, string> = {
@@ -11,7 +10,7 @@ const TERRAIN_LABELS: Record<string, string> = {
 };
 
 /**
- * 気温 / 湿度 / 風 / 地形 / 獲得標高 as one mono line.
+ * 気温 / 湿度 / 風 / 地形 / 獲得標高 as the parts of one line.
  *
  * The temperature is the weather station's, never the device's: a watch sits
  * against a warm arm and reads 5-8 °C high, which would turn every summer run
@@ -38,22 +37,4 @@ export function conditionsParts(conditions: RunConditions): string[] {
     parts.push(`獲得標高 ${formatNumber(conditions.elevation_gain_m, 0)}m`);
   }
   return parts;
-}
-
-/** The conditions the run was actually run in, one mono line (#1252). */
-export default function ConditionsStrip({
-  conditions,
-}: {
-  conditions: RunConditions | null;
-}): JSX.Element | null {
-  if (conditions == null) {
-    return null;
-  }
-  const parts = conditionsParts(conditions);
-  if (parts.length === 0) {
-    return null;
-  }
-  return (
-    <p className="font-mono text-[13px] text-ink-muted">{parts.join(" · ")}</p>
-  );
 }

@@ -33,7 +33,57 @@ const PLAN: RunPlan = {
   hr_ceiling: { bpm: 150, seconds_over: 321, pct_over: 12.4 },
 };
 
+/** The same plan with every row off, so all of them stand in the table. */
+const OFF_PLAN: RunPlan = {
+  ...PLAN,
+  checks: PLAN.checks.map((check) => ({
+    ...check,
+    status: "off_plan",
+    on_plan: false,
+  })),
+};
+
 describe("PlanCheck", () => {
+  it("test_plan_check_folds_rows_on_plan", () => {
+    render(<PlanCheck plan={PLAN} />);
+
+    // What went to plan is a short list; the table holds only the deviation.
+    expect(screen.getByText("3項目のうち2項目が計画どおり")).toBeInTheDocument();
+    const onPlan = screen.getByTestId("plan-on-plan");
+    expect(onPlan).toHaveTextContent("22.14km");
+    expect(onPlan).toHaveTextContent("目標 22.0km");
+    expect(onPlan).not.toHaveTextContent("心拍上限");
+    expect(
+      screen.getAllByRole("group").map((row) => row.getAttribute("aria-label")),
+    ).toEqual(["心拍上限"]);
+  });
+
+  it("says so when every row went to plan", () => {
+    render(
+      <PlanCheck
+        plan={{
+          ...PLAN,
+          checks: PLAN.checks.slice(0, 2),
+          hr_ceiling: { bpm: 150, seconds_over: 0, pct_over: 0 },
+        }}
+      />,
+    );
+
+    expect(screen.getByText("2項目すべて計画どおり")).toBeInTheDocument();
+    expect(screen.queryByText("状態")).toBeNull();
+    expect(screen.queryByText(/の内訳を見る/)).toBeNull();
+  });
+
+  it("test_plan_check_names_judged_share_only_when_partial", () => {
+    const { rerender } = render(
+      <PlanCheck plan={PLAN} judgedShare={{ hr: 0.99, form: 0.97 }} />,
+    );
+    expect(screen.queryByTestId("plan-judged-share")).toBeNull();
+
+    rerender(<PlanCheck plan={PLAN} judgedShare={{ hr: 0.99, form: 0.6 }} />);
+    expect(screen.getByTestId("plan-judged-share")).toHaveTextContent("60%");
+  });
+
   it("test_plan_check_hidden_without_plan", () => {
     const { container } = render(<PlanCheck plan={null} />);
 
@@ -63,7 +113,7 @@ describe("PlanCheck", () => {
   });
 
   it("test_plan_check_is_a_grid_with_status_in_each_row", () => {
-    const { container } = render(<PlanCheck plan={PLAN} />);
+    const { container } = render(<PlanCheck plan={OFF_PLAN} />);
 
     // A table pushed the 状態 column — the answer the reader came for — off a
     // 400px screen, so the card is a grid whose rows stack instead (#1252).
@@ -75,8 +125,6 @@ describe("PlanCheck", () => {
       "量",
       "心拍上限",
     ]);
-    expect(within(rows[0]).getByText("計画どおり")).toBeInTheDocument();
-    expect(within(rows[1]).getByText("計画どおり")).toBeInTheDocument();
 
     const ceilingRow = rows[2];
     const flag = within(ceilingRow).getByText("ずれ");
@@ -90,7 +138,7 @@ describe("PlanCheck", () => {
   });
 
   it("test_plan_check_header_and_rows_share_one_grid", () => {
-    render(<PlanCheck plan={PLAN} />);
+    render(<PlanCheck plan={OFF_PLAN} />);
 
     const rows = screen.getAllByRole("group");
     const header = screen.getByText("状態").parentElement as HTMLElement;
@@ -114,11 +162,11 @@ describe("PlanCheck", () => {
     // 状態 column without an explicit column start.
     const cells = Array.from(rows[0].children);
     expect(cells).toHaveLength(4);
-    expect(cells[3]).toHaveTextContent("計画どおり");
+    expect(cells[3]).toHaveTextContent("ずれ");
   });
 
   it("test_plan_check_stacked_layout_unchanged_below_md", () => {
-    render(<PlanCheck plan={PLAN} />);
+    render(<PlanCheck plan={OFF_PLAN} />);
 
     const rows = screen.getAllByRole("group");
     // Below `md` the row is its own two-column grid and the tag is ordered up
@@ -162,9 +210,9 @@ describe("PlanCheck", () => {
             {
               axis: "strides",
               target: "4本",
-              actual: "4本",
-              status: "on_plan",
-              on_plan: true,
+              actual: "3本",
+              status: "off_plan",
+              on_plan: false,
             },
           ],
         }}
@@ -173,7 +221,7 @@ describe("PlanCheck", () => {
 
     const row = screen.getByRole("group", { name: "流し" });
     expect(within(row).getByText("流し")).toBeInTheDocument();
-    expect(within(row).getAllByText("4本")).toHaveLength(2);
+    expect(within(row).getByText("3本")).toBeInTheDocument();
     // Only the ceiling row carries the over-ceiling bar: stride HR peaks are
     // not an excursion.
     expect(within(row).queryByText(/超過/)).toBeNull();
@@ -440,8 +488,8 @@ describe("structure-derived axes (#1407)", () => {
               label_ja: "心拍の帯（2本目）",
               target: "150-160 bpm",
               actual: "帯内 72%（上 8%）",
-              status: "on_plan",
-              on_plan: true,
+              status: "off_plan",
+              on_plan: false,
             },
           ],
         }}
@@ -523,7 +571,7 @@ describe("structure-derived axes (#1407)", () => {
   });
 
   it("a row without steps keeps its hairline", () => {
-    render(<PlanCheck plan={PLAN} />);
+    render(<PlanCheck plan={OFF_PLAN} />);
 
     const row = screen.getByRole("group", { name: "強度" });
     const cells = Array.from(row.children);

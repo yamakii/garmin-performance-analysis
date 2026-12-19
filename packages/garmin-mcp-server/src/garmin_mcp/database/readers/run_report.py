@@ -56,6 +56,7 @@ from datetime import date, datetime, timedelta
 from typing import Any
 
 from garmin_mcp.analysis.comparability import (
+    REASON_LOAD,
     assess,
     drop_excluded,
     load_profiles,
@@ -137,6 +138,11 @@ logger = logging.getLogger(__name__)
 # recurrence lookback picks its previous runs from. The load itself reaches
 # ``normal_range.FORM_MAX_WINDOW_DAYS`` back, for the form baseline top-up only.
 HISTORY_DAYS = 90
+
+# How far back, and how far off in distance, a run may be to still be "a run
+# like today's" (#1766).
+SIMILAR_RUN_DAYS = 180
+SIMILAR_RUN_DISTANCE_TOLERANCE = 0.15
 
 # Verdict symbol -> the label the page puts in the headline.
 _VERDICT_LABELS: dict[str, str] = {
@@ -606,6 +612,69 @@ class RunReportReader(BaseDBReader):
             "next_run_target": next_run_target,
             "next_session": self._next_session(activity_date, next_run_target),
         }
+
+    def get_similar_run(self, activity_id: int) -> dict[str, Any] | None:
+        """The latest earlier run worth setting beside this one (#1766).
+
+        ``vs_previous`` answers "the last run of this kind", which may be a
+        5 km jog set against a 16 km one. This is the last run of the same
+        kind (the same test, :func:`_run_kind`) whose distance is also within
+        :data:`SIMILAR_RUN_DISTANCE_TOLERANCE`, in the last
+        :data:`SIMILAR_RUN_DAYS` days. A run carrying another load is not like
+        this one and is passed over; one measured by another HR sensor still
+        counts, without its heart-rate delta.
+
+        Args:
+            activity_id: The run to find a counterpart for.
+
+        Returns:
+            ``{"activity_id", "activity_date", "distance_km",
+            "pace_delta_s_per_km", "hr_delta_bpm", "temp_delta_c"}``, each
+            delta this run minus the earlier one and ``None`` when it cannot be
+            compared. ``None`` for an unknown run, a run whose kind is unknown,
+            or when no earlier run qualifies.
+        """
+        with self._get_connection() as conn:
+            tables = _existing_tables(conn)
+            if "activities" not in tables:
+                return None
+            today_core = _fetch_activity(conn, activity_id)
+            if today_core is None:
+                return None
+            activity_date = str(today_core["activity_date"])[:10]
+            window_start = _shift_days(activity_date, -SIMILAR_RUN_DAYS)
+            runs = _fetch_window(conn, tables, window_start, activity_date)
+
+        today = runs.get(activity_id) or today_core
+        distance = _as_float(today.get("distance_km"))
+        sessions = self._session_families(runs, window_start, activity_date)
+        kind = _run_kind(today, sessions)
+        if not distance or kind in (None, "unknown"):
+            return None
+
+        reach = distance * SIMILAR_RUN_DISTANCE_TOLERANCE
+        for run in reversed(_history_before(runs, activity_id, activity_date)):
+            other = _as_float(run.get("distance_km"))
+            if other is None or abs(other - distance) > reach:
+                continue
+            if _run_kind(run, sessions) != kind:
+                continue
+            comparability = assess(today, run)
+            if REASON_LOAD in comparability.reasons:
+                continue
+            return {
+                "activity_id": int(run["activity_id"]),
+                "activity_date": str(run["activity_date"])[:10],
+                "distance_km": other,
+                "pace_delta_s_per_km": _delta(today, run, "avg_pace_seconds_per_km"),
+                "hr_delta_bpm": (
+                    _delta(today, run, "avg_hr")
+                    if comparability.hr_comparable
+                    else None
+                ),
+                "temp_delta_c": _delta(today, run, "temp_celsius"),
+            }
+        return None
 
     # ------------------------------------------------------------------ #
     # Collaborating readers / models
@@ -2676,6 +2745,20 @@ def _delivered_family(
     return family
 
 
+def _run_kind(run: Mapping[str, Any], sessions: Mapping[int, Mapping[str, Any]]) -> Any:
+    """What kind of run this was: the delivered session, else its intensity family."""
+    session = sessions.get(int(run["activity_id"]))
+    return session["family"] if session else run.get("intensity_category")
+
+
+def _delta(
+    today: Mapping[str, Any], previous: Mapping[str, Any], key: str
+) -> float | None:
+    """``today - previous`` of one window column, ``None`` when either is missing."""
+    current, before = _as_float(today.get(key)), _as_float(previous.get(key))
+    return None if current is None or before is None else round(current - before, 1)
+
+
 def _vs_previous(
     today: dict[str, Any],
     history: list[dict[str, Any]],
@@ -2694,12 +2777,10 @@ def _vs_previous(
     """
     sessions = sessions or {}
 
-    def kind(run: Mapping[str, Any]) -> Any:
-        session = sessions.get(int(run["activity_id"]))
-        return session["family"] if session else run.get("intensity_category")
-
-    family = kind(today)
-    same_family = _day_main_runs([run for run in history if kind(run) == family])
+    family = _run_kind(today, sessions)
+    same_family = _day_main_runs(
+        [run for run in history if _run_kind(run, sessions) == family]
+    )
     previous = same_family[-1] if same_family else None
     if previous is None:
         return None

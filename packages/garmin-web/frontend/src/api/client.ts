@@ -8,6 +8,7 @@ import type {
   RunReport,
   SectionsResponse,
   SectionVersion,
+  SimilarRunResponse,
   SplitAnomaliesResponse,
   TimeSeriesResponse,
   TrackResponse,
@@ -169,6 +170,16 @@ export async function fetchSections(
     throw new Error(`Failed to fetch sections: ${response.status}`);
   }
   return (await response.json()) as SectionsResponse;
+}
+
+export async function fetchSimilarRun(
+  activityId: string | number,
+): Promise<SimilarRunResponse> {
+  const response = await fetch(`/api/activities/${activityId}/similar-run`);
+  if (!response.ok) {
+    throw new Error(`Failed to fetch similar run: ${response.status}`);
+  }
+  return (await response.json()) as SimilarRunResponse;
 }
 
 export async function fetchSplitAnomalies(

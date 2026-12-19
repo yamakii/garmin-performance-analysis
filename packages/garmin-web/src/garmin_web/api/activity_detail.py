@@ -6,7 +6,7 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from garmin_mcp.database.connection import get_connection
 
 from garmin_web.queries.detail import get_activity_detail
-from garmin_web.queries.run_report import get_run_report
+from garmin_web.queries.run_report import get_run_report, get_similar_run
 from garmin_web.queries.sections import get_sections, list_section_versions
 from garmin_web.queries.split_anomalies import get_split_form_anomalies
 from garmin_web.queries.time_series import get_time_series
@@ -40,6 +40,18 @@ def get_activity_report(request: Request, activity_id: int) -> dict:
     if report is None:
         raise HTTPException(status_code=404, detail="Activity not found")
     return report
+
+
+@router.get("/activities/{activity_id}/similar-run")
+def get_activity_similar_run(request: Request, activity_id: int) -> dict:
+    """Return the latest earlier run of the same kind and a like distance.
+
+    ``similar_run`` is null when no earlier run qualifies, an unknown activity
+    included: nothing to compare with is a normal state of the page.
+    """
+    db_path = getattr(request.app.state, "db_path", None)
+    with get_connection(db_path) as conn:
+        return {"similar_run": get_similar_run(conn, activity_id)}
 
 
 @router.get("/activities/{activity_id}/time-series")

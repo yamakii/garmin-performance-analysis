@@ -1,4 +1,4 @@
-import type { JSX } from "react";
+import { useMemo, type JSX, type ReactNode } from "react";
 import EChart from "../EChart";
 import SectionBlock from "../SectionBlock";
 import StatusBadge, { type StatusTone } from "../StatusBadge";
@@ -8,9 +8,20 @@ import {
   CHART_FONT_FAMILY,
   CHART_FONT_SIZE,
   GRID_LINE_COLOR,
+  INK_COLOR,
   METRIC_COLORS,
-  THRESHOLD_LINE,
+  METRIC_DECIMALS,
 } from "../chartTheme";
+import { axisRangeFor, axisUnitFor, threeTickAxis } from "../timeSeriesAxis";
+import { formatNumber } from "../../utils/formatNumber";
+import { robustAxisBounds } from "../../utils/robustBounds";
+import {
+  elevationSpan,
+  formatPaceLabel,
+  rawPoints,
+  segmentMeans,
+  type FlowPoint,
+} from "../../utils/runFlowSeries";
 import type {
   RunFlowData,
   RunFlowSegment,
@@ -18,8 +29,8 @@ import type {
   RunMomentVerdict,
   RunNoteTimelineItem,
   RunPurpose,
+  TimeSeriesResponse,
 } from "../../types";
-import { formatPaceLabel } from "../TimeSeriesChart";
 
 /** Scene numbers, matching the list under the chart. */
 export const SCENE_MARKERS = ["①", "②", "③", "④", "⑤"];
@@ -73,26 +84,87 @@ export const POLICY_BADGES: Record<
   neutral: { label: "参考", tone: "info" },
 };
 
-const GRID_SIDES = { left: 56, right: 16 } as const;
-/** A row above the plot area: scene captions cannot collide with y labels. */
-const CAPTION_GRID = { ...GRID_SIDES, top: 4, height: 16 } as const;
-const PACE_GRID = { ...GRID_SIDES, top: 32, height: 88 } as const;
-const HR_GRID = { ...GRID_SIDES, top: 158, height: 88 } as const;
+const GRID_SIDES = { left: 44, right: 8 } as const;
+
+/**
+ * The metrics a panel can be drawn for, in the order the panels stack, and
+ * what the row above each panel calls it (#1766).
+ */
+export const FLOW_METRICS: { key: string; label: string; title: string }[] = [
+  { key: "speed", label: "ペース", title: "ペース /km（上が速い）" },
+  { key: "heart_rate", label: "心拍", title: "心拍 bpm" },
+  { key: "cadence", label: "ケイデンス", title: "ケイデンス spm" },
+  { key: "ground_contact_time", label: "接地時間", title: "接地時間 ms" },
+  { key: "power", label: "パワー", title: "パワー W" },
+  { key: "vertical_oscillation", label: "上下動", title: "上下動 cm" },
+  { key: "vertical_ratio", label: "上下動比", title: "上下動比 %" },
+];
+
+/** The two panels a run is read by before the reader asks for more. */
+export const DEFAULT_FLOW_METRICS = ["speed", "heart_rate"];
+
+/** Plot height per panel; a metric the reader adds gets a smaller one. */
+const PANEL_HEIGHT: Record<string, number> = { speed: 96, heart_rate: 84 };
+const EXTRA_PANEL_HEIGHT = 56;
+const ELEVATION_HEIGHT = 32;
+/** The row a panel's name sits in, so it can never land on a tick label. */
+const TITLE_ROW = 22;
+const PANEL_GAP = 12;
+/** The row of band captions above the first panel, on a structured run. */
+const CAPTION_ROW = 22;
 
 /** ECharts' default distance between an axis and its tick labels. */
 const AXIS_LABEL_MARGIN = 8;
-/** Bottom of the tick-label row, in chart pixels. */
-const TICK_ROW_BOTTOM =
-  HR_GRID.top + HR_GRID.height + AXIS_LABEL_MARGIN + CHART_FONT_SIZE;
-/**
- * Top of the axis-unit line, a row of its own *below* the tick labels.
- *
- * ECharts' `nameLocation: "end"` puts the unit at the end of the tick row,
- * where it reads as part of the last tick: "25" + "km" was read as "2km" on
- * the shipped page, and at 400 px "35" and "分" overlapped outright (#1269).
- */
-export const AXIS_UNIT_TOP = TICK_ROW_BOTTOM + 4;
-const CHART_HEIGHT = AXIS_UNIT_TOP + CHART_FONT_SIZE + 2;
+
+interface PanelBox {
+  key: string;
+  titleTop: number;
+  grid: { left: number; right: number; top: number; height: number };
+}
+
+interface FlowLayout {
+  caption: PanelBox["grid"];
+  panels: PanelBox[];
+  /**
+   * Top of the axis-unit line, a row of its own *below* the tick labels.
+   *
+   * ECharts' `nameLocation: "end"` puts the unit at the end of the tick row,
+   * where it reads as part of the last tick: "25" + "km" was read as "2km" on
+   * the shipped page, and at 400 px "35" and "分" overlapped outright (#1269).
+   */
+  unitTop: number;
+  height: number;
+}
+
+/** Where every panel sits, top to bottom, in chart pixels. */
+export function flowLayout(
+  metrics: string[],
+  { captions, elevation }: { captions: boolean; elevation: boolean },
+): FlowLayout {
+  let y = captions ? CAPTION_ROW : 0;
+  const keys = elevation ? [...metrics, "elevation"] : metrics;
+  const panels = keys.map((key): PanelBox => {
+    const height =
+      key === "elevation"
+        ? ELEVATION_HEIGHT
+        : (PANEL_HEIGHT[key] ?? EXTRA_PANEL_HEIGHT);
+    const box = {
+      key,
+      titleTop: y + 2,
+      grid: { ...GRID_SIDES, top: y + TITLE_ROW, height },
+    };
+    y += TITLE_ROW + height + PANEL_GAP;
+    return box;
+  });
+  const unitTop =
+    y - PANEL_GAP + AXIS_LABEL_MARGIN + CHART_FONT_SIZE + 4;
+  return {
+    caption: { ...GRID_SIDES, top: 4, height: captions ? 16 : 1 },
+    panels,
+    unitTop,
+    height: unitTop + CHART_FONT_SIZE + 2,
+  };
+}
 
 /**
  * Chart width the caption widths are judged against.
@@ -114,6 +186,16 @@ const COARSE_AXIS_INTERVAL = 5;
 
 function round3(value: number): number {
   return Math.round(value * 1000) / 1000;
+}
+
+/** `value` printed the way its metric is read: 6:40 for pace, 172 for spm. */
+function metricValue(key: string, value: number | null): string {
+  if (value == null) {
+    return "-";
+  }
+  return key === "speed"
+    ? formatPaceLabel(value)
+    : formatNumber(value, METRIC_DECIMALS[key] ?? 1);
 }
 
 /** The axis a run is drawn on: its unit, its extent and its tick spacing. */
@@ -225,6 +307,8 @@ function escapeHtml(text: string): string {
 export function segmentTooltipHtml(
   flow: RunFlowData,
   segment: RunFlowSegment,
+  /** Rows of the panels the reader added: the metric and its segment mean. */
+  extras: { key: string; value: number | null }[] = [],
 ): string {
   const step =
     flow.steps.length > 1
@@ -234,7 +318,7 @@ export function segmentTooltipHtml(
   const header = step ? `${escapeHtml(step.label_ja)} · ${span}` : span;
 
   const line = `display:inline-block;width:12px;height:2px;margin-right:6px;vertical-align:middle;`;
-  const ring = `display:inline-block;width:6px;height:6px;margin:0 9px 0 3px;vertical-align:middle;box-sizing:border-box;border:1px solid ${METRIC_COLORS.heart_rate};border-radius:50%;`;
+  const none = `display:inline-block;width:12px;margin-right:6px;`;
   const rows: [string, string, string][] = [
     [
       `${line}background:${METRIC_COLORS.speed};`,
@@ -249,10 +333,15 @@ export function segmentTooltipHtml(
       segment.avg_hr != null ? `${Math.round(segment.avg_hr)} bpm` : "-",
     ],
     [
-      ring,
+      none,
       "最大心拍",
       segment.max_hr != null ? `${Math.round(segment.max_hr)} bpm` : "-",
     ],
+    ...extras.map(({ key, value }): [string, string, string] => [
+      `${line}background:${METRIC_COLORS[key] ?? INK_COLOR};`,
+      FLOW_METRICS.find((metric) => metric.key === key)?.label ?? key,
+      metricValue(key, value),
+    ]),
   ];
   const body = rows
     .map(
@@ -389,10 +478,118 @@ function momentSpan(flow: RunFlowData, moment: RunMoment): [number, number] {
   return lapsSpan(flow, moment.split_from, moment.split_to) ?? span;
 }
 
+/** Whether the run is known to carry no value at all for a metric. */
+function isUnrecorded(
+  flow: RunFlowData,
+  key: string,
+  series: TimeSeriesResponse | null,
+): boolean {
+  const readings = series?.metrics[key];
+  return (
+    readings != null &&
+    rawPoints(flow, series, key).every(([, value]) => value == null) &&
+    segmentValues(flow, key, []).every((value) => value == null)
+  );
+}
+
+/** One value per drawn segment: the report's for pace and HR, else the mean. */
+function segmentValues(
+  flow: RunFlowData,
+  key: string,
+  raw: FlowPoint[],
+): (number | null)[] {
+  if (key === "speed") {
+    return flow.segments.map((segment) => segment.pace_s_per_km);
+  }
+  if (key === "heart_rate") {
+    return flow.segments.map((segment) => segment.avg_hr);
+  }
+  return segmentMeans(
+    flow.segments.map((segment) => segmentSpan(flow, segment)),
+    raw,
+  );
+}
+
+/** Just above the 2px under which ECharts drops a piece of a line. */
+const SHORTEST_PIECE_PX = 2.2;
+
 /**
- * The chart the run's shape is read off: pace above, heart rate below.
+ * The thick line: two points per segment, at the segment's value.
  *
- * The two are stacked on a shared axis rather than overlaid on dual axes: a
+ * ECharts' line series skips a piece of 2px or less (`segmentIgnoreThreshold`),
+ * so the riser between two kilometres 2 s apart vanished and both were drawn
+ * as one slope. Where the riser would be that short (`shortest`, in the
+ * panel's own unit) the line is broken instead: both halves stay level, and
+ * a 2px stroke leaves no visible gap.
+ */
+export function stepPoints(
+  spans: [number, number][],
+  values: (number | null)[],
+  shortest: number,
+): FlowPoint[] {
+  return spans.flatMap(([from, to], index): FlowPoint[] => {
+    const value = values[index];
+    const next = values[index + 1];
+    const points: FlowPoint[] = [
+      [from, value],
+      [to, value],
+    ];
+    // A fragment the report left out: nothing is known between the two.
+    const apart = index + 1 < spans.length && spans[index + 1][0] > to;
+    const tiny =
+      value != null &&
+      next != null &&
+      value !== next &&
+      Math.abs(next - value) <= shortest;
+    if (apart || tiny) {
+      points.push([to, null]);
+    }
+    return points;
+  });
+}
+
+/**
+ * The y range of one panel, snapped to three round labels.
+ *
+ * Built from the segment values and the readings together, so neither line
+ * leaves the panel — except for what the robust range trims: a stop at a
+ * light, or the first seconds before the heart rate has risen, would squeeze
+ * the running itself into a sliver.
+ */
+function panelAxis(
+  key: string,
+  steps: (number | null)[],
+  raw: FlowPoint[],
+  hrCeiling: number | null,
+) {
+  const readings = raw.map(([, value]) => value);
+  const own = axisRangeFor(key, steps, hrCeiling);
+  const fromRaw = robustAxisBounds(readings);
+  const peak =
+    key === "heart_rate"
+      ? Math.max(...readings.filter((value) => value != null))
+      : -Infinity;
+  const stepsDrawn = steps.some((value) => value != null);
+  const lo = Math.min(
+    stepsDrawn ? own.lo : Infinity,
+    fromRaw?.min ?? Infinity,
+  );
+  const hi = Math.max(
+    stepsDrawn ? own.hi : -Infinity,
+    fromRaw?.max ?? -Infinity,
+    peak,
+  );
+  if (!Number.isFinite(lo) || !Number.isFinite(hi)) {
+    return threeTickAxis(0, 1, 1);
+  }
+  return threeTickAxis(lo, hi, axisUnitFor(key, lo, hi));
+}
+
+/**
+ * The chart the run's shape is read off: pace above, heart rate below, the
+ * climb under both.
+ *
+ * The panels are stacked on a shared axis rather than overlaid on dual axes: a
  * pace line and an HR line share no unit and no scale, so a crossing of the
  * two means nothing and the reader spends their attention deciding which axis
  * each line belongs to. Stacked, each panel is read on its own and the
@@ -405,26 +602,49 @@ function momentSpan(flow: RunFlowData, moment: RunMoment): [number, number] {
  * therefore drawn as a step over the span it actually covered, and the report
  * decides which segments exist, so pace, average HR and max HR always describe
  * the same splits.
+ *
+ * The thick step is the segment, the thin line under it the readings the step
+ * averages (#1766). They used to be two charts at two ends of the page on two
+ * different axes, and the reader had to line them up.
  */
 export function runFlowOption(
   flow: RunFlowData,
   moments: RunMoment[],
   hrCeiling: number | null,
+  {
+    series = null,
+    metrics = DEFAULT_FLOW_METRICS,
+  }: { series?: TimeSeriesResponse | null; metrics?: string[] } = {},
 ): EChartsOption {
   const axis = flowAxis(flow);
-  const paceData: [number, number | null][] = [];
-  const hrData: [number, number | null][] = [];
-  const maxHrData: [number, number | null][] = [];
-  for (const segment of flow.segments) {
-    const [from, to] = segmentSpan(flow, segment);
-    paceData.push([from, segment.pace_s_per_km], [to, segment.pace_s_per_km]);
-    hrData.push([from, segment.avg_hr], [to, segment.avg_hr]);
-    maxHrData.push([round3((from + to) / 2), segment.max_hr]);
-  }
-
   const bands = sceneBands(flow, moments);
+  const elevation = rawPoints(flow, series, "elevation");
+  const layout = flowLayout(metrics, {
+    captions: bands.length > 0,
+    elevation: elevation.length > 0,
+  });
+  const panels = layout.panels.map((box) => {
+    const raw =
+      box.key === "elevation" ? elevation : rawPoints(flow, series, box.key);
+    const values =
+      box.key === "elevation" ? [] : segmentValues(flow, box.key, raw);
+    return {
+      ...box,
+      raw,
+      values,
+      axis:
+        box.key === "elevation"
+          ? null
+          : panelAxis(box.key, values, raw, hrCeiling),
+      color: METRIC_COLORS[box.key] ?? INK_COLOR,
+    };
+  });
+  const extras = panels.filter(
+    ({ key }) => !["speed", "heart_rate", "elevation"].includes(key),
+  );
+
   // The wash only: the number lives in the caption row above the plot, where
-  // it cannot land on a y-axis label or on the ceiling's own label.
+  // it cannot land on a y-axis label.
   const markArea = {
     silent: true,
     data: bands.map((band) => [
@@ -444,26 +664,26 @@ export function runFlowOption(
     label: { show: false },
   }));
 
-  const xAxis = [CAPTION_GRID, PACE_GRID, HR_GRID].map((_, index) => ({
-    type: "value" as const,
-    gridIndex: index,
-    min: 0,
-    max: axis.max,
-    interval: axis.interval,
-    axisLabel: {
-      // Only the lower panel carries the tick row; the unit sits below it.
-      show: index === 2,
-      color: AXIS_LABEL_COLOR,
+  const text = (
+    content: string,
+    top: number,
+    align: "left" | "right",
+    fill: string,
+  ) => ({
+    type: "text" as const,
+    ...(align === "left"
+      ? { left: GRID_SIDES.left }
+      : { right: GRID_SIDES.right }),
+    top,
+    silent: true,
+    style: {
+      text: content,
+      fill,
       fontSize: CHART_FONT_SIZE,
       fontFamily: CHART_FONT_FAMILY,
-      margin: AXIS_LABEL_MARGIN,
-      hideOverlap: true,
-      showMaxLabel: false,
+      align,
     },
-    axisLine: { show: false },
-    axisTick: { show: false },
-    splitLine: { show: false },
-  }));
+  });
 
   return {
     animation: false,
@@ -476,6 +696,7 @@ export function runFlowOption(
     // Built per segment, from the carrier series alone (#1285).
     tooltip: {
       trigger: "axis",
+      confine: true,
       formatter: (params: unknown) => {
         const first = (Array.isArray(params) ? params[0] : params) as
           | { axisValue?: unknown; value?: unknown }
@@ -484,11 +705,38 @@ export function runFlowOption(
           first?.axisValue ??
           (Array.isArray(first?.value) ? first.value[0] : undefined);
         const segment = segmentAt(flow, Number(raw));
-        return segment ? segmentTooltipHtml(flow, segment) : "";
+        if (segment == null) {
+          return "";
+        }
+        const index = flow.segments.indexOf(segment);
+        return segmentTooltipHtml(
+          flow,
+          segment,
+          extras.map(({ key, values }) => ({ key, value: values[index] })),
+        );
       },
     },
-    grid: [CAPTION_GRID, PACE_GRID, HR_GRID],
-    xAxis,
+    grid: [layout.caption, ...panels.map((panel) => panel.grid)],
+    xAxis: [null, ...panels].map((_, index) => ({
+      type: "value" as const,
+      gridIndex: index,
+      min: 0,
+      max: axis.max,
+      interval: axis.interval,
+      axisLabel: {
+        // Only the lowest panel carries the tick row; the unit sits below it.
+        show: index === panels.length,
+        color: AXIS_LABEL_COLOR,
+        fontSize: CHART_FONT_SIZE,
+        fontFamily: CHART_FONT_FAMILY,
+        margin: AXIS_LABEL_MARGIN,
+        hideOverlap: true,
+        showMaxLabel: false,
+      },
+      axisLine: { show: false },
+      axisTick: { show: false },
+      splitLine: { show: false },
+    })),
     yAxis: [
       // The caption row: no scale of its own, it only holds the band labels.
       {
@@ -498,60 +746,81 @@ export function runFlowOption(
         max: 1,
         show: false,
       },
-      {
-        type: "value" as const,
-        gridIndex: 1,
-        // No axis title: the legend under the chart already names both series,
-        // and a title has nowhere to sit that is not someone else's row. As
-        // the y axis' `name` it landed in the caption row, where "ペース" met
-        // the first band's caption whenever a scene started at the axis —
-        // "ペース①" over "アップ" on the shipped page (#1277).
-        // Faster at the top: the run reads as it felt.
-        inverse: true,
-        scale: true,
-        axisLabel: {
-          color: AXIS_LABEL_COLOR,
-          fontSize: CHART_FONT_SIZE,
-          fontFamily: CHART_FONT_FAMILY,
-          hideOverlap: true,
-          formatter: (value: number) => formatPaceLabel(value),
-        },
-        axisLine: { show: false },
-        axisTick: { show: false },
-        splitLine: { lineStyle: { color: GRID_LINE_COLOR } },
-      },
-      {
-        type: "value" as const,
-        gridIndex: 2,
-        // No axis title here either, for the same reason (#1277).
-        scale: true,
-        axisLabel: {
-          color: AXIS_LABEL_COLOR,
-          fontSize: CHART_FONT_SIZE,
-          fontFamily: CHART_FONT_FAMILY,
-          hideOverlap: true,
-        },
-        axisLine: { show: false },
-        axisTick: { show: false },
-        splitLine: { lineStyle: { color: GRID_LINE_COLOR } },
-      },
+      // No axis title on any panel: as the axis' `name` it landed on whatever
+      // stood above the panel (#1277). The title has a row of its own instead.
+      ...panels.map((panel, index) => {
+        if (panel.axis == null) {
+          const span = elevationSpan(panel.raw);
+          return {
+            type: "value" as const,
+            gridIndex: index + 1,
+            min: span.lo,
+            // A flat course must not fill its panel with sensor noise.
+            max: Math.max(span.hi, span.lo + 10),
+            show: false,
+          };
+        }
+        return {
+          type: "value" as const,
+          gridIndex: index + 1,
+          // Faster at the top: the run reads as it felt.
+          inverse: panel.key === "speed",
+          min: panel.axis.min,
+          max: panel.axis.max,
+          interval: panel.axis.interval,
+          axisLabel: {
+            color: AXIS_LABEL_COLOR,
+            fontSize: CHART_FONT_SIZE,
+            fontFamily: CHART_FONT_FAMILY,
+            hideOverlap: true,
+            formatter: (value: number) =>
+              panel.key === "speed"
+                ? formatPaceLabel(value)
+                : String(Math.round(value * 10) / 10),
+          },
+          axisLine: { show: false },
+          axisTick: { show: false },
+          splitLine: { lineStyle: { color: GRID_LINE_COLOR } },
+        };
+      }),
     ],
-    // The unit on a line of its own under the tick labels, at the right end
-    // where the axis finishes — never appended to the last tick (#1269).
     graphic: [
-      {
-        type: "text" as const,
-        right: GRID_SIDES.right,
-        top: AXIS_UNIT_TOP,
-        silent: true,
-        style: {
-          text: axis.unit,
-          fill: AXIS_LABEL_COLOR,
-          fontSize: CHART_FONT_SIZE,
-          fontFamily: CHART_FONT_FAMILY,
-          align: "right" as const,
-        },
-      },
+      // Every panel's name, in the row reserved above its plot.
+      ...panels.map((panel) =>
+        panel.key === "elevation"
+          ? text(
+              `高低差 ${Math.round(
+                elevationSpan(panel.raw).hi - elevationSpan(panel.raw).lo,
+              )}m`,
+              panel.titleTop,
+              "left",
+              AXIS_LABEL_COLOR,
+            )
+          : text(
+              FLOW_METRICS.find((metric) => metric.key === panel.key)?.title ??
+                panel.key,
+              panel.titleTop,
+              "left",
+              panel.color,
+            ),
+      ),
+      // The cap's value, in the same reserved row: every place inside the
+      // plot ended up under a tick label or the line itself (#1277, #1285).
+      ...(hrCeiling != null
+        ? panels
+            .filter((panel) => panel.key === "heart_rate")
+            .map((panel) =>
+              text(
+                `点線は上限 ${Math.round(hrCeiling)}`,
+                panel.titleTop,
+                "right",
+                INK_COLOR,
+              ),
+            )
+        : []),
+      // The unit on a line of its own under the tick labels, at the right end
+      // where the axis finishes — never appended to the last tick (#1269).
+      text(axis.unit, layout.unitTop, "right", AXIS_LABEL_COLOR),
     ],
     series: [
       {
@@ -587,8 +856,8 @@ export function runFlowOption(
       {
         // Draws nothing: it only gives the tooltip one point to find, inside
         // the segment under the pointer. It lives on the caption axis so the
-        // pointer line in the two panels follows the mouse instead of
-        // snapping to a segment's edge.
+        // pointer line in the panels follows the mouse instead of snapping to
+        // a segment's edge.
         name: CARRIER_SERIES_NAME,
         type: "line" as const,
         xAxisIndex: 0,
@@ -598,142 +867,88 @@ export function runFlowOption(
         lineStyle: { opacity: 0 },
         silent: true,
       },
-      {
-        name: "ペース",
-        type: "line" as const,
-        xAxisIndex: 1,
-        yAxisIndex: 1,
-        data: paceData,
-        itemStyle: { color: METRIC_COLORS.speed },
-        lineStyle: { color: METRIC_COLORS.speed },
-        showSymbol: false,
-        connectNulls: false,
-        markArea,
-        markLine: { silent: true, symbol: "none" as const, data: boundaries },
-        tooltip: { show: false },
-      },
-      {
-        name: "心拍",
-        type: "line" as const,
-        xAxisIndex: 2,
-        yAxisIndex: 2,
-        data: hrData,
-        itemStyle: { color: METRIC_COLORS.heart_rate },
-        lineStyle: { color: METRIC_COLORS.heart_rate },
-        showSymbol: false,
-        connectNulls: false,
-        tooltip: { show: false },
-        markArea,
-        markLine: {
+      ...panels.flatMap((panel, index): object[] => {
+        const base = {
+          type: "line" as const,
+          xAxisIndex: index + 1,
+          yAxisIndex: index + 1,
+          itemStyle: { color: panel.color },
+          showSymbol: false,
+          connectNulls: false,
           silent: true,
-          symbol: "none" as const,
-          data: [
-            ...boundaries,
-            // The prescribed cap, dotted in the 注意 hue: a stretch spent above
-            // it is then visible in the shape of the line, not only in prose.
-            // The line carries no label. Every place on the canvas was
-            // someone else's: at the start it met the y axis' top tick —
-            // "上限 150" beside "150" (#1277) — outside the end it landed on
-            // the last scene's number (#1269), and inside the end it sat under
-            // the max-HR rings of a long run that finished at its ceiling
-            // (#1285). Where the data goes is not ours to choose, so the
-            // legend under the chart names the line instead.
-            ...(hrCeiling != null
-              ? [
-                  {
-                    yAxis: hrCeiling,
-                    lineStyle: {
-                      type: "dotted" as const,
-                      color: THRESHOLD_LINE.warn,
+          tooltip: { show: false },
+        };
+        if (panel.axis == null) {
+          return [
+            {
+              ...base,
+              name: "高度",
+              data: panel.raw,
+              lineStyle: { color: panel.color, width: 1 },
+              areaStyle: {
+                color: GRID_LINE_COLOR,
+                opacity: 1,
+                origin: "start" as const,
+              },
+            },
+          ];
+        }
+        const name =
+          FLOW_METRICS.find((metric) => metric.key === panel.key)?.label ??
+          panel.key;
+        const { min, max } = panel.axis;
+        const thin =
+          panel.raw.length === 0
+            ? []
+            : [
+                {
+                  ...base,
+                  name: `${name}（実測）`,
+                  // A reading outside the range is a stop or a spike: a gap
+                  // says so, a line clipped at the panel's edge would not.
+                  data: panel.raw.map(([x, value]) => [
+                    x,
+                    value != null && value >= min && value <= max
+                      ? value
+                      : null,
+                  ]),
+                  lineStyle: { color: panel.color, width: 1, opacity: 0.35 },
+                },
+              ];
+        const thick = {
+          ...base,
+          name,
+          data: stepPoints(
+            flow.segments.map((segment) => segmentSpan(flow, segment)),
+            panel.values,
+            ((max - min) / panel.grid.height) * SHORTEST_PIECE_PX,
+          ),
+          lineStyle: { color: panel.color, width: 2 },
+          markArea,
+          markLine: {
+            silent: true,
+            symbol: "none" as const,
+            data: [
+              ...boundaries,
+              // The prescribed cap: a stretch spent above it is then visible
+              // in the shape of the line, not only in prose. Its value is in
+              // the row above the panel, not on the line (#1285).
+              ...(panel.key === "heart_rate" && hrCeiling != null
+                ? [
+                    {
+                      yAxis: hrCeiling,
+                      lineStyle: { type: "dotted" as const, color: INK_COLOR },
+                      label: { show: false },
                     },
-                    label: { show: false },
-                  },
-                ]
-              : []),
-          ],
-        },
-      },
-      {
-        // The peak of each segment as a hollow ring, drawn at its midpoint:
-        // the average line says how hard the segment was, the ring says how
-        // hard its hardest moment was, and a ring far above its line is what a
-        // surge looks like.
-        name: "最大心拍",
-        type: "scatter" as const,
-        xAxisIndex: 2,
-        yAxisIndex: 2,
-        data: maxHrData,
-        tooltip: { show: false },
-        symbolSize: 5,
-        itemStyle: {
-          color: "transparent",
-          borderColor: METRIC_COLORS.heart_rate,
-          borderWidth: 1,
-        },
-      },
+                  ]
+                : []),
+            ],
+          },
+        };
+        return [...thin, thick];
+      }),
     ],
   } as EChartsOption;
-}
-
-/**
- * Which line is which (#1281).
- *
- * The y-axis titles were removed because they collided with the band captions
- * (#1277), so this row is the only place that names the series. It is DOM, not
- * canvas, so it stays readable at 400px, and its swatches read the same
- * constants the series do — the legend cannot drift from the chart. The
- * prescribed HR ceiling is named here too, for the same reason (#1285).
- */
-export function SeriesLegend({
-  hrCeiling,
-}: {
-  hrCeiling: number | null;
-}): JSX.Element {
-  const swatch = "mr-1.5 inline-block h-0.5 w-3.5 align-middle";
-  return (
-    <p className="mt-1 flex flex-wrap gap-x-4 gap-y-1 font-mono text-xs text-ink-muted">
-      <span>
-        <span
-          aria-hidden="true"
-          data-series="pace"
-          className={swatch}
-          style={{ backgroundColor: METRIC_COLORS.speed }}
-        />
-        ペース /km（上が速い）
-      </span>
-      <span>
-        <span
-          aria-hidden="true"
-          data-series="heart_rate"
-          className={swatch}
-          style={{ backgroundColor: METRIC_COLORS.heart_rate }}
-        />
-        平均心拍
-      </span>
-      <span>
-        <span
-          aria-hidden="true"
-          data-series="max_heart_rate"
-          className="mr-1.5 inline-block h-1.5 w-1.5 rounded-sm border align-middle"
-          style={{ borderColor: METRIC_COLORS.heart_rate }}
-        />
-        最大心拍
-      </span>
-      {hrCeiling != null && (
-        // The dotted line's name and value live here, not on the canvas,
-        // where every position ended up on top of something (#1285).
-        <span>
-          <span
-            aria-hidden="true"
-            data-series="hr_ceiling"
-            className="mr-1.5 inline-block h-0 w-3.5 border-t-2 border-dotted align-middle"
-            style={{ borderColor: THRESHOLD_LINE.warn }}
-          />
-          上限 {Math.round(hrCeiling)}
-        </span>
-      )}
-    </p>
-  );
 }
 
 /**
@@ -751,7 +966,9 @@ function PolicyBadge({
 }): JSX.Element | null {
   const policy = moment.policy;
   const badge = policy != null ? POLICY_BADGES[policy.verdict] : undefined;
-  if (policy == null || badge == null) {
+  // A neutral scene was not judged, and nearly every scene is neutral: a tag
+  // saying so on each line hid the one that does say something (#1766).
+  if (policy == null || badge == null || policy.verdict === "neutral") {
     return null;
   }
   return (
@@ -796,22 +1013,27 @@ export function policyTitle(
   return `${kind}：${purposeName}では${verdict}`;
 }
 
-/** What the x axis is, and what the width of a step means. */
-export function flowLegend(flow: RunFlowData): string {
-  return flow.axis === "time"
-    ? "横軸は経過時間（分） · 段の幅 = そのスプリット（区間）が覆った時間"
-    : "横軸は実際の距離（km） · 段の幅 = そのスプリット（区間）が覆った距離";
+/** What the two line weights are, and the axis when it is not distance. */
+export function flowNote(flow: RunFlowData, hasSeries: boolean): string {
+  const unit = flow.axis === "time" ? "区間" : "1km";
+  const weights = hasSeries
+    ? `太線は${unit}ごと、細線は実測`
+    : `${unit}ごとの平均`;
+  return flow.axis === "time" ? `${weights}。横軸は経過時間` : weights;
 }
 
 /**
- * ランの流れ (#1252, #1269): the shape of the run, its scenes numbered on the
- * chart and told in one line each underneath.
+ * ランの流れ (#1252, #1269, #1766): the shape of the run, then its scenes in
+ * one line each, then the rows behind the chart (`children`).
  *
  * The scenes are deterministic (`report.moments`) and so is what the chart
  * draws (`report.flow`); the sentences are the coach's (`run_note.timeline`),
- * joined on the moment id. A scene the coach did not write about keeps its
- * band and its label, with nothing beside it — the run happened whether or not
- * there was anything to say about it.
+ * joined on the moment id.
+ *
+ * On a structured session the scenes are also numbered bands on the chart,
+ * because "1本目" has no place on the axis the reader could look up. On a
+ * plain run the scene's own label is that place ("1–13 km"), so the chart is
+ * left to the lines.
  *
  * The component holds no rule about which splits are real: the report decided
  * that once, for every series and for the table below, so a fragment cannot be
@@ -824,6 +1046,11 @@ export default function RunFlow({
   timeline,
   hrCeiling,
   purpose = null,
+  series = null,
+  metrics = DEFAULT_FLOW_METRICS,
+  toolbar,
+  notice,
+  children,
 }: {
   id?: string;
   flow: RunFlowData | null;
@@ -832,56 +1059,97 @@ export default function RunFlow({
   hrCeiling: number | null;
   /** What the run was for: names the purpose in each badge's tooltip. */
   purpose?: RunPurpose | null;
+  /** The readings behind the steps; the steps stand alone without them. */
+  series?: TimeSeriesResponse | null;
+  /** The panels to draw, as `FLOW_METRICS` keys. */
+  metrics?: string[];
+  /** The metric toggles, above the chart. */
+  toolbar?: ReactNode;
+  /** Shown under the chart, e.g. when the readings could not be loaded. */
+  notice?: ReactNode;
+  /** The per-kilometre (or per-step) record, right under the scenes. */
+  children?: ReactNode;
 }): JSX.Element | null {
   const drawable = flow != null && flow.segments.length > 0;
-  if (!drawable && moments.length === 0) {
+  const numbered = (flow?.steps.length ?? 0) > 1;
+  const chart = useMemo(() => {
+    if (flow == null || flow.segments.length === 0) {
+      return null;
+    }
+    // A metric nobody recorded gets a line of words, not an empty panel with
+    // made-up ticks; one still loading keeps its panel.
+    const missing = FLOW_METRICS.filter(
+      ({ key }) => metrics.includes(key) && isUnrecorded(flow, key, series),
+    );
+    const drawn = FLOW_METRICS.filter(
+      (metric) => metrics.includes(metric.key) && !missing.includes(metric),
+    ).map(({ key }) => key);
+    const bands = numbered ? moments : [];
+    return {
+      missing: missing.map(({ label }) => label),
+      option: runFlowOption(flow, bands, hrCeiling, { series, metrics: drawn }),
+      height: flowLayout(drawn, {
+        captions: sceneBands(flow, bands).length > 0,
+        elevation: rawPoints(flow, series, "elevation").length > 0,
+      }).height,
+    };
+  }, [flow, numbered, moments, hrCeiling, series, metrics]);
+  if (!drawable && moments.length === 0 && children == null) {
     return null;
   }
   const textOf = new Map(timeline.map((item) => [item.moment_id, item.text]));
+  const hasSeries = (series?.timestamps.length ?? 0) > 0;
 
   return (
-    <SectionBlock id={id} title="ランの流れ">
-      {drawable && flow != null && (
+    <SectionBlock
+      id={id}
+      title="ランの流れ"
+      stacked
+      note={drawable && flow != null ? flowNote(flow, hasSeries) : undefined}
+    >
+      {chart != null && (
         <>
+          {toolbar}
           <EChart
-            option={runFlowOption(flow, moments, hrCeiling)}
-            ariaLabel="ペースと心拍の推移"
-            height={CHART_HEIGHT}
+            option={chart.option}
+            ariaLabel="ペース・心拍・高低差の推移"
+            height={chart.height}
           />
-          <SeriesLegend hrCeiling={hrCeiling} />
-          <p className="mt-1 font-mono text-xs text-ink-muted">
-            {flowLegend(flow)}
-          </p>
         </>
       )}
+      {chart != null && chart.missing.length > 0 && (
+        <p className="mt-1 text-[13px] text-ink-muted">
+          {chart.missing.join("・")}は、このランでは記録されていません。
+        </p>
+      )}
+      {notice}
       {moments.length > 0 && (
-        <ol className="mt-4 flex flex-col gap-2">
+        <ol className="mt-4 flex flex-col gap-3 md:gap-2">
           {moments.map((moment, index) => (
             <li
               key={moment.id}
-              className="grid grid-cols-[1.5rem_minmax(0,1fr)] items-baseline gap-x-2 gap-y-1 md:grid-cols-[1.5rem_8rem_minmax(0,1fr)]"
+              className="grid grid-cols-[minmax(0,1fr)] items-baseline gap-x-3 md:grid-cols-[8rem_minmax(0,1fr)]"
             >
-              <span aria-hidden="true" className="font-mono text-ink-muted">
-                {SCENE_MARKERS[index] ?? index + 1}
-              </span>
               {/* The label the report wrote: "3–5 km", "13・19・21 km 付近",
                   "本編 0.9–5.9 km", "1本目". The page does not re-derive it —
-                  a lap number is not a kilometre (#1268). */}
-              {/* Wraps inside its column: "10・18・19・20・21…28 km 付近" ran
-                  over the badge and the prose while it was kept on one line
-                  (#1326). */}
-              <span
-                className="min-w-0 font-mono text-[13px] text-ink-muted [overflow-wrap:anywhere]"
-                data-testid="scene-label"
-              >
-                {moment.label_ja || KIND_LABELS[moment.kind] || moment.kind}
+                  a lap number is not a kilometre (#1268). It wraps inside its
+                  column (#1326). */}
+              <span className="min-w-0 font-mono text-[13px] text-ink-muted [overflow-wrap:anywhere]">
+                {numbered && (
+                  <span aria-hidden="true" className="mr-1.5">
+                    {SCENE_MARKERS[index] ?? index + 1}
+                  </span>
+                )}
+                <span data-testid="scene-label">
+                  {moment.label_ja || KIND_LABELS[moment.kind] || moment.kind}
+                </span>
               </span>
               {/* Empty when the coach wrote nothing about this scene: the
                   label beside it already names the scene, and repeating that
                   name as the sentence read as a note that said nothing — ⑤
                   showed "クールダウン" twice on the threshold session
                   (#1277). */}
-              <span className="col-start-2 min-w-0 text-[15px] leading-[1.7] text-ink-soft md:col-start-3">
+              <span className="min-w-0 text-[15px] leading-[1.7] text-ink-soft">
                 <PolicyBadge moment={moment} purpose={purpose} />
                 {textOf.get(moment.id) ?? ""}
               </span>
@@ -889,6 +1157,7 @@ export default function RunFlow({
           ))}
         </ol>
       )}
+      {children}
     </SectionBlock>
   );
 }

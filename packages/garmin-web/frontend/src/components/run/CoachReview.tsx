@@ -1,13 +1,12 @@
 import type { JSX } from "react";
 import CoachNote from "../CoachNote";
+import Disclosure from "../Disclosure";
 import EmptyState from "../EmptyState";
 import SectionBlock from "../SectionBlock";
 import MarkdownText from "../report/MarkdownText";
 import { isRecord } from "../report/ReportCard";
-import NextSessionCard from "./NextSessionCard";
 import type {
   GroundedPoint,
-  NextSession,
   RunMoment,
   RunNote,
   SectionResult,
@@ -180,28 +179,25 @@ function LegacyReview({
  * its own: "this keeps happening" is a different statement from "this went
  * well today", and it is the one the reader acts on across runs.
  *
+ * Only the story and the point to carry over are open (#1766); the rest
+ * answers a second question and folds under a line that says what is in it.
+ *
  * 持ち越す 1 点 (#1358) is a cue from today, not a target for the next
- * session -- a single run cannot set that; the plan does. So the session the
- * athlete does next stands in its own block, and only when the plan names it
- * (`source` prescription / ladder). A same-type projection of today's run
- * (`next_run_target`) is not a plan and is not shown here.
+ * session -- a single run cannot set that; the plan does.
  */
 export default function CoachReview({
   id,
   note,
   legacySummary,
-  nextSession = null,
 }: {
   id?: string;
   note: RunNote | null;
   /** The old `summary` section, used only when there is no `run_note`. */
   legacySummary: SectionResult | undefined;
-  /** Null on a report older than #1273, or when the plan says nothing. */
-  nextSession?: NextSession | null;
 }): JSX.Element {
   if (note == null) {
     return (
-      <SectionBlock id={id} title="コーチの総評">
+      <SectionBlock id={id} title="コーチの総評" stacked>
         <LegacyReview section={legacySummary} />
       </SectionBlock>
     );
@@ -213,45 +209,54 @@ export default function CoachReview({
     note.growth_points.find(isRecurrence) ?? note.good_points.find(isRecurrence);
   const good = note.good_points.filter((point) => point !== recurrence);
   const growth = note.growth_points.filter((point) => point !== recurrence);
-  const scheduled =
-    nextSession != null && nextSession.source !== "same_type"
-      ? nextSession
-      : null;
+  const folded = [
+    good.length > 0 ? `良かった点${good.length}つ` : null,
+    growth.length > 0 ? `伸ばせる点${growth.length}つ` : null,
+    recurrence != null ? "繰り返していること" : null,
+    note.question != null && note.question !== "" ? "確認したいこと" : null,
+  ].filter((part) => part != null);
 
   return (
-    <SectionBlock id={id} title="コーチの総評">
+    <SectionBlock id={id} title="コーチの総評" stacked>
       <div className="flex max-w-[720px] flex-col gap-5">
         {note.story !== "" && (
           <p className="text-[15px] leading-[1.7] text-ink-soft">
             <MarkdownText inline>{note.story}</MarkdownText>
           </p>
         )}
-        <PointList title="良かった点" marker="✓" items={good} />
-        <PointList title="伸ばせる点" marker="→" items={growth} />
-        {recurrence != null && (
-          <p className="text-[15px] leading-[1.7] text-ink-soft">
-            <span className="font-mono text-xs text-ink-muted">繰り返し </span>
-            <MarkdownText inline>{recurrence.text}</MarkdownText>
-          </p>
-        )}
         {note.next_challenge !== "" && (
-          <div className="flex flex-col gap-3">
-            <h3 className="font-mono text-xs text-ink-muted">持ち越す 1 点</h3>
-            <CoachNote strong>{note.next_challenge}</CoachNote>
-          </div>
-        )}
-        {scheduled != null && (
-          <div data-testid="next-session-block">
-            <NextSessionCard session={scheduled} />
-          </div>
-        )}
-        {note.question != null && note.question !== "" && (
-          <div>
-            <h3 className="font-mono text-xs text-ink-muted">確認したいこと</h3>
-            <p className="mt-2 text-[15px] leading-[1.7] text-ink-soft">
-              <MarkdownText inline>{note.question}</MarkdownText>
+          <div className="border-l-2 border-ink pl-4">
+            <h3 className="text-[13px] text-ink-muted">持ち越す 1 点</h3>
+            <p className="mt-1 text-[15px] leading-[1.7] font-bold text-ink">
+              <MarkdownText inline>{note.next_challenge}</MarkdownText>
             </p>
           </div>
+        )}
+        {folded.length > 0 && (
+          <Disclosure title={`${folded.join("・")}を見る`}>
+            <div className="flex flex-col gap-5">
+              <PointList title="良かった点" marker="✓" items={good} />
+              <PointList title="伸ばせる点" marker="→" items={growth} />
+              {recurrence != null && (
+                <p className="text-[15px] leading-[1.7] text-ink-soft">
+                  <span className="font-mono text-xs text-ink-muted">
+                    繰り返し{" "}
+                  </span>
+                  <MarkdownText inline>{recurrence.text}</MarkdownText>
+                </p>
+              )}
+              {note.question != null && note.question !== "" && (
+                <div>
+                  <h3 className="font-mono text-xs text-ink-muted">
+                    確認したいこと
+                  </h3>
+                  <p className="mt-2 text-[15px] leading-[1.7] text-ink-soft">
+                    <MarkdownText inline>{note.question}</MarkdownText>
+                  </p>
+                </div>
+              )}
+            </div>
+          </Disclosure>
         )}
       </div>
     </SectionBlock>

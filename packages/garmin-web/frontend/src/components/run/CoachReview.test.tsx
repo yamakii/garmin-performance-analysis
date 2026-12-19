@@ -2,21 +2,7 @@ import { MemoryRouter } from "react-router-dom";
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import CoachReview, { parseRunNote } from "./CoachReview";
-import type { NextSession, RunNote, SectionResult } from "../../types";
-
-/** The 9/20 long run the 2026-09-18 easy run actually led into (#1267). */
-const NEXT_SESSION: NextSession = {
-  date: "2026-09-20",
-  days_ahead: 2,
-  session_type: "long",
-  session_label_ja: "ロング走",
-  title: "ロング 16km",
-  target_km: 16,
-  target_minutes: null,
-  hr_low: null,
-  hr_high: 150,
-  source: "prescription",
-};
+import type { RunNote, SectionResult } from "../../types";
 
 const NOTE: RunNote = {
   story:
@@ -95,55 +81,20 @@ describe("CoachReview", () => {
     expect(screen.queryByText("次回への処方")).not.toBeInTheDocument();
   });
 
-  it("test_next_session_block_only_for_planned_session", () => {
-    const { unmount } = renderReview(
-      <CoachReview
-        note={NOTE}
-        legacySummary={undefined}
-        nextSession={NEXT_SESSION}
-      />,
-    );
+  it("test_coach_review_folds_the_points", () => {
+    renderReview(<CoachReview note={NOTE} legacySummary={undefined} />);
 
-    // The plan's next session stands in its own block.
-    const block = screen.getByTestId("next-session-block");
-    expect(block).toHaveTextContent("次のセッション");
-    expect(block).toHaveTextContent("9/20（2日後）");
-    expect(block).toHaveTextContent("16 km");
-    expect(block).toHaveTextContent("150 bpm 以下");
-    unmount();
-
-    // A same-type projection of today's run is not a plan: nothing shows.
-    renderReview(
-      <CoachReview
-        note={NOTE}
-        legacySummary={undefined}
-        nextSession={{
-          ...NEXT_SESSION,
-          date: null,
-          days_ahead: null,
-          session_type: "aerobic_base",
-          session_label_ja: "ベース走",
-          title: null,
-          target_km: null,
-          source: "same_type",
-        }}
-      />,
-    );
-    expect(screen.queryByTestId("next-session-block")).toBeNull();
-    expect(screen.queryByText("次回への処方")).not.toBeInTheDocument();
-  });
-
-  it("shows the next session even without a carried-over point", () => {
-    renderReview(
-      <CoachReview
-        note={{ ...NOTE, next_challenge: "" }}
-        legacySummary={undefined}
-        nextSession={NEXT_SESSION}
-      />,
-    );
-
-    expect(screen.queryByText("持ち越す 1 点")).not.toBeInTheDocument();
-    expect(screen.getByTestId("next-session-block")).toBeInTheDocument();
+    // The story and the point to carry over are the review; the rest answers
+    // a second question, under a line that says what is in it (#1766).
+    const folded = screen
+      .getByText(
+        `良かった点${NOTE.good_points.length}つ・伸ばせる点1つ・確認したいことを見る`,
+      )
+      .closest("details") as HTMLElement;
+    expect(folded).not.toHaveAttribute("open");
+    expect(folded).toContainElement(screen.getByText("良かった点"));
+    expect(folded).not.toContainElement(screen.getByText(NOTE.story));
+    expect(folded).not.toContainElement(screen.getByText(NOTE.next_challenge));
   });
 
   it("lifts a recurrence point out of its list", () => {

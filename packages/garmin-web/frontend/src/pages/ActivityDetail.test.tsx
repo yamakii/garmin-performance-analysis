@@ -1,23 +1,22 @@
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
-  cleanup,
   fireEvent,
   render,
   screen,
   waitFor,
   within,
 } from "../test/utils";
-import ActivityDetail, { BarCell, sceneMarkers } from "./ActivityDetail";
+import ActivityDetail from "./ActivityDetail";
 import type {
   ActivityDetailResponse,
-  ActivitySummary,
   RunFlowData,
   RunFlowSegment,
   RunFlowStep,
   RunMoment,
   RunReport,
   SectionsResponse,
+  SimilarRun,
   SplitAnomaliesResponse,
   SplitRow,
   TrackPoint,
@@ -112,31 +111,6 @@ function flowStep(
   };
 }
 
-/** A scene: the laps behind it, and where they were on the road. */
-function momentOf(
-  id: string,
-  kind: string,
-  laps: [number, number],
-  overrides: Partial<RunMoment> = {},
-): RunMoment {
-  return {
-    id,
-    kind,
-    unit: "km",
-    label_ja: `${laps[0]}–${laps[1]} km`,
-    step_id: "s1",
-    rep_no: null,
-    km_from: laps[0] - 1,
-    km_to: laps[1],
-    t_from_s: (laps[0] - 1) * 380,
-    t_to_s: laps[1] * 380,
-    split_from: laps[0],
-    split_to: laps[1],
-    facts: {},
-    ...overrides,
-  };
-}
-
 // echarts requires a real canvas; mock the modular wrapper out for jsdom.
 vi.mock("../lib/echarts", () => ({
   echarts: {
@@ -212,9 +186,6 @@ const NO_SPLIT_ANOMALIES: SplitAnomaliesResponse = {
   splits: [],
 };
 
-/** `/api/activities` (the list) as opposed to `/api/activities/123`. */
-const ACTIVITY_LIST_URL = /\/api\/activities(\?|$)/;
-
 function stubFetch(opts: {
   detail: ActivityDetailResponse;
   sections: SectionsResponse;
@@ -223,8 +194,7 @@ function stubFetch(opts: {
   timeSeries?: unknown;
   splitAnomalies?: SplitAnomaliesResponse;
   splitAnomaliesStatus?: number;
-  /** The list the "前回比" head reads the comparison run's distance from. */
-  activities?: ActivitySummary[];
+  similarRun?: SimilarRun | null;
 }) {
   vi.stubGlobal(
     "fetch",
@@ -245,8 +215,8 @@ function stubFetch(opts: {
         body = opts.timeSeries ?? { timestamps: [], metrics: {} };
       } else if (url.includes("/track")) {
         body = { points: opts.track };
-      } else if (ACTIVITY_LIST_URL.test(url)) {
-        body = opts.activities ?? [];
+      } else if (url.includes("/similar-run")) {
+        body = { similar_run: opts.similarRun ?? null };
       } else {
         body = opts.detail;
       }
@@ -274,45 +244,19 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("ActivityDetail in-page nav", () => {
-  it("test_nav_follows_the_rendered_blocks", async () => {
-    stubFetch({ detail: BASE_DETAIL, sections: {}, track: [] });
-    renderDetail();
+/** The page is up once its first section is. */
+async function pageLoaded() {
+  await screen.findByRole("heading", { name: "コーチの総評" });
+}
 
-    // The nav is the page's own order of questions, and it lists only what
-    // actually rendered: this run has no plan and no judged signal.
-    const nav = await screen.findByRole("navigation", {
-      name: "セクション目次",
-    });
-    expect(
-      within(nav)
-        .getAllByRole("link")
-        .map((link) => link.textContent),
-    ).toEqual(["コーチの総評", "ランの流れ", "記録"]);
-    expect(document.getElementById("section-record")).not.toBeNull();
-  });
-
-  it("test_nav_lists_plan_and_signals_when_served", async () => {
+describe("ActivityDetail order", () => {
+  it("test_blocks_follow_the_order_of_the_questions", async () => {
     stubFetch({
-      detail: BASE_DETAIL,
+      detail: LONG_RUN_DETAIL,
       sections: {},
       track: [],
       report: {
-        ...BASE_REPORT,
-        plan: {
-          verdict: "✅",
-          title: "イージー 6km",
-          checks: [
-            {
-              axis: "intensity",
-              target: "easy",
-              actual: "easy",
-              status: "on_plan",
-              on_plan: true,
-            },
-          ],
-          hr_ceiling: null,
-        },
+        ...LONG_RUN_REPORT,
         signals: [
           {
             family: "form",
@@ -330,18 +274,68 @@ describe("ActivityDetail in-page nav", () => {
             reason: null,
           },
         ],
+        conditions: { ...LONG_RUN_REPORT.conditions, temp_c: 12 },
       },
     });
     renderDetail();
+    await pageLoaded();
 
-    const nav = await screen.findByRole("navigation", {
-      name: "セクション目次",
-    });
-    const link = within(nav).getByRole("link", { name: "計画との照合" });
-    expect(link).toHaveAttribute("href", "#section-plan");
+    // The coach's reading first, then how it unfolded, then the checks: the
+    // page answers in the order a runner asks (#1766).
     expect(
-      within(nav).getByRole("link", { name: "いつもと比べて" }),
-    ).toHaveAttribute("href", "#section-signals");
+      screen
+        .getAllByRole("heading", { level: 2 })
+        .map((heading) => heading.textContent),
+    ).toEqual([
+      "コーチの総評",
+      "ランの流れ",
+      "計画との照合",
+      "いつもと比べて",
+      "コースと条件",
+    ]);
+    expect(
+      within(
+        document.getElementById("section-flow") as HTMLElement,
+      ).getByRole("heading", { name: "1kmごとの記録" }),
+    ).toBeInTheDocument();
+  });
+
+  it("test_next_session_only_when_the_plan_names_it", async () => {
+    const planned: NonNullable<RunReport["next_session"]> = {
+      source: "prescription",
+      date: "2025-10-11",
+      days_ahead: 2,
+      session_type: "easy",
+      session_label_ja: "イージー",
+      title: null,
+      target_km: 8,
+      target_minutes: null,
+      hr_low: null,
+      hr_high: 150,
+    };
+    stubFetch({
+      detail: BASE_DETAIL,
+      sections: {},
+      track: [],
+      report: { ...BASE_REPORT, next_session: planned },
+    });
+    const { unmount } = renderDetail();
+    expect(await screen.findByText("10/11（2日後）")).toBeInTheDocument();
+    unmount();
+
+    // A projection of today's run is not a plan (#1358).
+    stubFetch({
+      detail: BASE_DETAIL,
+      sections: {},
+      track: [],
+      report: {
+        ...BASE_REPORT,
+        next_session: { ...planned, source: "same_type" },
+      },
+    });
+    renderDetail();
+    await pageLoaded();
+    expect(screen.queryByText("次のセッション")).toBeNull();
   });
 });
 
@@ -463,8 +457,8 @@ function stubFetchWithErrors(opts: {
       } else {
         body = { points: opts.track ?? [] };
       }
-    } else if (ACTIVITY_LIST_URL.test(url)) {
-      body = [];
+    } else if (url.includes("/similar-run")) {
+      body = { similar_run: null };
     } else {
       body = BASE_DETAIL;
     }
@@ -508,10 +502,8 @@ describe("ActivityDetail panel errors", () => {
 
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("Failed to fetch time series: 500");
-    // The chart area shows the error instead of the empty-state placeholder.
-    expect(
-      screen.queryByText("表示する指標を選択してください"),
-    ).not.toBeInTheDocument();
+    // Only the thin lines are missing: the steps come from the report.
+    expect(screen.getByRole("img", { name: /ペース・心拍/ })).toBeInTheDocument();
   });
 
   it("track fetch 失敗でマップ領域にエラーを表示する", async () => {
@@ -540,17 +532,14 @@ describe("ActivityDetail panel errors", () => {
       expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     });
     expect(timeSeriesCalls(fetchMock)).toBe(2);
-    // Second fetch succeeded with data: the chart renders (no placeholder).
-    expect(
-      screen.queryByText("表示する指標を選択してください"),
-    ).not.toBeInTheDocument();
+    expect(screen.getByText("太線は1kmごと、細線は実測")).toBeInTheDocument();
   });
 
   it("空データはエラー扱いしない", async () => {
     stubFetchWithErrors({ track: [] });
     renderDetail();
 
-    await screen.findByRole("navigation", { name: "セクション目次" });
+    await pageLoaded();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     // Empty track (successful fetch) keeps the course block omitted.
     expect(document.getElementById("section-course")).toBeNull();
@@ -570,30 +559,15 @@ const LONG_RUN_DETAIL: ActivityDetailResponse = {
     avg_pace_seconds_per_km: 348,
     avg_heart_rate: 148,
   },
-  // Garmin %LTHR zones on the configured LTHR 170: zone 5 opens at 100% of it.
-  hr_zones: [
-    { zone_number: 1, zone_low_boundary: 110, zone_high_boundary: 135 },
-    { zone_number: 2, zone_low_boundary: 136, zone_high_boundary: 150 },
-    { zone_number: 3, zone_low_boundary: 151, zone_high_boundary: 161 },
-    { zone_number: 4, zone_low_boundary: 162, zone_high_boundary: 169 },
-    { zone_number: 5, zone_low_boundary: 170, zone_high_boundary: 220 },
-  ].map((zone) => ({
-    ...zone,
-    activity_id: 123,
-    time_in_zone_seconds: 0,
-    zone_percentage: 0,
-  })),
-  vo2_max: { value: 50.1, date: "2025-10-09" },
-  // Garmin's auto-detected estimate, which disagrees with the configured 170.
-  lactate_threshold: {
-    heart_rate: 164,
-    speed_mps: 3.0278,
-    date_hr: "2026-07-11",
-  },
 };
 
 const LONG_RUN_REPORT: RunReport = {
   ...BASE_REPORT,
+  purpose: {
+    id: "long_easy",
+    label_ja: "ロング（有酸素）",
+    source: "prescription",
+  },
   headline: { plan_label: "処方どおり", flag_count: 0, flag_labels: [] },
   plan: {
     verdict: "✅",
@@ -615,13 +589,6 @@ const LONG_RUN_REPORT: RunReport = {
       },
     ],
     hr_ceiling: { bpm: 150, seconds_over: 321, pct_over: 12.4 },
-  },
-  vs_previous: {
-    pace_s_per_km: { current: 348, previous: 358, delta: -10 },
-    avg_hr: { current: 148, previous: 151, delta: -3 },
-    gct_ms: { current: 262, previous: 258, delta: 4 },
-    cadence_spm: { current: 172, previous: 174, delta: -2 },
-    days_ago: 7,
   },
 };
 
@@ -652,7 +619,7 @@ describe("ActivityDetail header", () => {
     // The run names the page; how the day's plan went is the line under it.
     const heading = await screen.findByRole("heading", {
       level: 1,
-      name: /Morning Run/,
+      name: "ロング 22.1km",
     });
     expect(heading).toBeInTheDocument();
     expect(screen.getByText("処方どおり")).toBeInTheDocument();
@@ -666,13 +633,6 @@ describe("ActivityDetail header", () => {
     for (const value of ["22.14", "2:08:25", "5:48", "148"]) {
       expect(within(kpis).getByText(value)).toBeInTheDocument();
     }
-
-    // The deltas against the last comparable run are one mono line, not chips.
-    expect(
-      screen.getByText(
-        "前回比（7日前）: ペース -10秒/km · HR -3bpm · GCT +4ms · ケイデンス -2spm",
-      ),
-    ).toBeInTheDocument();
   });
 
   it("test_header_flag_is_warn_toned", async () => {
@@ -732,26 +692,7 @@ describe("ActivityDetail header", () => {
 
     // These four are what the page is opened for, so they take the KPI size
     // the brief reserves for a page's own numbers (#1153).
-    expect(await screen.findByText("25.07")).toHaveClass("text-[40px]");
-  });
-
-  it("test_activity_title_is_36px", async () => {
-    stubFetch({
-      detail: LONG_RUN_DETAIL,
-      sections: SUMMARY_SECTIONS,
-      track: [],
-      report: LONG_RUN_REPORT,
-    });
-    renderDetail();
-
-    // The run's name is a heading, not a verdict: it stays at 36px instead of
-    // growing into the home page's 40px on a wide screen (#1153).
-    const heading = await screen.findByRole("heading", {
-      level: 1,
-      name: /Morning Run/,
-    });
-    expect(heading.className).toContain("text-[36px]");
-    expect(heading.className).not.toContain("md:text-[40px]");
+    expect(await screen.findByText("25.07")).toHaveClass("text-[30px]");
   });
 
   it("test_verdict_line_is_smaller_than_title", async () => {
@@ -765,15 +706,15 @@ describe("ActivityDetail header", () => {
 
     // The run names the page and stays its largest text; the verdict reads at
     // 20px under it. Shipped the other way round, the verdict (40px) shouted
-    // over the title (36px) it was judging (#1270).
+    // over the title it was judging (#1270).
     const heading = await screen.findByRole("heading", {
       level: 1,
-      name: /Morning Run/,
+      name: "ロング 22.1km",
     });
     const verdict = screen.getByText("処方どおり").parentElement as HTMLElement;
-    expect(heading.className).toContain("text-[36px]");
+    expect(heading.className).toContain("text-[26px]");
     expect(verdict.className).toContain("text-xl");
-    expect(verdict.className).not.toMatch(/text-\[(36|40)px\]/);
+    expect(verdict.className).not.toMatch(/text-\[(26|32|40)px\]/);
   });
 
   it("test_verdict_remainder_is_regular_weight", async () => {
@@ -790,13 +731,14 @@ describe("ActivityDetail header", () => {
     expect(rest).toHaveClass("font-normal", "text-ink-soft");
   });
 
-  it("test_meta_line_includes_start_time", async () => {
+  it("test_header_says_when_and_where", async () => {
     const dated = {
       ...LONG_RUN_DETAIL,
       activity: {
         ...LONG_RUN_DETAIL.activity,
         activity_date: "2026-09-13",
         start_time_local: "2026-09-13 13:45:19",
+        location_name: "Sample City",
       },
     };
     stubFetch({
@@ -805,112 +747,50 @@ describe("ActivityDetail header", () => {
       track: [],
       report: LONG_RUN_REPORT,
     });
-    const { unmount } = renderDetail();
+    renderDetail();
 
     // A 13:45 start and a 06:00 start are different runs in the same day's
-    // heat, so the hour sits next to the date (#1153).
-    const meta = await screen.findByText(/^2026-09-13 SUN · 13:45 · /);
-    expect(meta).toHaveTextContent("処方「ロング 22km」");
-    unmount();
-
-    // A run with no recorded start omits the time rather than padding it.
-    stubFetch({
-      detail: {
-        ...dated,
-        activity: { ...dated.activity, start_time_local: null },
-      },
-      sections: SUMMARY_SECTIONS,
-      track: [],
-      report: LONG_RUN_REPORT,
-    });
-    renderDetail();
-
+    // heat, so the hour sits next to the date (#1153). Physiology numbers do
+    // not change with the run, so they left this line (#1766).
     expect(
-      await screen.findByText(/^2026-09-13 SUN · 処方「ロング 22km」/),
+      await screen.findByText("2026年9月13日（日） 13:45 · Sample City"),
     ).toBeInTheDocument();
+    expect(screen.queryByText(/VO2max/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/乳酸閾値/)).not.toBeInTheDocument();
   });
 
-  it("test_vs_previous_line_with_distance", async () => {
-    const report: RunReport = {
-      ...LONG_RUN_REPORT,
-      vs_previous: {
-        pace_s_per_km: { current: 423, previous: 348, delta: 75.1 },
-        days_ago: 5,
-        previous_activity_id: 456,
-      },
-    };
-    const previous: ActivitySummary = {
-      activity_id: 456,
-      activity_date: "2025-10-04",
-      activity_name: "Evening Run",
-      total_distance_km: 5.07,
-      total_time_seconds: 1958,
-      avg_pace_seconds_per_km: 348,
-      avg_heart_rate: 151,
-      plan_label: null,
-      flag_labels: [],
-      story_lead: null,
-    };
+  it("test_similar_run_line_links_to_that_run", async () => {
     stubFetch({
       detail: LONG_RUN_DETAIL,
       sections: {},
       track: [],
-      report,
-      activities: [previous],
-    });
-    const { unmount } = renderDetail();
-
-    // The same pace delta means different things against a 5km and a 22km, so
-    // the comparison run is named by its distance as well as its age (#1153).
-    expect(
-      await screen.findByText("前回比（5日前・5.07km）: ペース +75.1秒/km"),
-    ).toBeInTheDocument();
-    unmount();
-
-    // A comparison run outside the list keeps the line, minus the distance.
-    stubFetch({
-      detail: LONG_RUN_DETAIL,
-      sections: {},
-      track: [],
-      report,
-      activities: [],
-    });
-    renderDetail();
-
-    expect(
-      await screen.findByText("前回比（5日前）: ペース +75.1秒/km"),
-    ).toBeInTheDocument();
-  });
-
-  it("test_activity_detail_header_shows_configured_threshold", async () => {
-    stubFetch({
-      detail: LONG_RUN_DETAIL,
-      sections: SUMMARY_SECTIONS,
-      track: [],
       report: LONG_RUN_REPORT,
+      similarRun: {
+        activity_id: 456,
+        activity_date: "2025-09-20",
+        distance_km: 21.04,
+        pace_delta_s_per_km: -25,
+        hr_delta_bpm: 1,
+        temp_delta_c: -8.2,
+      },
     });
     renderDetail();
 
-    // The meta line carries the date, the prescription and the physiology
-    // numbers the run is read against.
-    const meta = await screen.findByText(/2025-10-09 THU/);
-    expect(meta).toHaveTextContent("処方「ロング 22km」");
-    expect(meta).toHaveTextContent("VO2max 50.1");
-    // The threshold shown is the configured one (zone 5 lower bound), never
-    // Garmin's auto-detected estimate, which disagrees with it (#1098).
-    expect(meta).toHaveTextContent("乳酸閾値（設定値）170 bpm");
-    expect(meta).not.toHaveTextContent("164");
-    expect(screen.queryByText(/推定/)).not.toBeInTheDocument();
+    const line = await screen.findByTestId("similar-run");
+    expect(line).toHaveTextContent(
+      "前回の同じくらいのラン 9/20 の 21km より、心拍はほぼ同じで 1kmあたり25秒速い（気温は8℃低い）",
+    );
+    expect(within(line).getByRole("link")).toHaveAttribute(
+      "href",
+      "/activities/456",
+    );
   });
 
-  it("test_activity_detail_header_degrades_without_physiology", async () => {
+  it("test_activity_detail_header_degrades_without_name", async () => {
     stubFetch({
       detail: {
         ...LONG_RUN_DETAIL,
         activity: { ...LONG_RUN_DETAIL.activity, activity_name: null },
-        // No zone 5 -> no configured threshold to show.
-        hr_zones: LONG_RUN_DETAIL.hr_zones.slice(0, 4),
-        vo2_max: null,
       },
       sections: {},
       track: [],
@@ -920,8 +800,6 @@ describe("ActivityDetail header", () => {
     expect(
       await screen.findByRole("heading", { level: 1, name: "アクティビティ" }),
     ).toBeInTheDocument();
-    expect(screen.queryByText(/乳酸閾値/)).not.toBeInTheDocument();
-    expect(screen.queryByText(/VO2max/)).not.toBeInTheDocument();
     // Without an analysis there is no review to show, and the page says so
     // instead of leaving a hole.
     expect(
@@ -935,32 +813,20 @@ describe("ActivityDetail metric toggles", () => {
     stubFetch({ detail: BASE_DETAIL, sections: {}, track: [] });
     renderDetail();
 
-    await screen.findByRole("navigation", { name: "セクション目次" });
-    // The splits table names columns after the same metrics, so the toggles
-    // are read inside their own block.
-    const chart = within(
-      document.getElementById("section-timeseries") as HTMLElement,
-    );
+    await pageLoaded();
+    const chart = within(document.getElementById("section-flow") as HTMLElement);
 
-    // Heart rate and pace are on by default and read as filled chips.
-    expect(chart.getByText("心拍数")).toHaveClass("bg-ink");
-    expect(chart.getByText("ペース")).toHaveClass("bg-ink");
-    // The other primary toggles are offered, but off.
-    expect(chart.getByText("ケイデンス")).not.toHaveClass("bg-ink");
-    expect(chart.getByText("接地時間")).not.toHaveClass("bg-ink");
+    expect(chart.getByRole("checkbox", { name: "ペース" })).toBeChecked();
+    expect(chart.getByRole("checkbox", { name: "心拍" })).toBeChecked();
+    // Offered on a wide screen, behind その他 on a phone.
+    const cadence = chart.getByRole("checkbox", { name: /ケイデンス/ });
+    expect(cadence).not.toBeChecked();
+    expect(cadence.closest("label")).toHaveClass("hidden", "md:inline-flex");
+    expect(chart.queryByRole("checkbox", { name: /上下動/ })).toBeNull();
 
-    // The four secondary series stay behind a "+" link until asked for.
-    for (const label of ["パワー", "高度", "上下動", "上下動比"]) {
-      expect(chart.queryByText(label)).not.toBeInTheDocument();
-    }
-    fireEvent.click(
-      chart.getByRole("button", {
-        name: "+ パワー / 高度 / 上下動 / 上下動比",
-      }),
-    );
-    for (const label of ["パワー", "高度", "上下動", "上下動比"]) {
-      expect(chart.getByText(label)).toBeInTheDocument();
-    }
+    fireEvent.click(chart.getByRole("button", { name: "その他の指標" }));
+    expect(cadence.closest("label")).not.toHaveClass("hidden");
+    expect(chart.getAllByRole("checkbox")).toHaveLength(7);
   });
 });
 
@@ -980,12 +846,13 @@ function splitRow(
     heart_rate,
     cadence: 168,
     power: 250,
+    elevation_gain: split_index,
   };
 }
 
-/** The inline bar of a cell (aria-hidden span), or null when it has none. */
+/** The bar beside a pace, or null when the row has none. */
 function barOf(cell: HTMLElement): HTMLElement | null {
-  return cell.querySelector<HTMLElement>('span[aria-hidden="true"]');
+  return cell.querySelector<HTMLElement>('[data-part="pace-bar"] > span');
 }
 
 function barWidth(cell: HTMLElement): number {
@@ -1012,7 +879,7 @@ async function renderSplits(
     splitAnomaliesStatus: anomalies?.status,
   });
   renderDetail();
-  await screen.findByRole("navigation", { name: "セクション目次" });
+  await pageLoaded();
   // Row 0 of each table is the header; the body rows follow in split order.
   return screen
     .getAllByRole("table")
@@ -1020,25 +887,48 @@ async function renderSplits(
 }
 
 describe("ActivityDetail splits table bars", () => {
-  it("test_splits_table_scrollable_and_scoped", async () => {
-    await renderSplits([splitRow(1, 390, 138), splitRow(2, 360, 142)]);
+  it("test_km_table_fits_a_phone_and_scopes_its_headers", async () => {
+    const rows = await renderSplits([splitRow(1, 390, 138), splitRow(2, 360, 142)]);
 
-    // Six numeric columns do not fit a ~360px screen, so the table scrolls
-    // inside its own wrapper instead of pushing the page sideways (#912).
+    // Four columns, so nothing scrolls sideways at 390px (#1766).
     const table = screen.getAllByRole("table")[0];
-    expect(table.parentElement).toHaveClass("overflow-x-auto");
-
-    // Every header cell declares the column it labels, so a screen reader can
-    // announce "ペース 6:30/km" per cell instead of a bare number.
+    expect(table.closest(".overflow-x-auto")).toBeNull();
     const headers = within(table).getAllByRole("columnheader");
-    expect(headers).toHaveLength(6);
+    expect(headers.map((header) => header.textContent)).toEqual([
+      "km",
+      "ペース",
+      "心拍",
+      "上り",
+    ]);
     for (const header of headers) {
       expect(header).toHaveAttribute("scope", "col");
     }
+    expect(
+      within(rows[1])
+        .getAllByRole("cell")
+        .map((cell) => cell.textContent),
+    ).toEqual(["2", "6:00", "142", "+2m"]);
+  });
+
+  it("test_km_table_places_laps_that_are_off_the_marks", async () => {
+    // A lap press at 1.6 km: lap 4 is 2.6–3.6 km, and the chart above says so.
+    const rows = await renderSplits([
+      splitRow(1, 390, 138),
+      splitRow(2, 360, 142, 0.6),
+      splitRow(3, 345, 146),
+      splitRow(4, 330, 150),
+    ]);
+
+    expect(
+      rows.map((row) => within(row).getAllByRole("cell")[0].textContent),
+    ).toEqual(["0.0–1.0", "1.0–1.6", "1.6–2.6", "2.6–3.6"]);
+    expect(
+      screen.getByRole("heading", { name: "ラップごとの記録" }),
+    ).toBeInTheDocument();
   });
 
   it("test_split_table_inline_bars", async () => {
-    // 5:30 (fastest) .. 6:30 (slowest), HR rising with the pace.
+    // 5:30 (fastest) .. 6:30 (slowest): the faster, the longer.
     const rows = await renderSplits([
       splitRow(1, 390, 138),
       splitRow(2, 360, 142),
@@ -1046,28 +936,11 @@ describe("ActivityDetail splits table bars", () => {
       splitRow(4, 330, 150),
       splitRow(5, 375, 144),
     ]);
-    expect(rows).toHaveLength(5);
-
-    const paceCell = (row: HTMLElement) =>
-      within(row).getAllByRole("cell")[2];
-    const hrCell = (row: HTMLElement) => within(row).getAllByRole("cell")[3];
-
-    // Every pace cell is backed by a bar.
-    for (const row of rows) {
-      expect(barOf(paceCell(row))).not.toBeNull();
-      expect(barOf(hrCell(row))).not.toBeNull();
-    }
-
-    // Pace is inverted: the fastest split (5:30, row 4) has the longest bar
-    // and the slowest (6:30, row 1) the shortest.
-    const paceWidths = rows.map((row) => barWidth(paceCell(row)));
-    expect(Math.max(...paceWidths)).toBe(paceWidths[3]);
-    expect(Math.min(...paceWidths)).toBe(paceWidths[0]);
-
-    // Heart rate is not inverted: the highest HR gets the longest bar.
-    const hrWidths = rows.map((row) => barWidth(hrCell(row)));
-    expect(Math.max(...hrWidths)).toBe(hrWidths[3]);
-    expect(Math.min(...hrWidths)).toBe(hrWidths[0]);
+    const widths = rows.map((row) =>
+      barWidth(within(row).getAllByRole("cell")[1]),
+    );
+    expect(Math.max(...widths)).toBe(widths[3]);
+    expect(Math.min(...widths)).toBe(widths[0]);
   });
 
   it("test_split_table_fragment_no_bar", async () => {
@@ -1093,45 +966,17 @@ describe("ActivityDetail splits table bars", () => {
 
     // The fragment row shows its numbers but draws no bar at all.
     const fragmentCells = within(rows[5]).getAllByRole("cell");
-    expect(fragmentCells[2]).toHaveTextContent("4:04/km");
-    expect(barOf(fragmentCells[2])).toBeNull();
-    expect(barOf(fragmentCells[3])).toBeNull();
+    expect(fragmentCells[0]).toHaveTextContent("0.01");
+    expect(fragmentCells[1]).toHaveTextContent("4:04");
+    expect(barOf(fragmentCells[1])).toBeNull();
 
     // The fragment is excluded from the normalization, so the real rows are
     // still spread over 330-390 s/km (12% floor .. 100%) rather than being
     // squashed toward the artifact's 244 s/km.
     const widths = rows
       .slice(0, 5)
-      .map((row) => barWidth(within(row).getAllByRole("cell")[2]));
+      .map((row) => barWidth(within(row).getAllByRole("cell")[1]));
     expect(widths).toEqual([12, 56, 78, 100, 34]);
-  });
-
-  it("test_split_bar_positioned_in_inner_box", () => {
-    render(
-      <table>
-        <tbody>
-          <tr>
-            <BarCell widthPct={100} color="#1f6f6b" flagged={false}>
-              6:30/km
-            </BarCell>
-          </tr>
-        </tbody>
-      </table>,
-    );
-
-    const cell = screen.getByRole("cell");
-    const bar = barOf(cell) as HTMLElement;
-    expect(bar).not.toBeNull();
-
-    // A full-width bar must stop at the cell's padding, so the box it is
-    // positioned against is the inner div, not the padded cell itself (#1145):
-    // otherwise the pace and HR bars touch and read as one band.
-    const positioned = bar.parentElement as HTMLElement;
-    expect(positioned.tagName).toBe("DIV");
-    expect(positioned).toHaveClass("relative");
-    expect(cell).not.toHaveClass("relative");
-    expect(cell).toHaveClass("px-2");
-    expect(barWidth(cell)).toBe(100);
   });
 });
 
@@ -1164,8 +1009,8 @@ describe("ActivityDetail splits table reading aids", () => {
       },
     );
 
-    // The note lands with the response, so waiting for it settles the query.
-    expect(await screen.findByText("注意 1本")).toBeInTheDocument();
+    // The legend lands with the response, so waiting for it settles the query.
+    expect(await screen.findByText(/^色のついた行は/)).toBeInTheDocument();
 
     // The kilometre the detector actually flagged is tinted, so the table can
     // be scanned for exceptions instead of read end to end (#1132).
@@ -1203,30 +1048,24 @@ describe("ActivityDetail splits table reading aids", () => {
       expect(row).not.toHaveClass("bg-warn-tint");
     }
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-    expect(screen.queryByText(/注意 \d+本/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/^色のついた行は/)).not.toBeInTheDocument();
 
     // The rest of the page still renders.
-    expect(screen.getByRole("navigation", { name: "セクション目次" }))
-      .toBeInTheDocument();
     expect(rows.length).toBeGreaterThan(0);
   });
 
-  it("test_record_block_disclosure_counts_listed_rows", async () => {
-    const splits = [
-      ...Array.from({ length: 25 }, (_, index) =>
-        splitRow(index + 1, 380 + (index % 5), 140 + (index % 6)),
-      ),
-      splitRow(26, 244, 120, 0.03),
-    ];
-    await renderSplits(splits);
+  it("test_km_table_lists_every_split", async () => {
+    const rows = await renderSplits(LONG_SPLITS);
 
-    // The first ten kilometres are visible; the label of the fold counts the
-    // rows it actually holds, in listed rows — the 26th lap is a fragment and
-    // is not one of them, and "26 km" would be wrong twice over (#1269).
-    const preview = screen.getAllByRole("table")[0];
-    expect(within(preview).getAllByRole("row").slice(1)).toHaveLength(10);
-    const trigger = screen.getByText("残り 15 スプリット（11〜25 本目）を表示");
-    expect(trigger.closest("details")?.hasAttribute("open")).toBe(false);
+    // Every kilometre without a tap: the fold hid the second half of a long
+    // run, which is the half it is opened for.
+    expect(rows).toHaveLength(23);
+    expect(
+      rows.map((row) => within(row).getAllByRole("cell")[0].textContent),
+    ).toEqual(LONG_SPLITS.map((split) => String(split.split_index)));
+    for (const row of rows) {
+      expect(row.closest("details")).toBeNull();
+    }
   });
 
   it("test_record_block_lists_only_drawn_splits_for_steady_runs", async () => {
@@ -1318,100 +1157,24 @@ describe("ActivityDetail splits table reading aids", () => {
     expect(repCells[1]).toHaveTextContent("1.11");
     expect(repCells[2]).toHaveTextContent("6:00");
 
-    const trigger = screen.getByText("記録されたスプリット 9 本を表示");
+    const trigger = screen.getByText(/記録されたラップ 9 本を見る/);
     expect(trigger.closest("details")?.hasAttribute("open")).toBe(false);
-    const raw = screen.getAllByRole("table")[1];
     expect(
-      within(raw).getByRole("columnheader", { name: "区間" }),
-    ).toBeInTheDocument();
-    expect(within(raw).getAllByRole("row").slice(1)).toHaveLength(9);
+      screen.getAllByRole("columnheader", { name: "ラップ" }).length,
+    ).toBeGreaterThan(0);
+    // Each lap says which step it belongs to: lap 4 is the rest of rep 1.
+    expect(
+      screen
+        .getAllByRole("table")
+        .slice(1)
+        .flatMap((half) => within(half).getAllByRole("row").slice(1))[3],
+    ).toHaveTextContent("41本目0.11");
   });
 
   it("keeps a short run in one table", async () => {
     await renderSplits(LONG_SPLITS.slice(0, 8));
 
     expect(screen.getAllByRole("table")).toHaveLength(1);
-    expect(screen.queryByText(/残り .+ スプリット/)).not.toBeInTheDocument();
-  });
-
-  it("test_splits_scene_column_only_with_two_scenes", async () => {
-    const splits = LONG_SPLITS.slice(0, 5);
-    const oneScene: RunReport = {
-      ...BASE_REPORT,
-      moments: [momentOf("m1", "steady", [1, 5])],
-    };
-    await renderSplits(splits, {}, undefined, oneScene);
-    // A column repeating the same marker on every row costs width and says
-    // nothing, so a one-scene run has none.
-    expect(
-      within(screen.getAllByRole("table")[0]).queryByRole("columnheader", {
-        name: "場面",
-      }),
-    ).not.toBeInTheDocument();
-
-    cleanup();
-    vi.unstubAllGlobals();
-    const rows = await renderSplits(splits, {}, undefined, {
-      ...BASE_REPORT,
-      moments: [
-        momentOf("m1", "start", [1, 1]),
-        momentOf("m2", "climb", [2, 2]),
-        momentOf("m3", "surge", [4, 4]),
-        momentOf("m4", "strong_finish", [5, 5]),
-      ],
-    });
-
-    const table = screen.getAllByRole("table")[0];
-    expect(
-      within(table).getByRole("columnheader", { name: "場面" }),
-    ).toBeInTheDocument();
-    // The marker on a row is the number the flow list gave its scene.
-    expect(within(rows[1]).getAllByRole("cell")[6]).toHaveTextContent("②");
-    expect(within(rows[2]).getAllByRole("cell")[6]).toHaveTextContent("");
-  });
-
-  it("test_splits_scene_column_matches_lap_numbers", async () => {
-    const splits = LONG_SPLITS.slice(0, 6);
-    const rows = await renderSplits(splits, {}, undefined, {
-      ...BASE_REPORT,
-      moments: [
-        momentOf("m1", "start", [1, 1]),
-        // Laps 4 and 5 — not "kilometre 4 to 5", which is lap 5 alone on a
-        // run with a manual lap press (#1268).
-        momentOf("m2", "surge", [4, 5]),
-      ],
-    });
-
-    const marker = (row: HTMLElement) =>
-      within(row).getAllByRole("cell")[6].textContent;
-    expect(rows.map(marker)).toEqual(["①", "", "", "②", "②", ""]);
-  });
-});
-
-describe("sceneMarkers", () => {
-  it("test_scene_markers_cover_the_laps_of_a_scene", () => {
-    const markers = sceneMarkers([
-      momentOf("m1", "climb", [2, 4]),
-      momentOf("m2", "fade", [7, 7]),
-    ]);
-
-    expect([...markers.entries()]).toEqual([
-      [2, "①"],
-      [3, "①"],
-      [4, "①"],
-      [7, "②"],
-    ]);
-  });
-
-  it("gives a walk break the laps it actually walked", () => {
-    // Three stops, not one slab from the first to the last (#1269).
-    const markers = sceneMarkers([
-      momentOf("m1", "walk_break", [14, 22], {
-        facts: { split_list: [14, 20, 22] },
-      }),
-    ]);
-
-    expect([...markers.keys()]).toEqual([14, 20, 22]);
   });
 });
 
@@ -1520,6 +1283,8 @@ describe("ActivityDetail version selector", () => {
         };
       } else if (url.includes("/report")) {
         body = BASE_REPORT;
+      } else if (url.includes("/similar-run")) {
+        body = { similar_run: null };
       } else if (url.includes("/time-series")) {
         body = { timestamps: [], metrics: {} };
       } else if (url.includes("/track")) {
