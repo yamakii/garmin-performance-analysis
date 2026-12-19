@@ -403,7 +403,10 @@ def _seed_baseline(
 
 def _report(db_path: Path, activity_id: int = ACTIVITY_ID) -> dict[str, Any] | None:
     """Run the reader through the unified ``GarminDBReader`` delegation."""
-    return GarminDBReader(str(db_path)).get_run_report(activity_id)
+    report: dict[str, Any] | None = GarminDBReader(str(db_path)).get_run_report(
+        activity_id
+    )
+    return report
 
 
 def _signal(report: dict[str, Any], metric: str) -> dict[str, Any]:

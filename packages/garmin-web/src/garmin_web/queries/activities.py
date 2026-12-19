@@ -6,12 +6,12 @@ from typing import Any
 
 import duckdb
 
-from garmin_web.queries.run_report import get_run_report
+from garmin_web.queries.run_report import get_run_headline
 
 logger = logging.getLogger(__name__)
 
 # How many of the newest activities get their run-report headline attached.
-# The report is assembled on read over a 90-day window, so computing one per
+# The headline is assembled on read over a 90-day window, so computing one per
 # list row would turn a single request into hundreds of queries. Home shows the
 # newest run and the list's first screen shows roughly this many, so older rows
 # return ``None`` / ``[]`` instead (#1254).
@@ -114,20 +114,21 @@ def _headline_fields(
     ``(None, [])``.
     """
     try:
-        report = get_run_report(conn, activity_id)
+        headline = get_run_headline(conn, activity_id)
     except Exception as exc:  # pragma: no cover - degraded DB only
-        logger.debug("no run report for activity %s: %s", activity_id, exc)
+        logger.debug("no run headline for activity %s: %s", activity_id, exc)
         return None, []
-    headline = (report or {}).get("headline")
-    if not isinstance(headline, dict):
+    if headline is None:
         return None, []
     plan_label = headline.get("plan_label")
     flag_labels = headline.get("flag_labels")
     return (
         plan_label if isinstance(plan_label, str) else None,
-        [label for label in flag_labels if isinstance(label, str)]
-        if isinstance(flag_labels, list)
-        else [],
+        (
+            [label for label in flag_labels if isinstance(label, str)]
+            if isinstance(flag_labels, list)
+            else []
+        ),
     )
 
 
@@ -180,9 +181,7 @@ def list_activities(
         plan_label: str | None = None
         flag_labels: list[str] = []
         if index < RECENT_REPORT_ROWS:
-            plan_label, flag_labels = _headline_fields(
-                conn, int(record["activity_id"])
-            )
+            plan_label, flag_labels = _headline_fields(conn, int(record["activity_id"]))
         record["plan_label"] = plan_label
         record["flag_labels"] = flag_labels
         activities.append(record)

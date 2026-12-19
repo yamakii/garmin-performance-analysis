@@ -294,6 +294,29 @@ class RunReportReader(BaseDBReader):
             module docstring for who computes what). Every value is
             JSON-serialisable without a custom encoder.
         """
+        return self._assemble(activity_id)
+
+    def get_run_headline(self, activity_id: int) -> dict[str, Any] | None:
+        """The ``headline`` of :meth:`get_run_report`, without the rest (#1776).
+
+        A list of runs shows only this line. It comes out of the same assembly,
+        so the list and the single-run page cannot disagree, but the look-back
+        over earlier runs, which the headline does not read, is left out.
+
+        Args:
+            activity_id: The run to summarise.
+
+        Returns:
+            ``{"plan_label", "flag_count", "flag_labels"}``, or ``None`` when
+            the activity does not exist.
+        """
+        report = self._assemble(activity_id, headline_only=True)
+        return None if report is None else report["headline"]
+
+    def _assemble(
+        self, activity_id: int, *, headline_only: bool = False
+    ) -> dict[str, Any] | None:
+        """The report, or only its ``headline`` key with ``headline_only``."""
         with self._get_connection() as conn:
             tables = _existing_tables(conn)
             if "activities" not in tables:
@@ -338,18 +361,22 @@ class RunReportReader(BaseDBReader):
             # The scenes are read off heart rate, so a previous run whose HR is
             # not comparable with today's (another HR sensor, a stated load)
             # is left out of the look-back rather than counted (#1523).
-            family_previous = [
-                run
-                for run in _day_main_runs(
-                    [
-                        run
-                        for run in history
-                        if run.get("intensity_category")
-                        == today.get("intensity_category")
-                    ]
-                )
-                if assess(today, run).hr_comparable
-            ][-RECURRENCE_LOOKBACK:]
+            family_previous = (
+                []
+                if headline_only
+                else [
+                    run
+                    for run in _day_main_runs(
+                        [
+                            run
+                            for run in history
+                            if run.get("intensity_category")
+                            == today.get("intensity_category")
+                        ]
+                    )
+                    if assess(today, run).hr_comparable
+                ][-RECURRENCE_LOOKBACK:]
+            )
             split_ids = [
                 activity_id,
                 *(int(run["activity_id"]) for run in family_previous),
@@ -557,6 +584,10 @@ class RunReportReader(BaseDBReader):
                 row for row in recurrence if row.get("kind") not in _EASY_UNTOLD_KINDS
             ]
 
+        headline = _headline(verdict, signals, judged_moments)
+        if headline_only:
+            return {"headline": headline}
+
         next_run_target = self._next_run_target(
             activity_id, today, zone_rows, prescription, outcome
         )
@@ -571,7 +602,7 @@ class RunReportReader(BaseDBReader):
                 "source": purpose.source,
                 "outcome": _outcome_block(outcome),
             },
-            "headline": _headline(verdict, signals, judged_moments),
+            "headline": headline,
             "plan": _plan_block(
                 prescription,
                 verdict,

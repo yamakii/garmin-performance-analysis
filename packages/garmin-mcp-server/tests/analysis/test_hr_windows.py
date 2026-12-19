@@ -6,11 +6,14 @@ and recovery boundaries can be stated exactly.
 
 from __future__ import annotations
 
+import random
 from collections.abc import Callable
+from statistics import median
 from typing import Any
 
 import pytest
 
+from garmin_mcp.analysis import hr_windows
 from garmin_mcp.analysis.hr_windows import (
     HR_RECOVERY_CAP_S,
     Event,
@@ -287,3 +290,43 @@ def test_seconds_over_varying_uses_each_ceiling() -> None:
     assert over is not None
     assert over["seconds_over"] == 60
     assert over["pct_over"] == 50
+
+
+@pytest.mark.unit
+def test_baseline_window_matches_a_plain_filter() -> None:
+    """The binary search picks the samples a scan over the run would (#1776)."""
+    rng = random.Random(1776)
+    t = 0.0
+    series: list[tuple[float, float]] = []
+    for _ in range(600):
+        t += rng.choice([0.0, 1.0, 1.0, 2.0, 30.0])
+        series.append((t, rng.uniform(120.0, 170.0)))
+
+    for start in [0.0, 5.0, 60.0, *(rng.uniform(0.0, t + 100.0) for _ in range(200))]:
+        inside = [value for at, value in series if start - 60 <= at <= start - 5]
+        expected = float(median(inside)) if inside else None
+        assert hr_windows._baseline(series, start) == expected
+
+
+@pytest.mark.unit
+def test_steady_mask_reads_the_run_once_however_many_events(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Twenty stops do not mean twenty passes over the samples (#1776)."""
+    samples = _trace(
+        2400,
+        lambda _t: BASELINE,
+        speed=lambda t: 0.0 if t % 120 < 10 else 2.8,
+    )
+    calls: list[int] = []
+    original: Callable[[Any], list[tuple[float, float]]] = hr_windows._hr_series
+
+    def counted(given: Any) -> list[tuple[float, float]]:
+        calls.append(1)
+        return original(given)
+
+    monkeypatch.setattr(hr_windows, "_hr_series", counted)
+
+    steady_mask(samples, [])
+
+    assert len(calls) == 1

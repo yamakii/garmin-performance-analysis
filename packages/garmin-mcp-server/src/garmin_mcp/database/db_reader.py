@@ -1277,6 +1277,18 @@ class GarminDBReader:
         """
         return self.run_report.get_run_report(activity_id)
 
+    def get_run_headline(self, activity_id: int) -> dict[str, Any] | None:
+        """Only the ``headline`` of the run report, for lists of runs (#1776).
+
+        Args:
+            activity_id: The run to summarise.
+
+        Returns:
+            The same dict as ``get_run_report(activity_id)["headline"]``, or
+            ``None`` when the activity does not exist.
+        """
+        return self.run_report.get_run_headline(activity_id)
+
     def get_similar_run(self, activity_id: int) -> dict[str, Any] | None:
         """The latest earlier run of the same kind and a like distance (#1766).
 
