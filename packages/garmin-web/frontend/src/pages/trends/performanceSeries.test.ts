@@ -82,6 +82,7 @@ describe("vdotSteps", () => {
         effort("2026-03-28", 36),
         effort("2026-06-30", 32),
         effort("2026-07-05", 32.1),
+        effort("2026-07-20", 32.4),
       ],
       { from: "2026-03-01", to: "2026-07-31" },
     );
@@ -92,6 +93,8 @@ describe("vdotSteps", () => {
       // An old best expired, then a change too small to be a rise.
       ["2026-06-30", 32, false],
       ["2026-07-05", 32.1, false],
+      // Exactly the threshold, which floating point puts just under it.
+      ["2026-07-20", 32.4, true],
     ]);
   });
 

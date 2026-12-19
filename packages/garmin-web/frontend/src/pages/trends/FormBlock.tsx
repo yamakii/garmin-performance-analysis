@@ -156,7 +156,11 @@ export default function FormBlock({
   data: FormTrendPoint[];
   window: DateWindow;
 }) {
-  const runs = useMemo(() => inWindow(data, window), [data, window]);
+  // A run whose sensor is unknown fits neither kind of mark.
+  const runs = useMemo(
+    () => inWindow(data, window).filter((p) => p.dynamics_source != null),
+    [data, window],
+  );
   const panels = useMemo(
     () =>
       METRICS.flatMap((metric) => {
@@ -170,7 +174,7 @@ export default function FormBlock({
   }
   const latest = runs[runs.length - 1];
   const hasPod = runs.some((p) => p.dynamics_source === "pod");
-  const hasWrist = runs.some((p) => p.dynamics_source !== "pod");
+  const hasWrist = runs.some((p) => p.dynamics_source === "wrist");
   const readings = METRICS.flatMap(({ field, name, unit }) => {
     const value = latest[field];
     return value != null ? [`${name} ${formatSigned(value)}${unit}`] : [];

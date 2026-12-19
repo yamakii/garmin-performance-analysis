@@ -79,6 +79,9 @@ export function quantile(values: number[], pct: number): number {
 /** Smallest rise worth a mark: under this the best effort barely changed. */
 const VDOT_RISE = 0.3;
 
+/** The API serves two decimals, so 35.5 − 35.2 falls a hair short of 0.3. */
+const ROUNDING = 1e-6;
+
 export interface VdotStep {
   date: string;
   vdot: number;
@@ -114,7 +117,7 @@ export function vdotSteps(
       steps.push({
         date: point.date,
         vdot: point.vdot,
-        rose: last != null && point.vdot - last.vdot >= VDOT_RISE,
+        rose: last != null && point.vdot - last.vdot >= VDOT_RISE - ROUNDING,
         distanceKm: point.source_distance_km,
       });
     }

@@ -260,7 +260,7 @@ describe("FormBlock", () => {
     const point = (
       date: string,
       gct_delta: number,
-      dynamics_source: "pod" | "wrist",
+      dynamics_source: FormTrendPoint["dynamics_source"],
     ): FormTrendPoint => ({
       date,
       overall_score: 4,
@@ -274,7 +274,11 @@ describe("FormBlock", () => {
     );
     const options = optionsOf(
       <FormBlock
-        data={[...wrist, point("2026-06-01", -9, "pod")]}
+        data={[
+          ...wrist,
+          point("2026-05-01", 30, null),
+          point("2026-06-01", -9, "pod"),
+        ]}
         window={WINDOW}
       />,
     );
