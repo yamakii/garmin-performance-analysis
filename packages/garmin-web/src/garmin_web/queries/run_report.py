@@ -20,3 +20,13 @@ def get_run_report(
         "dict[str, Any] | None",
         GarminDBReader.from_connection(conn).get_run_report(activity_id),
     )
+
+
+def get_similar_run(
+    conn: duckdb.DuckDBPyConnection, activity_id: int
+) -> dict[str, Any] | None:
+    """The latest earlier run of the same kind and a like distance (#1766)."""
+    return cast(
+        "dict[str, Any] | None",
+        GarminDBReader.from_connection(conn).get_similar_run(activity_id),
+    )

@@ -1277,6 +1277,19 @@ class GarminDBReader:
         """
         return self.run_report.get_run_report(activity_id)
 
+    def get_similar_run(self, activity_id: int) -> dict[str, Any] | None:
+        """The latest earlier run of the same kind and a like distance (#1766).
+
+        Args:
+            activity_id: The run to find a counterpart for.
+
+        Returns:
+            The run's id, date and distance with the pace / HR / temperature
+            deltas (this run minus the earlier one), or ``None`` when no
+            earlier run qualifies. See ``RunReportReader.get_similar_run``.
+        """
+        return self.run_report.get_similar_run(activity_id)
+
     # ========== Injury Risk Methods ==========
 
     def get_injury_risk(self, date: str | None = None) -> dict[str, Any]:

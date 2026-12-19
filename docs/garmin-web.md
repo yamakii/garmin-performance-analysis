@@ -152,6 +152,7 @@ parameters are documented in each handler's docstring.
 | `/api/activities/{activity_id}/report` | Return the deterministic run report for one activity, or 404 if unknown. |
 | `/api/activities/{activity_id}/sections` | Return section analyses keyed by section_type. |
 | `/api/activities/{activity_id}/sections/versions` | Return saved analysis runs for an activity (newest first). |
+| `/api/activities/{activity_id}/similar-run` | Return the latest earlier run of the same kind and a like distance. |
 | `/api/activities/{activity_id}/split-anomalies` | Return per-split form-anomaly counts for an activity (empty when no raw details). |
 | `/api/activities/{activity_id}/time-series` | Return downsampled time series for the requested metrics. |
 | `/api/activities/{activity_id}/track` | Return the GPS track for an activity. |
