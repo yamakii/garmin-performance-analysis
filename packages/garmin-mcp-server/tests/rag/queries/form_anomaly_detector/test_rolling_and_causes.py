@@ -1,5 +1,7 @@
 """FormAnomalyDetector: rolling statistics, context extraction and cause analysis."""
 
+import random
+import statistics
 from typing import cast
 
 import pytest
@@ -29,6 +31,46 @@ def test_rolling_stats_calculation(detector: FormAnomalyDetector) -> None:
     # All values should be non-negative
     assert all(m >= 0 for m in rolling_means)
     assert all(s >= 0 for s in rolling_stds)
+
+
+@pytest.mark.unit
+def test_rolling_stats_match_the_per_window_definition(
+    detector: FormAnomalyDetector,
+) -> None:
+    """The vectorised windows equal ``statistics`` over each window (#1769).
+
+    Covers dropouts (including a stretch longer than a window), a flat stretch,
+    and runs shorter than one window.
+    """
+    rng = random.Random(1769)
+    for length in (1, 2, 5, 59, 60, 61, 400):
+        series: list[float | None] = [
+            None if rng.random() < 0.1 else rng.gauss(240.0, 8.0) for _ in range(length)
+        ]
+        if length == 400:
+            series[100:180] = [None] * 80
+            series[200:290] = [0.1] * 90
+
+        means, stds = detector._calculate_rolling_stats(series, window_size=60)
+
+        assert len(means) == len(stds) == length
+        for i in range(length):
+            window = [v for v in series[max(0, i - 30) : i + 30] if v is not None]
+            if len(window) < 2:
+                assert (means[i], stds[i]) == (0.0, 0.0)
+                continue
+            assert means[i] == pytest.approx(statistics.mean(window), rel=1e-12)
+            # Exactly zero where the definition says zero: the caller divides by
+            # anything else.
+            if len(set(window)) == 1:
+                assert stds[i] == 0.0
+            else:
+                assert stds[i] == pytest.approx(statistics.stdev(window), rel=1e-9)
+
+
+@pytest.mark.unit
+def test_rolling_stats_of_an_empty_series(detector: FormAnomalyDetector) -> None:
+    assert detector._calculate_rolling_stats([]) == ([], [])
 
 
 @pytest.mark.unit
