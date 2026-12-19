@@ -146,6 +146,9 @@ QueryBoundary によるカード単位の失敗、URL に持つフィルタ)は�
 - `ZONE_COLORS = ["#e8c9c7","#d49c98","#c2716c","#b8433f","#8a2e2a"]`。
 - 基準帯(個人ベースライン・最適帯)は `markArea` `rgba(28,27,24,0.06)`。閾値線は `markLine` 点線: 注意 `#9a5b12`, 高リスク `#a83a2e`。ラベルは mono 11。
 - `splitLine` は Y のみ表示(`xAxis.splitLine.show = false`)、`axisLine` なし、`legend` は不要なら省略(直接ラベル)。
+- 測る日が飛び飛びの系列は、実際の日付の間隔で描く（`components/timeAxis.ts` の `dateAxis`）。目盛りは数週間なら月曜、それより長ければ月初。category 軸は、週や月のように等間隔のときだけ。
+- 単位の違う 2 つの値を左右 2 軸で重ねない。段を分ける（#1768）。
+- 1 日ごとにぶれる値は、点（`READING_DOT_COLOR`）と平均の線に分ける。
 - 棒の `borderRadius` は 0。ホームにチャートは置かない(`Sparkline.tsx` は削除)。
 
 ## Screens
@@ -187,15 +190,14 @@ Layout: `flex flex-col gap-12`。
    **DayCell**: 走った日は、名前・距離（mono 17 600、セルで一番大きい）・ペースと心拍。セル全体がアクティビティ詳細へのリンク。休養は muted の 1 語だけ。代替は「予定: {元のセッション}」を添える。やらなかったものは取り消し線と「やらなかった」。これからのロングは accent の細枠、過ぎても記録が無いものは「記録なし」。1 日に 2 本走った日は、目標距離に近いほうを処方と組にし、セルの色は主な 1 本で決める。ロング階段の目標は、処方がまだ無い週にだけ出す。今日は accent の太枠と「n 今日」。
 6. `md` 未満は **WeekList**（今週を 1 日 1 行。休養の理由はここに出す）の下に **MiniMonth**（距離だけの小さな月表、横スクロールなし）。数字 4 つは一番下。
 
-### 4. Condition `/condition` — `Condition Redesign`
+### 4. Condition `/condition` — #1768 で作り直し（元のモックから変更）
 
-1. VerdictLine: `回復はほぼ正常。` / `回復不足。` 等 + rest に基準外項目と注意点件数。lead は `reasons[0]`。
-2. VitalsRow 4(HRV / RHR / 睡眠・準備度・Body Battery を `/` 区切り / ACWR)。id `today`。
-3. `id="form-anomaly"` 今週の注意点(SectionBlock、note `直近{weeks}週 · {scanned}本を走査`): フラグ 0 件 → body 15 muted「直近のランでフォームの異常は検出されていません。」。1 件以上 → 各フラグを `bg-warn-tint border border-warn-line rounded-md px-5 py-4`、1 行目 mono 13 status-warn `MM/DD DDD · {type} {km}` + `異常 {n}件(高 {m})` + 右端「ランを見る →」、2 行目 body 15 ink = `top_recommendation`。
-4. `id="recovery"` 回復トレンド: **RHR と HRV を 2 枚の単系列チャート(高 150)** に分割、各上に ChartHeader(`安静時心拍 · 4週 · 基準帯 lo–hi · 右端: 直近 n 日 基準超(warn)`)。基準帯 markArea、超過点だけ `#9a5b12`。
-5. 個人基準との差: WellnessBaselineChart を **z スコア横棒**に置換。`grid grid-cols-[110px_1fr_90px]` 行、トラック `h-2.5 bg-well`、中央線 1px ink、棒は中央から左右へ(不利方向 = 右、`|z|>1.5` は `bg-status-warn` + 値 warn bold、それ以外 ink)。脚注 mono 12「基準 = 直近 28 日の中央値 ± MAD。|z| > 1.5 を『基準外』とする。」
-6. `id="training-load"` 訓練負荷: 1 行 mono 13 `ACWR {x} · 急性 {a}km / 慢性週平均 {c}km · 12 週` → チャート 200(棒 ink、ACWR 線 ink-soft 右軸、最適帯 markArea、1.5 に bad 点線のみ)。high_risk の alert は `bg-bad-tint border-bad-line text-status-bad rounded-md px-4 py-3 text-sm`。
-7. 体組成: dl mono(体重 / 体脂肪 / 除脂肪、値 mono 20)+ チャート 160。
+1. VerdictLine: 変更なし（回復の状態 + 基準外の項目と注意点の件数、lead は `reasons[0]`）。
+2. VitalsRow 4（HRV / RHR / 睡眠・準備度・Body Battery / ACWR）。id `today`。準備度が基準外の朝は、そのセルに基準を出す（下のグラフには無いため）。
+3. `id="recovery"` 回復の推移: 1 文（今朝の状態と、期間中に基準の外だった日数）→ 凡例 → 安静時心拍と HRV の 2 枚（高 160）。1 日の値は点、7 日平均は ink の線（7 日のうち 4 回以上測れた日だけ）、基準は帯。悪い側に外れた点だけ注意色。「個人基準との差」はここにまとめた。
+4. `id="training-load"` 訓練の負荷: 1 文 → 週の距離の棒と ACWR の線を上下の段に分ける（2 軸で重ねない）。途中の週の棒だけ accent。ACWR は 0.8〜1.3 の帯と 1.5 の点線。
+5. 体組成: 1 文 → 体重は全幅、体脂肪と除脂肪は `md` 以上で横並び。実際の kg で、縦の幅（kg）は 3 枚とも同じ。
+6. `id="form-anomaly"` 今週の注意点と `id="energy-balance"` エネルギー収支は最後。伝えることが無い日は見出しと 1 文を 1 行で出し、あるときだけ節に広げる。
 
 ### 5. Performance `/performance` — `Performance Redesign`
 

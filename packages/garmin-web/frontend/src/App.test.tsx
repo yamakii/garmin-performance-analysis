@@ -109,7 +109,7 @@ describe("App routing", () => {
     // Its sections render before (and independently of) their queries, so a
     // section heading is the landmark that survives a dead API (#1120).
     expect(
-      await screen.findByRole("heading", { level: 2, name: "回復トレンド" }),
+      await screen.findByRole("heading", { level: 2, name: "回復の推移" }),
     ).toBeInTheDocument();
     // ...at the new URL, with the deep-link hash carried across.
     expect(window.location.pathname).toBe("/condition");

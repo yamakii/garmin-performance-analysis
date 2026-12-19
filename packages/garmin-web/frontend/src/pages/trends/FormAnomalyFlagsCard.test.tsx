@@ -42,7 +42,7 @@ describe("FormAnomalyFlagsCard", () => {
     renderCard(buildResponse([]));
 
     expect(
-      screen.getByText("直近のランでフォームの異常は検出されていません。"),
+      screen.getByText("直近4週の8本に、気になるフォームの変化はありません。"),
     ).toHaveClass("text-ink-muted");
     // No badge, no tint: an empty list is the normal case.
     expect(screen.queryByText("問題なし")).toBeNull();

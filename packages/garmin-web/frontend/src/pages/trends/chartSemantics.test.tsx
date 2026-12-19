@@ -14,7 +14,10 @@ import VolumeBlock from "./VolumeBlock";
 import WeightEconomyChart from "./WeightEconomyChart";
 import {
   COMPARE_COLOR,
+  CURRENT_BAR_COLOR,
   INK_COLOR,
+  PAST_BAR_COLOR,
+  READING_DOT_COLOR,
   THRESHOLD_LINE,
   ZONE_COLORS,
 } from "../../components/chartTheme";
@@ -284,21 +287,53 @@ const DURABILITY: DurabilityTrend = {
 };
 
 describe("TrainingLoadBlock", () => {
-  it("test_training_load_only_bad_line", () => {
+  it("test_training_load_two_panels", () => {
     const [option] = optionsOf(<TrainingLoadBlock data={LOAD} />);
-    const acwr = option.series?.find((s) => s.name === "ACWR");
+    const [load, acwr] = (option.series ?? []) as (Series & {
+      yAxisIndex?: number;
+      data?: { value: number; itemStyle?: ColorStyle }[];
+    })[];
 
-    // 0.8-1.3 shaded band: the line has a target to be read against, drawn in
-    // the faint ink wash every baseline band uses.
-    const band = acwr?.markArea?.data?.[0];
-    expect(band?.[0].yAxis).toBe(0.8);
-    expect(band?.[0].itemStyle?.color).toBe("rgba(28,27,24,0.06)");
-    expect(band?.[1].yAxis).toBe(1.3);
+    // Distance and ratio no longer share a plot: each has its own grid.
+    expect(option.grid).toHaveLength(2);
+    expect([load.yAxisIndex, acwr.yAxisIndex]).toEqual([0, 1]);
+    // The trend ends on 7/1, a Wednesday: the last week is still being run.
+    expect(load.data?.map((d) => d.itemStyle?.color)).toEqual([
+      PAST_BAR_COLOR,
+      CURRENT_BAR_COLOR,
+    ]);
+
+    const band = acwr.markArea?.data?.[0];
+    expect(band?.map((point) => point.yAxis)).toEqual([0.8, 1.3]);
     // One line only: the shaded band already states the lower bound, so 1.5 —
     // the edge worth a colour — is the single threshold drawn (#1120).
-    expect(acwr?.markLine?.data).toHaveLength(1);
-    expect(acwr?.markLine?.data?.[0].yAxis).toBe(1.5);
-    expect(acwr?.markLine?.data?.[0].lineStyle?.color).toBe("#a83a2e");
+    expect(acwr.markLine?.data).toHaveLength(1);
+    expect(acwr.markLine?.data?.[0].yAxis).toBe(1.5);
+    expect(acwr.markLine?.data?.[0].lineStyle?.color).toBe(THRESHOLD_LINE.bad);
+  });
+
+  it("test_training_load_marks_high_risk_weeks", () => {
+    const weeks = LOAD.trend.weeks.map((week, index) => ({
+      ...week,
+      acwr: index === 0 ? 1.8 : 1.5,
+    }));
+    const [option] = optionsOf(
+      <TrainingLoadBlock
+        data={{
+          current: { ...LOAD.current, end_date: "2026-07-05" },
+          trend: { ...LOAD.trend, weeks },
+        }}
+      />,
+    );
+    const [load, acwr] = (option.series ?? []) as {
+      data?: { itemStyle?: ColorStyle }[];
+    }[];
+    expect(acwr.data?.map((d) => d.itemStyle?.color)).toEqual([
+      THRESHOLD_LINE.bad,
+      undefined,
+    ]);
+    // Sunday: the week is complete, so no bar is set apart.
+    expect(load.data?.[1].itemStyle?.color).toBe(PAST_BAR_COLOR);
   });
 });
 
@@ -341,77 +376,70 @@ describe("Morning Brief chart semantics", () => {
 });
 
 describe("RecoveryPanel", () => {
-  it("test_recovery_panel_two_charts_with_band", () => {
+  type Dot = { value: [number, number]; itemStyle: { color: string } };
+  const dotsOf = (option: ChartOption) =>
+    (option.series?.[1] as unknown as { data: Dot[] }).data;
+
+  it("test_recovery_panels_dots_mean_and_band", () => {
     const options = optionsOf(
-      <RecoveryPanel data={RECOVERY} baseline={BASELINE} />,
-    );
-
-    // RHR (low = good) and HRV (high = good) no longer share a dual axis.
-    expect(options).toHaveLength(2);
-    for (const option of options) {
-      expect(Array.isArray(option.yAxis)).toBe(false);
-      expect(option.series).toHaveLength(1);
-      // A single series needs no colour key: the ChartHeader names it.
-      expect(option.legend).toBeUndefined();
-    }
-
-    // Each panel is read against its own personal band (mean ± σ):
-    // RHR 45 ± 2 and HRV 50 ± 6.
-    const [rhr, hrv] = options;
-    expect(rhr.series?.[0].markArea?.data?.[0][0].yAxis).toBe(43);
-    expect(rhr.series?.[0].markArea?.data?.[0][1].yAxis).toBe(47);
-    expect(hrv.series?.[0].markArea?.data?.[0][0].yAxis).toBe(44);
-  });
-
-  it("omits the band when no baseline is served", () => {
-    const options = optionsOf(<RecoveryPanel data={RECOVERY} />);
-
-    for (const option of options) {
-      expect(option.series?.[0].markArea).toBeUndefined();
-    }
-  });
-
-  it("test_recovery_rhr_series_is_ink", () => {
-    const [rhr] = optionsOf(
-      <RecoveryPanel data={RECOVERY} baseline={BASELINE} />,
-    );
-
-    // The recovery panels are the documented exception to METRIC_COLORS: each
-    // is a SINGLE-series chart, and chartTheme's rule is that a single series
-    // draws in ink. RHR used to take METRIC_COLORS.heart_rate (#b8433f), which
-    // left the 注意 dots for an out-of-band night nearly invisible on a red
-    // line (#1189). The axis name follows the series, as it does everywhere.
-    const series = rhr.series?.[0];
-    expect(series?.lineStyle?.color).toBe(INK_COLOR);
-    expect(series?.itemStyle?.color).toBe(INK_COLOR);
-    expect((rhr.yAxis as Axis).nameTextStyle?.color).toBe(INK_COLOR);
-
-    // A night above the band (50 > 47) stays in the 注意 hue — the whole point
-    // of moving the line to ink is that this dot is now legible against it.
-    const [spiked] = optionsOf(
       <RecoveryPanel
         data={{
           ...RECOVERY,
           series: [
-            { date: "2026-06-30", resting_hr: 45, hrv_overnight_ms: 47 },
-            { date: "2026-07-01", resting_hr: 50, hrv_overnight_ms: 51 },
+            { date: "2026-06-29", resting_hr: 50, hrv_overnight_ms: 60 },
+            { date: "2026-07-01", resting_hr: 45, hrv_overnight_ms: 40 },
           ],
         }}
         baseline={BASELINE}
       />,
     );
-    // The local `Series` helper models only what these tests assert on, and
-    // per-point data is not part of it — read it through its own shape.
-    const points =
-      (spiked.series?.[0] as unknown as { data?: unknown[] }).data ?? [];
-    const marked = points.filter(
-      (point: unknown) =>
-        typeof point === "object" && point !== null && "itemStyle" in point,
+
+    // RHR (low = good) and HRV (high = good) do not share a dual axis.
+    expect(options).toHaveLength(2);
+    for (const option of options) {
+      expect(Array.isArray(option.yAxis)).toBe(false);
+      expect((option as { xAxis?: { type?: string } }).xAxis?.type).toBe("time");
+      expect(option.series?.map((s) => s.type)).toEqual(["line", "scatter"]);
+      expect(option.series?.[0].lineStyle?.color).toBe(INK_COLOR);
+    }
+
+    // Each panel is read against its own personal band (mean ± σ):
+    // RHR 45 ± 2 and HRV 50 ± 6.
+    const bands = options.map((o) =>
+      o.series?.[0].markArea?.data?.[0].map((point) => point.yAxis),
     );
-    expect(marked).toHaveLength(1);
-    expect(
-      (marked[0] as { itemStyle: { color: string } }).itemStyle.color,
-    ).toBe(THRESHOLD_LINE.warn);
+    expect(bands).toEqual([
+      [43, 47],
+      [44, 56],
+    ]);
+
+    // Only the bad side is marked: a high RHR and a low HRV, not a high HRV.
+    const [rhr, hrv] = options.map((o) =>
+      dotsOf(o).map((dot) => dot.itemStyle.color),
+    );
+    expect(rhr).toEqual([THRESHOLD_LINE.warn, READING_DOT_COLOR]);
+    expect(hrv).toEqual([READING_DOT_COLOR, THRESHOLD_LINE.warn]);
+  });
+
+  it("omits the band when no baseline is served", () => {
+    for (const option of optionsOf(<RecoveryPanel data={RECOVERY} />)) {
+      expect(option.series?.[0].markArea).toBeUndefined();
+      expect(dotsOf(option).every((d) => d.itemStyle.color === READING_DOT_COLOR))
+        .toBe(true);
+    }
+  });
+
+  it("draws only the metric that was measured", () => {
+    const options = optionsOf(
+      <RecoveryPanel
+        data={{
+          ...RECOVERY,
+          series: RECOVERY.series.map((p) => ({ ...p, hrv_overnight_ms: null })),
+        }}
+        baseline={BASELINE}
+      />,
+    );
+    expect(options).toHaveLength(1);
   });
 });
 

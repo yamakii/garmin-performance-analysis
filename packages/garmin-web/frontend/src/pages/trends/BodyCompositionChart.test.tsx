@@ -1,158 +1,98 @@
 import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import BodyCompositionChart from "./BodyCompositionChart";
+import { dayTime } from "../../components/timeAxis";
 import type { BodyCompositionTrend } from "../../types";
+import BodyCompositionChart from "./BodyCompositionChart";
 
-// echarts requires a real canvas; mock the modular wrapper out for jsdom and
-// keep the option it was handed so the chart contract can be asserted.
-const { setOption } = vi.hoisted(() => ({ setOption: vi.fn() }));
+interface ChartOption {
+  xAxis: { type: string };
+  yAxis: { min: number; max: number };
+  series: { name: string; data: [number, number][] }[];
+}
 
-vi.mock("../../lib/echarts", () => ({
-  echarts: {
-    init: () => ({
-      setOption,
-      resize: vi.fn(),
-      dispose: vi.fn(),
-    }),
+const captured = vi.hoisted(() => ({ options: [] as unknown[] }));
+
+vi.mock("../../components/EChart", () => ({
+  default: (props: { option: unknown; ariaLabel: string }) => {
+    captured.options.push(props.option);
+    return <div role="img" aria-label={props.ariaLabel} />;
   },
 }));
 
-/** The slice of the ECharts option this chart's contract covers. */
-interface ChartOption {
-  grid: { right?: number };
-  legend?: unknown;
-  xAxis: { axisLabel?: { hideOverlap?: boolean } };
-  yAxis: { scale?: boolean };
-  series: {
-    type?: string;
-    stack?: string;
-    yAxisIndex?: number;
-    markLine?: { data: { yAxis: number }[] };
-  }[];
-}
-
-/** The option object of the most recent `setOption` call. */
-function lastOption(): ChartOption {
-  const calls = setOption.mock.calls;
-  expect(calls.length).toBeGreaterThan(0);
-  return calls[calls.length - 1][0] as ChartOption;
-}
-
 beforeEach(() => {
-  setOption.mockClear();
+  captured.options.length = 0;
 });
 
-// Latest weight 78.847 must render via formatNumber as "78.8".
-const TREND: BodyCompositionTrend = {
-  weeks: 12,
-  series: [
-    { date: "2025-10-06", weight_kg: 80.0, fat_mass: 17.6, lean_mass: 62.4 },
-    { date: "2025-10-07", weight_kg: 78.847, fat_mass: 16.4, lean_mass: 62.4 },
-  ],
-  change: {
-    delta_weight: -1.2,
-    delta_fat: -1.0,
-    delta_lean: -0.2,
-    lean_loss_ratio: 0.17,
-    muscle_loss_warning: false,
-  },
-  lean_pwr: 4.0,
-};
-
-/** 12 weekly points: 80.0 -> 78.0kg, fat 21.0 -> 20.4kg. */
-const TWELVE_WEEKS: BodyCompositionTrend = {
-  weeks: 12,
-  series: Array.from({ length: 12 }, (_, i) => {
-    const weight = 80.0 - (2.0 * i) / 11;
-    const fat = 21.0 - (0.6 * i) / 11;
-    return {
-      date: `2025-10-${String(i + 6).padStart(2, "0")}`,
-      weight_kg: weight,
-      fat_mass: fat,
-      lean_mass: weight - fat,
-    };
-  }),
-  change: {
-    delta_weight: -2.0,
-    delta_fat: -0.6,
-    delta_lean: -1.4,
-    lean_loss_ratio: 0.7,
-    muscle_loss_warning: true,
-  },
-  lean_pwr: 4.0,
-};
+function trend(overrides: Partial<BodyCompositionTrend> = {}): BodyCompositionTrend {
+  return {
+    weeks: 12,
+    series: [
+      { date: "2026-03-01", weight_kg: 70.0, fat_mass: 14.0, lean_mass: 56.0 },
+      { date: "2026-03-15", weight_kg: 68.847, fat_mass: 13.2, lean_mass: 55.6 },
+    ],
+    change: {
+      delta_weight: -1.2,
+      delta_fat: -0.8,
+      delta_lean: -0.4,
+      lean_loss_ratio: 0.33,
+      muscle_loss_warning: false,
+    },
+    lean_pwr: null,
+    ...overrides,
+  };
+}
 
 describe("BodyCompositionChart", () => {
-  it("test_body_composition_readings_are_mono", () => {
-    render(<BodyCompositionChart data={TREND} />);
+  it("test_body_composition_plots_kilograms_on_real_dates", () => {
+    render(<BodyCompositionChart data={trend()} />);
 
-    // The three readings are a definition list of mono numbers (#1120)…
-    for (const label of ["体重", "体脂肪", "除脂肪"]) {
-      expect(screen.getByText(label)).toBeInTheDocument();
+    const options = captured.options as ChartOption[];
+    expect(options.map((o) => o.series[0].name)).toEqual([
+      "体重",
+      "体脂肪",
+      "除脂肪",
+    ]);
+    for (const option of options) {
+      expect(option.xAxis.type).toBe("time");
+      expect(option.yAxis.max - option.yAxis.min).toBe(4);
     }
-    // …and 78.847 is rounded to one decimal by formatNumber -> "78.8".
-    const weight = screen.getByText("78.8");
-    expect(weight).toHaveClass("font-mono");
-    // The raw, unformatted value must never reach the DOM.
-    expect(screen.queryByText(/78\.847/)).not.toBeInTheDocument();
-    // Each reading carries the period's change under it.
-    expect(screen.getByText("今期 -1.2kg")).toBeInTheDocument();
-  });
-
-  it("test_body_composition_option_uses_scaled_lines", () => {
-    render(<BodyCompositionChart data={TWELVE_WEEKS} />);
-
-    const option = lastOption();
-    // A 2kg drift on a 0-based stacked bar is invisible; scaled lines spend
-    // the plot height on it instead (#1148).
-    for (const series of option.series) {
-      expect(series.type).toBe("line");
-      expect(series.stack).toBeUndefined();
-    }
-    expect(option.yAxis.scale).toBe(true);
-    // No legend box: it used to be drawn over the bars and the date labels,
-    // and the readings above already carry the color key.
-    expect(option.legend).toBeUndefined();
-  });
-
-  it("test_body_composition_option_single_delta_axis", () => {
-    render(<BodyCompositionChart data={TWELVE_WEEKS} />);
-
-    const option = lastOption();
-    // One shared y-axis (not an array of two): every series reads its change
-    // from the window's first reading, all to the same 0-anchored scale
-    // (#1167).
-    expect(Array.isArray(option.yAxis)).toBe(false);
-    for (const series of option.series) {
-      expect(
-        series.yAxisIndex === undefined || series.yAxisIndex === 0,
-      ).toBe(true);
-    }
-    // A hairline at 0 marks "no change yet".
-    const markLines = option.series.flatMap(
-      (series) => series.markLine?.data ?? [],
+    // The reading itself, not its change from the first one.
+    expect(options[0].series[0].data).toEqual([
+      [dayTime("2026-03-01"), 70.0],
+      [dayTime("2026-03-15"), 68.847],
+    ]);
+    expect(screen.getByText("68.8kg（3/1から-1.2）")).toBeInTheDocument();
+    expect(screen.getByText(/3\/1 から/)).toHaveTextContent(
+      "3/1 から体重 -1.2kg、体脂肪 -0.8kg、除脂肪 -0.4kg です。",
     );
-    expect(markLines.some((mark) => mark.yAxis === 0)).toBe(true);
   });
 
-  it("test_body_composition_last_label_fits", () => {
-    render(<BodyCompositionChart data={TWELVE_WEEKS} />);
+  it("test_body_composition_weight_only", () => {
+    const series = trend().series.map((p) => ({
+      ...p,
+      fat_mass: null,
+      lean_mass: null,
+    }));
+    render(<BodyCompositionChart data={trend({ series })} />);
 
-    const option = lastOption();
-    // The centred last date label must not be cut off at the right edge:
-    // either there is margin for it, or colliding labels are dropped.
-    expect(
-      (option.grid.right ?? 0) >= 16 ||
-        option.xAxis.axisLabel?.hideOverlap === true,
-    ).toBe(true);
+    expect(screen.getAllByRole("img")).toHaveLength(1);
+    expect(screen.getByText(/3\/1 から/)).toHaveTextContent(
+      "3/1 から体重 -1.2kg です。",
+    );
   });
 
-  it("test_body_composition_chart_height_160", () => {
-    render(<BodyCompositionChart data={TREND} />);
+  it("test_body_composition_warns_of_lean_loss", () => {
+    const { change } = trend();
+    render(
+      <BodyCompositionChart
+        data={trend({ change: { ...change, muscle_loss_warning: true } })}
+      />,
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent("除脂肪量の減少");
+  });
 
-    // The Morning Brief spec (§7) sizes this chart at 160, not the shared
-    // 180px Performance charts use (#1167).
-    const container = screen.getByRole("img");
-    expect(container.style.height).toBe("160px");
+  it("test_body_composition_empty", () => {
+    render(<BodyCompositionChart data={trend({ series: [] })} />);
+    expect(screen.getByText(/体組成の記録がない/)).toBeInTheDocument();
   });
 });

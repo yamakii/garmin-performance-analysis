@@ -1,7 +1,5 @@
 import type {
-  HrvStatus,
   RecoveryRecommendation,
-  RhrTrend,
 } from "../types";
 
 /**
@@ -36,18 +34,4 @@ export const RECOVERY_STATE_LABELS: Record<RecoveryRecommendation, string> = {
   easy: "回復に注意",
   rest: "回復不足",
   unknown: "回復データなし",
-};
-
-/** Overnight HRV status against the personal baseline. */
-export const HRV_STATUS_LABELS: Record<Exclude<HrvStatus, null>, string> = {
-  balanced: "標準",
-  low: "低め",
-  high: "高め",
-};
-
-/** Direction of the 7-day resting-HR median. */
-export const RHR_TREND_LABELS: Record<Exclude<RhrTrend, null>, string> = {
-  improving: "改善",
-  stable: "安定",
-  fatigued: "疲労",
 };
