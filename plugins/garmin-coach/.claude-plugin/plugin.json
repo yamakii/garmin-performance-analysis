@@ -1,0 +1,7 @@
+{
+  "name": "garmin-coach",
+  "description": "Running coach skills over the garmin-db connector: daily check-in, run debrief, coaching questions, weekly review, block and goal planning, Garmin workout scheduling, and run analysis.",
+  "author": {
+    "name": "yamakii"
+  }
+}

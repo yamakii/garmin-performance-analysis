@@ -1,0 +1,14 @@
+{
+  "name": "garmin-performance-analysis",
+  "description": "Coaching skills for the garmin-db connector",
+  "owner": {
+    "name": "yamakii"
+  },
+  "plugins": [
+    {
+      "name": "garmin-coach",
+      "source": "./plugins/garmin-coach",
+      "description": "Running coach skills over the garmin-db connector: daily check-in, run debrief, coaching questions, weekly review, block and goal planning, Garmin workout scheduling, and run analysis."
+    }
+  ]
+}

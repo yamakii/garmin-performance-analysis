@@ -36,13 +36,13 @@ ToolSearch(query="select:mcp__garmin-db__get_weekly_prescriptions,mcp__garmin-db
 1. **週開始日を解決**: `get_training_blocks(on_date=<対象日>)` の `week_start_date`。週モードで処方が空なら `/weekly-review` を促して止まる
 2. **計画を取得**: `schedule_weekly_prescriptions(week_start_date=<週開始日>[, prescription_ids=[<単日の行>]])`（`dry_run` 既定 True。何も書かない）
 3. **表で見せる**: `items` を「日付 / タイトル / 本体（時間 or 距離）/ HR 上限 / 同日の既存 Garmin 項目」の表にする。`skipped` は理由付きで 1 行に、`existing_same_day` が空でない日は競合として明示する（ツールは同名 [MCP] しか置き換えないので、Garmin Coach / 手動の予定は残る）。対象に today が入るなら当日の回復ゲートの結果も添える
-4. **確認は 1 回だけ**: `AskUserQuestion` で「登録する / 一部を除外して登録する / 見送る」。同日の Garmin Coach / 手動の予定を残すか差し替えるかもここで聞く
+4. **確認は 1 回だけ**: `AskUserQuestion`（無い環境では本文で選択肢を示して聞く）で「登録する / 一部を除外して登録する / 見送る」。同日の Garmin Coach / 手動の予定を残すか差し替えるかもここで聞く
 5. **登録**: 同じ引数に `dry_run=False` を付けて呼ぶ。ツールが登録した行の台帳（`status="registered"`、Garmin の id）も更新する
 6. **報告**: `registered` を日付順に、`failed` は理由付きで（その行だけ `prescription_ids` で再実行できる）。返り値の `cleanup` に解除・削除やエラーがあれば 1 行添える
 
 ## Step 3: 掃除だけしたいとき（`cleanup`）
 
-`cleanup_generated_workouts(dry_run=True)` で過去日付の [MCP] 予定と予定の無い [MCP] テンプレートを列挙し、空でなければ内容を見せてから `dry_run=False` で実行します。手動・Garmin Coach のワークアウトには触りません。登録の後にこれを呼ぶ必要はありません（登録時に同じ掃除が走る）。クラウドセッションには `cleanup_generated_workouts` が無いので、登録時の掃除に任せます。
+`cleanup_generated_workouts(dry_run=True)` で過去日付の [MCP] 予定と予定の無い [MCP] テンプレートを列挙し、空でなければ内容を見せてから `dry_run=False` で実行します。手動・Garmin Coach のワークアウトには触りません。登録の後にこれを呼ぶ必要はありません（登録時に同じ掃除が走る）。リモートの garmin-db（クラウドセッション、claude.ai のチャット、Claude Duet）には `cleanup_generated_workouts` が無いので、登録時の掃除に任せます。
 
 ## やらないこと
 

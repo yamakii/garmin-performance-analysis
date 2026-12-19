@@ -16,6 +16,18 @@ Workflow(name="analyze-activity", args={"date": "$ARGUMENTS"})
 
 `$ARGUMENTS` が空なら `args` を省略するか `{"date": "<today>"}` を渡します。
 
+## Workflow が無い環境（claude.ai のチャット、Claude Duet）
+
+`Workflow` もサブエージェントも無いので、workflow と同じ段をこのセッションで順に行います。ツールはリモートの garmin-db のものです。
+
+1. **取り込み**: `catch_up_ingest(end_date=<対象日>)` → `ingest_activity(date=<対象日>)`。返り値のどこかに error があれば、そのドメインとエラー名を報告に入れる（「差分なし」と書かない）。ランが無ければ `status: "no_run"` と同じ扱いで終える
+2. **run_note を書く**: `.claude/agents/run-note-analyst.md` の手順と書き方に従う。`get_run_note_inputs(activity_id)` を 1 回だけ呼び、同じターンで `get_analysis_contract("run_note")` を読む。REPORT・CONTEXT が空なら書かずに報告して終える
+3. **検証**: `validate_section_json("run_note", analysis_data)` が `valid: true` になるまで、`errors` の `loc` の箇所だけを直す
+4. **校正**: 日本語の誤字・誤変換・活用崩れだけを直す。数値・キー・evidence / moment_id / signal の値・意味は変えない
+5. **登録**: `insert_section_analysis_dict(activity_id, activity_date, section_type="run_note", analysis_data=<検証済みのもの>)` を 1 回だけ呼ぶ。拒否されたら `errors` をそのまま伝え、自分で直して再送しない
+
+ファイルへの保存（analyst 定義の `Write`）はこの環境では行いません。キャッチアップモードも同じ手順を 1 件ずつ直列に回します。
+
 ## 戻り値の扱い
 
 - `status: "done"` → `succeeded` に `run_note` があれば「コーチレビュー登録完了」。`failed` に入っていれば grounding ゲートの拒否理由（`errors`）をそのまま伝える。自動リトライはしない

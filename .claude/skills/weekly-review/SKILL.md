@@ -214,7 +214,7 @@ mcp__garmin-db__save_weekly_prescriptions(week_start_date=<W の開始日>, pres
 
 `get_pending_trend_period(end_date=today)` が null 以外なら `Workflow(name="trend-narration", args=pending)` を起動し、
 完了通知の `saved` を確かめてから再度問い合わせる。null・`saved` が true でない・同じ期間が再び返る・起動 4 回で止め、
-失敗はその期間と理由を報告する（自動リトライしない）。クラウドセッションでは trend-narration が家の DB に届かないので
+失敗はその期間と理由を報告する（自動リトライしない）。リモートの garmin-db（クラウドセッション、claude.ai のチャット、Claude Duet）では `Workflow` が無いか家の DB に届かないので
 起動せず、未生成の期間を伝える。
 
 完了報告: どの W をどの W-1 で評価したか、保存した処方の件数（`count`）、Web で見られること（再実行は新しい版）、
