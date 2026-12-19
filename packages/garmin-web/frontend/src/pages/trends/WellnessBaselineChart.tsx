@@ -40,7 +40,7 @@ export default function WellnessBaselineChart({
         ))}
       </ul>
       <p className="font-mono text-xs leading-[1.6] text-ink-muted">
-        基準帯 = 直近 {BASELINE_WINDOW_DAYS} 日の平均 ± 標準偏差。中央から右が体に不利な向きで、帯を右に外れた日を「基準外」とする。
+        z = 直近 {BASELINE_WINDOW_DAYS} 日の平均から標準偏差いくつ分離れているか。棒は体に不利な向きを右に描き、右へ 1 を超えた日を「基準外」とする。
       </p>
     </div>
   );

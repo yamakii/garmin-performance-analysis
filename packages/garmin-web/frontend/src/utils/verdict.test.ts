@@ -98,18 +98,21 @@ describe("homeVerdict", () => {
   });
 
   it("test_home_verdict_reports_todays_run_once_recorded", () => {
-    const run = {
-      activity_id: 1,
-      activity_name: "ロング 10km",
-      total_distance_km: 10.04,
+    const run = (activity_id: number, total_distance_km: number) => ({
+      activity_id,
+      activity_name: "ラン",
+      total_distance_km,
       avg_pace_seconds_per_km: 420,
       avg_heart_rate: 140,
-    };
+    });
 
+    // The whole day counts, not the warm-up that happens to be recorded first.
     expect(
-      homeVerdict(status("easy"), prescription({ session_type: "long" }), run)
-        .rest,
-    ).toBe("今日は 10.0km を走りました。");
+      homeVerdict(status("easy"), prescription({ session_type: "long" }), [
+        run(1, 2.0),
+        run(2, 10.04),
+      ]).rest,
+    ).toBe("今日は 12.0km を走りました。");
   });
 
   it("says 休養日 for a prescribed rest day", () => {

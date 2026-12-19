@@ -247,6 +247,14 @@ function RaceColumn({
             {formatTargetTime(race.target_time_seconds)}
           </dd>
         </div>
+        {race.result_time_seconds != null && (
+          <div>
+            <dt className="font-mono text-xs text-ink-muted">実績</dt>
+            <dd className="mt-0.5 font-mono text-[15px] font-semibold text-ink">
+              {formatTargetTime(race.result_time_seconds)}
+            </dd>
+          </div>
+        )}
         {progress != null && (
           <>
             <div>

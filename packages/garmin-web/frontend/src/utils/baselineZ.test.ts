@@ -1,13 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { MetricBaseline, WellnessBaselineDeviation } from "../types";
-import {
-  baselineZRows,
-  zBandStyle,
-  zBarStyle,
-  zDirection,
-  zDotStyle,
-  type ZRow,
-} from "./baselineZ";
+import { baselineZRows, zBandStyle, zBarStyle, zDirection, zDotStyle, type ZRow, hrvNote } from "./baselineZ";
 
 function metric(
   name: MetricBaseline["metric"],
@@ -192,5 +185,25 @@ describe("zBandStyle / zDotStyle", () => {
     expect(zDotStyle({ z: 0, direction: "neutral" })).toEqual({ left: "50%" });
     // No reading, no mark.
     expect(zDotStyle({ z: null, direction: "neutral" })).toBeNull();
+  });
+});
+
+describe("hrvNote", () => {
+  it("test_hrv_note_keeps_garmins_baseline_apart", () => {
+    const quiet = { hrv_below_baseline_days: 0, under_recovery: false };
+    const low = { hrv_below_baseline_days: 2, under_recovery: true };
+    const band = { mean: 60, std: 5 };
+
+    // Outside the personal band while Garmin sees nothing: still 基準外.
+    expect(hrvNote(metric("hrv", { ...band, adverse: true }), quiet)).toEqual({
+      note: "基準外 55–65",
+      warn: true,
+    });
+    // Inside the band while Garmin flags a streak: the streak is Garmin's.
+    expect(hrvNote(metric("hrv", { ...band, adverse: false }), low)).toEqual({
+      note: "基準内 55–65 · Garmin基準割れ 2日連続",
+      warn: true,
+    });
+    expect(hrvNote(null, null)).toEqual({ note: "基準データなし", warn: false });
   });
 });

@@ -67,10 +67,17 @@ function prescriptionText(prescription: Prescription): string {
     : `今日は${session}。`;
 }
 
-/** "今日は 10.0km を走りました。" — the run that already happened today. */
-function activityText(activity: PlanActivity): string {
-  return activity.total_distance_km != null
-    ? `今日は ${activity.total_distance_km.toFixed(1)}km を走りました。`
+/**
+ * "今日は 10.0km を走りました。" — what already happened today, as the day's
+ * total: a warm-up recorded on its own must not stand in for the race after it.
+ */
+function activityText(activities: PlanActivity[]): string {
+  const km = activities.reduce(
+    (sum, activity) => sum + (activity.total_distance_km ?? 0),
+    0,
+  );
+  return km > 0
+    ? `今日は ${km.toFixed(1)}km を走りました。`
     : "今日のランは記録済みです。";
 }
 
@@ -85,7 +92,7 @@ function activityText(activity: PlanActivity): string {
 export function homeVerdict(
   status: RecoveryStatus,
   prescription: Prescription | null,
-  activity: PlanActivity | null = null,
+  activities: PlanActivity[] = [],
 ): Verdict {
   const label =
     RECOMMENDATION_LABELS[status.recommendation] ??
@@ -94,8 +101,8 @@ export function homeVerdict(
     verdict: `${label}。`,
     tone: TONE_BY_RECOMMENDATION[status.recommendation] ?? "neutral",
     rest:
-      activity != null
-        ? activityText(activity)
+      activities.length > 0
+        ? activityText(activities)
         : prescription != null
           ? prescriptionText(prescription)
           : "今日の処方はありません。",
@@ -160,13 +167,12 @@ export function todayPrescription(
   return day?.prescriptions[0] ?? null;
 }
 
-/** The first run recorded today, or null while the day is still ahead. */
-export function todayActivity(
+/** Every run recorded today; empty while the day is still ahead. */
+export function todayActivities(
   week: PlanWeek | null,
   todayIso: string,
-): PlanActivity | null {
-  const day = week?.days.find((planDay) => planDay.date === todayIso) ?? null;
-  return day?.activities[0] ?? null;
+): PlanActivity[] {
+  return week?.days.find((day) => day.date === todayIso)?.activities ?? [];
 }
 
 /**

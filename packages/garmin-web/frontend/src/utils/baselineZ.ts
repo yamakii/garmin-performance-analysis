@@ -197,3 +197,33 @@ export function adverseMetricLabels(
     (key) => BASELINE_METRIC_LABELS[key],
   );
 }
+
+/**
+ * The line under the HRV reading, shared by the home and condition pages.
+ *
+ * 基準内 / 基準外 is the personal band's word and follows `adverse` alone.
+ * Garmin keeps a baseline of its own that can disagree with it, so a streak
+ * below that one is named as Garmin's instead of borrowing the word (#1758).
+ */
+export function hrvNote(
+  metric: MetricBaseline | null,
+  hrv: { hrv_below_baseline_days: number; under_recovery: boolean } | null,
+): { note: string; warn: boolean } {
+  const band = baselineBand(metric);
+  const adverse = metric?.adverse === true;
+  const daysBelow = hrv?.hrv_below_baseline_days ?? 0;
+  const garminLow = hrv?.under_recovery === true || daysBelow > 0;
+  const parts: string[] = [];
+  if (band != null) {
+    parts.push(`${adverse ? "基準外" : "基準内"} ${band}`);
+  }
+  if (garminLow) {
+    parts.push(
+      daysBelow > 0 ? `Garmin基準割れ ${daysBelow}日連続` : "Garmin基準割れ",
+    );
+  }
+  return {
+    note: parts.length > 0 ? parts.join(" · ") : "基準データなし",
+    warn: adverse || garminLow,
+  };
+}
