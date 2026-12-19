@@ -265,7 +265,7 @@ describe("Dashboard", () => {
     expect(screen.getByText("睡眠 / 準備度")).toBeInTheDocument();
     expect(screen.getByText("負荷 ACWR")).toBeInTheDocument();
     expect(screen.getByText("1.02")).toBeInTheDocument();
-    expect(screen.getByText("基準割れ 2日連続")).toHaveClass(
+    expect(screen.getByText(/Garmin基準割れ 2日連続/)).toHaveClass(
       "text-status-warn",
     );
     expect(screen.getByText("最適 · 週 6.5km")).toBeInTheDocument();

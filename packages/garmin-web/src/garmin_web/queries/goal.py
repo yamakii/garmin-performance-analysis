@@ -36,6 +36,18 @@ _SELECT_GOALS = """
     ORDER BY goal_id
 """
 
+# The run on race day whose distance is closest to the race's, within 5 %: a
+# warm-up jog recorded the same day must not be read as the result.
+_SELECT_RACE_RESULT = """
+    SELECT CAST(total_time_seconds AS INTEGER)
+    FROM activities
+    WHERE activity_date = CAST(? AS DATE)
+      AND total_time_seconds > 0
+      AND abs(total_distance_km - ?) <= 0.05 * ?
+    ORDER BY abs(total_distance_km - ?)
+    LIMIT 1
+"""
+
 _SELECT_RETROSPECTIVES = """
     SELECT
         retro_id,
@@ -61,6 +73,21 @@ def _row_to_dict(columns: list[str], row: tuple) -> dict:
     return record
 
 
+def _race_result_seconds(conn: duckdb.DuckDBPyConnection, goal: dict) -> int | None:
+    """Recorded time of the run that matches this race, or None."""
+    race_date, distance = goal["race_date"], goal["distance_km"]
+    if race_date is None or distance is None:
+        return None
+    try:
+        row = conn.execute(
+            _SELECT_RACE_RESULT, [race_date, distance, distance, distance]
+        ).fetchone()
+    except duckdb.CatalogException:
+        # A database with a profile but no runs ingested yet.
+        return None
+    return row[0] if row is not None else None
+
+
 def get_goal(
     conn: duckdb.DuckDBPyConnection,
     user_id: str = "default",
@@ -80,7 +107,7 @@ def get_goal(
                     "focus_notes": str | None,
                     "updated_at": str | None,
                 },
-                "goals": [ {goal columns...}, ... ],
+                "goals": [ {goal columns..., "result_time_seconds": int | None}, ... ],
                 "retrospectives": [ {retro columns...}, ... ],
             }
 
@@ -108,6 +135,8 @@ def get_goal(
     goal_result = conn.execute(_SELECT_GOALS, [user_id])
     goal_columns = [desc[0] for desc in goal_result.description]
     goals = [_row_to_dict(goal_columns, row) for row in goal_result.fetchall()]
+    for goal in goals:
+        goal["result_time_seconds"] = _race_result_seconds(conn, goal)
 
     retro_result = conn.execute(_SELECT_RETROSPECTIVES, [user_id])
     retro_columns = [desc[0] for desc in retro_result.description]

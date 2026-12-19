@@ -247,6 +247,14 @@ function RaceColumn({
             {formatTargetTime(race.target_time_seconds)}
           </dd>
         </div>
+        {race.result_time_seconds != null && (
+          <div>
+            <dt className="font-mono text-xs text-ink-muted">実績</dt>
+            <dd className="mt-0.5 font-mono text-[15px] font-semibold text-ink">
+              {formatTargetTime(race.result_time_seconds)}
+            </dd>
+          </div>
+        )}
         {progress != null && (
           <>
             <div>
@@ -349,7 +357,7 @@ function FocusRows({ sections }: { sections: FocusSection[] }): JSX.Element {
 /** One registered race that the A / B band does not headline. */
 function OtherRaceRow({ race }: { race: GoalRace }): JSX.Element {
   return (
-    <div className="grid items-baseline gap-x-4 gap-y-0.5 border-b border-hairline py-2.5 md:grid-cols-[120px_1fr_100px_90px_70px]">
+    <div className="grid items-baseline gap-x-4 gap-y-0.5 border-b border-hairline py-2.5 md:grid-cols-[120px_1fr_100px_120px_70px]">
       <span className="font-mono text-[13px] text-ink-muted">
         {race.race_date ?? "日程未定"}
       </span>
@@ -359,8 +367,14 @@ function OtherRaceRow({ race }: { race: GoalRace }): JSX.Element {
       <span className="text-[13px] text-ink-soft">
         {goalTypeLabel(race.goal_type)}
       </span>
-      <span className="font-mono text-[13px] text-ink-soft">
-        {formatTargetTime(race.target_time_seconds)}
+      {/* A bare time beside 完了 reads as the result, so both are named. */}
+      <span className="flex flex-col font-mono text-[13px] text-ink-soft">
+        {race.result_time_seconds != null && (
+          <span className="font-semibold text-ink">
+            {`実績 ${formatTargetTime(race.result_time_seconds)}`}
+          </span>
+        )}
+        <span>{`目標 ${formatTargetTime(race.target_time_seconds)}`}</span>
       </span>
       <span className="font-mono text-[11px] text-ink-muted">
         {`${race.priority ?? "-"} · ${statusLabel(race.status)}`}

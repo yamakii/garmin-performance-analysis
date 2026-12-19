@@ -29,14 +29,14 @@ import type {
   WeeklyReview,
   WellnessBaselineDeviation,
 } from "../types";
-import { BASELINE_METRIC_LABELS, baselineBand } from "../utils/baselineZ";
+import { BASELINE_METRIC_LABELS, baselineBand, hrvNote } from "../utils/baselineZ";
 import {
   formatDateLabel,
   formatSleepDuration,
   toIsoDate,
 } from "../utils/format";
 import { formatNumber } from "../utils/formatNumber";
-import { homeVerdict, todayPrescription } from "../utils/verdict";
+import { homeVerdict, todayActivities, todayPrescription } from "../utils/verdict";
 import ProgressRow from "./dashboard/ProgressRow";
 import WeekStrip from "./dashboard/WeekStrip";
 
@@ -164,10 +164,10 @@ function vitalsItems(
   const weeks = load?.trend.weeks ?? [];
   const lastWeek = weeks[weeks.length - 1] ?? null;
 
-  const hrvBelow = hrv?.hrv_below_baseline_days ?? 0;
-  const hrvBand = baselineBand(baseline?.hrv ?? null);
+  const hrvLine = hrvNote(baseline?.hrv ?? null, hrv);
   const rhrBaseline = baseline?.rhr ?? null;
   const rhrBand = baselineBand(rhrBaseline);
+  const rhrShown = rhrBaseline?.today ?? rhr?.median_7d ?? null;
   const rhrDelta =
     rhrBaseline?.today != null && rhrBaseline.mean != null
       ? rhrBaseline.today - rhrBaseline.mean
@@ -178,19 +178,15 @@ function vitalsItems(
       label: "HRV 夜間",
       value: hrv?.latest_ms != null ? formatNumber(hrv.latest_ms, 0) : "—",
       unit: "ms",
-      note:
-        hrv?.under_recovery === true || hrvBelow > 0
-          ? `基準割れ ${hrvBelow}日連続`
-          : hrvBand != null
-            ? `基準内 · ${hrvBand}`
-            : "7日平均 —",
-      noteTone:
-        hrv?.under_recovery === true || hrvBelow > 0 ? "warn" : "muted",
+      note: hrvLine.note,
+      noteTone: hrvLine.warn ? "warn" : "muted",
       to: "/condition#recovery",
     },
     {
       label: "安静時心拍",
-      value: rhr?.median_7d != null ? formatNumber(rhr.median_7d, 0) : "—",
+      // Last night's reading, because that is what the note judges. The 7-day
+      // median stands in only when the night was not recorded (#1758).
+      value: rhrShown != null ? formatNumber(rhrShown, 0) : "—",
       unit: "bpm",
       note:
         rhrBaseline?.adverse === true && rhrDelta != null
@@ -318,6 +314,7 @@ export default function Dashboard() {
           const verdict = homeVerdict(
             status,
             todayPrescription(currentWeek, todayIso),
+            todayActivities(currentWeek, todayIso),
           );
           return (
             <VerdictLine

@@ -383,7 +383,18 @@ export default function Performance() {
           verdict={verdict.verdict}
           verdictTone={verdict.tone}
           rest={verdict.rest}
-          lead={lead !== "" ? lead : undefined}
+          lead={
+            lead !== "" && narration != null ? (
+              <>
+                {/* The write-up says 今週 about its own period, which trails
+                    the charts below by up to a week (#1758). */}
+                <span className="block text-[13px] text-ink-muted">
+                  {`${shortDay(narration.period_start)} – ${shortDay(narration.period_end)} のコーチ解説`}
+                </span>
+                <span>{lead}</span>
+              </>
+            ) : undefined
+          }
         />
         <TrendNarrationCard granularity={granularity} />
       </div>

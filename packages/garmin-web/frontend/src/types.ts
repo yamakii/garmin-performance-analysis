@@ -46,6 +46,8 @@ export interface GoalRace {
   goal_type: string | null;
   distance_km: number | null;
   target_time_seconds: number | null;
+  /** Recorded time of the run on race day, null until the race is run. */
+  result_time_seconds?: number | null;
   status: string | null;
   notes: string | null;
 }

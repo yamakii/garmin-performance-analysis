@@ -21,7 +21,7 @@ import type {
   RecoveryTrend,
   WellnessBaselineDeviation,
 } from "../types";
-import { baselineBand } from "../utils/baselineZ";
+import { baselineBand, hrvNote } from "../utils/baselineZ";
 import { formatDate } from "../utils/format";
 import { formatNumber } from "../utils/formatNumber";
 import { conditionVerdict } from "../utils/verdict";
@@ -60,17 +60,12 @@ function reading(value: number | null | undefined, digits = 0): string {
 }
 
 /** "基準 44–48" / "基準外 44–48" — where the reading sits in its own band. */
-function bandNote(
-  metric: MetricBaseline | null,
-  label: string,
-  underRecovery: boolean,
-): string {
+function bandNote(metric: MetricBaseline | null, label: string): string {
   const band = baselineBand(metric);
   if (band == null) {
     return "基準データなし";
   }
-  const outside = metric?.adverse === true || underRecovery;
-  return `${outside ? "基準外" : label} ${band}`;
+  return `${metric?.adverse === true ? "基準外" : label} ${band}`;
 }
 
 /** "MM/DD – MM/DD" of the energy-balance window, once the data has landed. */
@@ -92,7 +87,7 @@ function vitalsItems(
   const acwr = load?.current ?? null;
   const weeks = load?.trend.weeks ?? [];
   const lastWeek = weeks[weeks.length - 1] ?? null;
-  const hrvBaseline = baseline?.hrv ?? null;
+  const hrvLine = hrvNote(baseline?.hrv ?? null, hrv);
   const rhrBaseline = baseline?.rhr ?? null;
 
   return [
@@ -102,17 +97,16 @@ function vitalsItems(
       label: "HRV 夜間",
       value: reading(hrv?.latest_ms),
       unit: "ms",
-      note: bandNote(hrvBaseline, "基準", hrv?.under_recovery === true),
-      noteTone:
-        hrvBaseline?.adverse === true || hrv?.under_recovery === true
-          ? "warn"
-          : "muted",
+      note: hrvLine.note,
+      noteTone: hrvLine.warn ? "warn" : "muted",
     },
     {
+      // Last night's reading, because that is what the note judges. The 7-day
+      // median stands in only when the night was not recorded (#1758).
       label: "安静時心拍",
-      value: reading(rhr?.median_7d),
+      value: reading(rhrBaseline?.today ?? rhr?.median_7d),
       unit: "bpm",
-      note: bandNote(rhrBaseline, "基準", false),
+      note: bandNote(rhrBaseline, "基準"),
       noteTone: rhrBaseline?.adverse === true ? "warn" : "muted",
     },
     {

@@ -97,6 +97,24 @@ describe("homeVerdict", () => {
     ).toBe("今日はイージー 35分＋流し4本、心拍 145 以下。");
   });
 
+  it("test_home_verdict_reports_todays_run_once_recorded", () => {
+    const run = (activity_id: number, total_distance_km: number) => ({
+      activity_id,
+      activity_name: "ラン",
+      total_distance_km,
+      avg_pace_seconds_per_km: 420,
+      avg_heart_rate: 140,
+    });
+
+    // The whole day counts, not the warm-up that happens to be recorded first.
+    expect(
+      homeVerdict(status("easy"), prescription({ session_type: "long" }), [
+        run(1, 2.0),
+        run(2, 10.04),
+      ]).rest,
+    ).toBe("今日は 12.0km を走りました。");
+  });
+
   it("says 休養日 for a prescribed rest day", () => {
     expect(
       homeVerdict(
@@ -266,7 +284,7 @@ describe("conditionVerdict", () => {
     expect(verdict.verdict).toBe("回復はほぼ正常。");
     expect(verdict.tone).toBe("neutral");
     expect(verdict.rest).toContain("安静時心拍が基準外");
-    expect(verdict.rest).toContain("1 件の注意点");
+    expect(verdict.rest).toContain("フォームの注意点 1 件");
   });
 
   it("test_condition_verdict_rest", () => {
@@ -279,7 +297,7 @@ describe("conditionVerdict", () => {
     const easy = conditionVerdict(status("easy"), baseline(), flagsResponse(0));
     expect(easy.verdict).toBe("回復に注意。");
     expect(easy.tone).toBe("warn");
-    expect(easy.rest).toBe("基準外の項目なし、注意点なし。");
+    expect(easy.rest).toBe("基準外の項目なし、フォームの注意点なし。");
   });
 });
 

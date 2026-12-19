@@ -1,13 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { MetricBaseline, WellnessBaselineDeviation } from "../types";
-import {
-  baselineZRows,
-  zBandStyle,
-  zBarStyle,
-  zDirection,
-  zDotStyle,
-  type ZRow,
-} from "./baselineZ";
+import { baselineZRows, zBandStyle, zBarStyle, zDirection, zDotStyle, type ZRow, hrvNote } from "./baselineZ";
 
 function metric(
   name: MetricBaseline["metric"],
@@ -63,7 +56,7 @@ describe("baselineZRows", () => {
       outside: false,
       z: -0.4,
     });
-    // A high resting HR is bad in the opposite sign, and |z| > 1.5.
+    // A high resting HR is bad in the opposite sign, and flagged adverse.
     expect(row(rows, "rhr")).toMatchObject({
       direction: "unfavorable",
       outside: true,
@@ -71,6 +64,21 @@ describe("baselineZRows", () => {
     });
     // Readiness above the baseline is simply good news.
     expect(row(rows, "readiness").direction).toBe("favorable");
+  });
+
+  it("test_outside_follows_the_server_adverse_flag", () => {
+    // z -1.2 is past the mean ± σ band: the vitals row calls it 基準外, so
+    // the bar has to as well.
+    const rows = baselineZRows(
+      deviation({
+        hrv: metric("hrv", { z: -1.2, flag: "low", adverse: true }),
+        readiness: metric("readiness", { z: 1.8, flag: "high" }),
+      }),
+    );
+
+    expect(row(rows, "hrv").outside).toBe(true);
+    // Far out on the good side is not a caution.
+    expect(row(rows, "readiness").outside).toBe(false);
   });
 
   it("reports an insufficient baseline as no reading at all", () => {
@@ -177,5 +185,25 @@ describe("zBandStyle / zDotStyle", () => {
     expect(zDotStyle({ z: 0, direction: "neutral" })).toEqual({ left: "50%" });
     // No reading, no mark.
     expect(zDotStyle({ z: null, direction: "neutral" })).toBeNull();
+  });
+});
+
+describe("hrvNote", () => {
+  it("test_hrv_note_keeps_garmins_baseline_apart", () => {
+    const quiet = { hrv_below_baseline_days: 0, under_recovery: false };
+    const low = { hrv_below_baseline_days: 2, under_recovery: true };
+    const band = { mean: 60, std: 5 };
+
+    // Outside the personal band while Garmin sees nothing: still 基準外.
+    expect(hrvNote(metric("hrv", { ...band, adverse: true }), quiet)).toEqual({
+      note: "基準外 55–65",
+      warn: true,
+    });
+    // Inside the band while Garmin flags a streak: the streak is Garmin's.
+    expect(hrvNote(metric("hrv", { ...band, adverse: false }), low)).toEqual({
+      note: "基準内 55–65 · Garmin基準割れ 2日連続",
+      warn: true,
+    });
+    expect(hrvNote(null, null)).toEqual({ note: "基準データなし", warn: false });
   });
 });

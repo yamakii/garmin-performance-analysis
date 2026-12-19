@@ -2,6 +2,9 @@ import type { WellnessBaselineDeviation } from "../../types";
 import { formatNumber } from "../../utils/formatNumber";
 import { baselineZRows, zBarStyle, type ZRow } from "../../utils/baselineZ";
 
+/** Trailing window of the server's personal baseline (its default). */
+const BASELINE_WINDOW_DAYS = 30;
+
 interface WellnessBaselineChartProps {
   data: WellnessBaselineDeviation;
 }
@@ -37,7 +40,7 @@ export default function WellnessBaselineChart({
         ))}
       </ul>
       <p className="font-mono text-xs leading-[1.6] text-ink-muted">
-        基準 = 直近 28 日の中央値 ± MAD。|z| &gt; 1.5 を「基準外」とする。
+        z = 直近 {BASELINE_WINDOW_DAYS} 日の平均から標準偏差いくつ分離れているか。棒は体に不利な向きを右に描き、右へ 1 を超えた日を「基準外」とする。
       </p>
     </div>
   );
