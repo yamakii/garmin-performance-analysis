@@ -186,14 +186,13 @@ const FORM_ANOMALY_FLAGS_EMPTY = {
   flags: [],
 };
 
-/** The six section headings of the brief, in page order (#1120, #1439). */
+/** The section headings of the brief, in page order (#1768). */
 const SECTION_HEADINGS = {
-  formAnomaly: "今週の注意点",
-  recovery: "回復トレンド",
-  wellnessBaseline: "個人基準との差",
-  trainingLoad: "訓練負荷",
-  energyBalance: "エネルギー収支",
+  recovery: "回復の推移",
+  trainingLoad: "訓練の負荷",
   bodyComposition: "体組成",
+  formAnomaly: "今週の注意点",
+  energyBalance: "エネルギー収支",
 };
 
 function jsonResponse(payload: unknown): Response {
@@ -207,6 +206,7 @@ function stubConditionFetch({
   trainingLoad = TRAINING_LOAD_OPTIMAL,
   wellnessBaseline = WELLNESS_BASELINE_WITHIN,
   formAnomalyFlags = FORM_ANOMALY_FLAGS,
+  energyBalance = energyBalanceFixture(),
   // When set, the endpoint whose URL starts with this prefix returns 500,
   // simulating a single broken card.
   failingPrefix,
@@ -214,6 +214,7 @@ function stubConditionFetch({
   trainingLoad?: unknown;
   wellnessBaseline?: unknown;
   formAnomalyFlags?: unknown;
+  energyBalance?: unknown;
   failingPrefix?: string;
 } = {}): void {
   vi.stubGlobal(
@@ -243,7 +244,7 @@ function stubConditionFetch({
         return Promise.resolve(jsonResponse(BODY_COMPOSITION));
       }
       if (url.startsWith("/api/energy-balance")) {
-        return Promise.resolve(jsonResponse(energyBalanceFixture()));
+        return Promise.resolve(jsonResponse(energyBalance));
       }
       if (url.startsWith("/api/wellness-baseline-deviation")) {
         return Promise.resolve(jsonResponse(wellnessBaseline));
@@ -288,18 +289,11 @@ describe("Condition", () => {
     expect(screen.getByText("HRV 夜間")).toBeInTheDocument();
     expect(screen.getByText("負荷 ACWR")).toBeInTheDocument();
 
-    // ③ Six sections, each one reading; the old card wrapper is gone.
-    for (const name of Object.values(SECTION_HEADINGS)) {
-      expect(
-        await screen.findByRole("heading", { level: 2, name }),
-      ).toBeInTheDocument();
-    }
+    // ③ The sections follow in order, each one reading.
+    expect(await screen.findByText("ランを見る →")).toBeInTheDocument();
     expect(
-      screen.queryByRole("heading", { name: "当日コンディション" }),
-    ).toBeNull();
-    expect(
-      screen.queryByRole("heading", { level: 2, name: "走行量" }),
-    ).toBeNull();
+      screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent),
+    ).toEqual(Object.values(SECTION_HEADINGS));
 
     // The home vitals row and the /trends redirect deep-link into these.
     for (const id of ["form-anomaly", "recovery", "training-load"]) {
@@ -314,7 +308,7 @@ describe("Condition", () => {
 
     // The broken section degrades to a retryable in-card alert...
     const alert = await screen.findByRole("alert");
-    expect(alert).toHaveTextContent("回復トレンドの読み込みに失敗しました");
+    expect(alert).toHaveTextContent("回復の推移の読み込みに失敗しました");
     expect(
       within(alert).getByRole("button", { name: "再試行" }),
     ).toBeInTheDocument();
@@ -366,7 +360,9 @@ describe("Condition", () => {
         name: SECTION_HEADINGS.trainingLoad,
       }),
     ).toBeInTheDocument();
-    expect(await screen.findByText("高リスク")).toBeInTheDocument();
+    expect(
+      await screen.findByText("高リスクの目安（1.5）を超えています。"),
+    ).toHaveClass("text-status-bad");
     expect(screen.getByRole("alert")).toHaveTextContent(/故障リスクが高い/);
   });
 
@@ -384,25 +380,81 @@ describe("Condition", () => {
     expect(
       await screen.findByText(/ACWRを算出するためのデータが不足しています/),
     ).toBeInTheDocument();
-    expect(screen.queryByText(/急性 /)).toBeNull();
+    expect(screen.queryByText(/28日の週平均/)).toBeNull();
   });
 
-  it("raises a wellness baseline alert when overall_flag is set", async () => {
+  it("test_condition_names_the_reading_out_of_band", async () => {
     stubConditionFetch({ wellnessBaseline: WELLNESS_BASELINE_ADVERSE });
+
+    const { container } = renderCondition();
+
+    expect(await screen.findByText(/HRVが基準の外です。/)).toBeInTheDocument();
+    expect(container.querySelector("#recovery")).toHaveTextContent(
+      "HRVが低い日が 1日",
+    );
+  });
+
+  it("test_condition_readiness_out_of_band_is_stated", async () => {
+    // No chart draws 準備度, so its cell has to say what the verdict names.
+    stubConditionFetch({
+      wellnessBaseline: {
+        ...WELLNESS_BASELINE_WITHIN,
+        readiness: {
+          ...WELLNESS_BASELINE_WITHIN.readiness,
+          today: 60.0,
+          z: -2.5,
+          flag: "low",
+          adverse: true,
+        },
+      },
+    });
 
     renderCondition();
 
-    expect(
-      await screen.findByRole("heading", {
-        level: 2,
-        name: SECTION_HEADINGS.wellnessBaseline,
+    expect(await screen.findByText("準備度 基準外 69–81")).toHaveClass(
+      "text-status-warn",
+    );
+  });
+
+  it("test_condition_baseline_failure_is_reported_in_recovery", async () => {
+    stubConditionFetch({ failingPrefix: "/api/wellness-baseline-deviation" });
+
+    const { container } = renderCondition();
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("個人の基準の読み込みに失敗しました");
+    expect(container.querySelector("#recovery")).toContainElement(alert);
+    expect(container.querySelector("#recovery")).not.toHaveTextContent(
+      "個人の基準がまだ無い",
+    );
+  });
+
+  it("test_condition_quiet_sections_are_one_line", async () => {
+    stubConditionFetch({
+      formAnomalyFlags: FORM_ANOMALY_FLAGS_EMPTY,
+      energyBalance: energyBalanceFixture({
+        window: { status: "no_logging", paired_days: 0 },
+        logging: {
+          last_logged_date: "2026-09-05",
+          days_since_last_log: 20,
+          lapsed: true,
+        },
       }),
+    });
+
+    const { container } = renderCondition();
+
+    expect(
+      await screen.findByText(
+        "食事の記録が 9/5 で止まっているので、計算していません。",
+      ),
     ).toBeInTheDocument();
     expect(
-      await screen.findByText(/個人ベースラインから不利な方向に逸脱/),
-    ).toBeInTheDocument();
-    // The HRV row is far outside the band, so its z value is flagged.
-    expect(await screen.findByText("z -6.25")).toHaveClass("text-status-warn");
+      screen.queryByRole("img", { name: "日ごとのエネルギー収支グラフ" }),
+    ).toBeNull();
+    for (const id of ["form-anomaly", "energy-balance"]) {
+      expect(container.querySelector(`#${id}`)).not.toBeNull();
+    }
   });
 
   it("states a quiet week in one sentence when no flags", async () => {
@@ -418,7 +470,7 @@ describe("Condition", () => {
     ).toBeInTheDocument();
     expect(
       await screen.findByText(
-        /直近のランでフォームの異常は検出されていません/,
+        "直近2週の4本に、気になるフォームの変化はありません。",
       ),
     ).toBeInTheDocument();
     // The verdict counts the same zero.

@@ -75,6 +75,8 @@ export default function VitalsRow({
         const cellClass = [
           "py-4",
           index === 0 ? "" : "md:pl-4",
+          // Folded to two columns, the left note would run into the right one.
+          index % 2 === 0 ? "max-md:pr-3" : "",
           index === items.length - 1
             ? ""
             : "md:border-r md:border-hairline md:pr-4",

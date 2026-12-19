@@ -2,15 +2,8 @@ import type { MetricBaseline, WellnessBaselineDeviation } from "../types";
 import { formatNumber } from "./formatNumber";
 
 /**
- * The personal-baseline deviation as rows of a bar chart (Morning Brief,
- * #1120).
- *
- * The three metrics used to be three boxed cards repeating mean, σ and today's
- * value; what the reader actually asks in the morning is "how far out am I,
- * and is that direction good or bad?". That is one number per metric — the z
- * score — plus the direction it points, so the panel becomes three bars
- * hanging off a centre line and the arithmetic lives here, testable without
- * rendering.
+ * Where a reading sits against the runner's own baseline: the marker and band
+ * of a z-score track, and the words the pages use for the personal band.
  */
 
 /** Japanese name per baseline metric, shared by every surface naming one. */
@@ -18,17 +11,6 @@ export const BASELINE_METRIC_LABELS: Record<MetricBaseline["metric"], string> = 
   hrv: "HRV",
   rhr: "安静時心拍",
   readiness: "準備度",
-};
-
-/**
- * Metrics whose *higher* readings are the good ones. RHR is the exception: a
- * resting heart rate above the baseline is the unfavourable direction, so its
- * bar must point the same way as a low HRV.
- */
-const HIGHER_IS_BETTER: Record<MetricBaseline["metric"], boolean> = {
-  hrv: true,
-  readiness: true,
-  rhr: false,
 };
 
 /** Half-width of the bar track, in percent of the track. */
@@ -50,29 +32,12 @@ export const Z_BAND_EDGE = 2;
 export type ZDirection = "favorable" | "unfavorable" | "neutral";
 
 /**
- * The minimum a row needs to be drawn as a bar: how far out it is and which
- * way that is. The wellness panel and the single run's normal-range rows both
- * hang bars off the same centre line, so they share this arithmetic rather
- * than each growing a z-bar of their own (#1252).
+ * The minimum a row needs to be placed on a track: how far out it is and which
+ * way that is.
  */
 export interface ZBarRow {
   z: number | null;
   direction: ZDirection;
-}
-
-/** One metric's deviation, ready to draw. */
-export interface ZRow extends ZBarRow {
-  key: MetricBaseline["metric"];
-  label: string;
-  /** The reader's own adverse flag, as served. */
-  adverse: boolean;
-  /**
-   * What every surface calls 基準外: past the personal band (mean ± σ) on the
-   * unfavourable side. This is the server's `adverse` flag, never a second
-   * threshold of the page's own — a row quiet here while the vitals row says
-   * 基準外 about the same reading is the contradiction #1758 removed.
-   */
-  outside: boolean;
 }
 
 /** Fixed row order: the two readings the morning turns on, then readiness. */
@@ -93,45 +58,6 @@ export function zDirection(
     return "neutral";
   }
   return z > 0 === higherIsWorse ? "unfavorable" : "favorable";
-}
-
-/** Direction of one metric's deviation, or neutral when it has none. */
-function directionOf(
-  metric: MetricBaseline["metric"],
-  z: number | null,
-): ZDirection {
-  return zDirection(z, !HIGHER_IS_BETTER[metric]);
-}
-
-/** The three metrics as bar rows, in display order. */
-export function baselineZRows(data: WellnessBaselineDeviation): ZRow[] {
-  return ROW_ORDER.map((key) => {
-    const baseline = data[key];
-    const z = baseline.flag === "insufficient" ? null : baseline.z;
-    return {
-      key,
-      label: BASELINE_METRIC_LABELS[key],
-      z,
-      adverse: baseline.adverse,
-      outside: z != null && baseline.adverse,
-      direction: directionOf(key, z),
-    };
-  });
-}
-
-/**
- * Where one row's bar sits on its track, as CSS percentages.
- *
- * The track's midpoint is the baseline: an unfavourable deviation grows to the
- * right, a favourable one to the left, so a glance down the column reads as
- * "everything on the right is what to worry about" regardless of which
- * direction each metric's good side happens to be.
- */
-export function zBarStyle(row: ZBarRow): { left: string; width: string } {
-  const magnitude = row.z == null ? 0 : Math.abs(row.z);
-  const width = Math.min((magnitude / Z_FULL_SCALE) * HALF_TRACK, HALF_TRACK);
-  const left = row.direction === "unfavorable" ? HALF_TRACK : HALF_TRACK - width;
-  return { left: `${percent(left)}%`, width: `${percent(width)}%` };
 }
 
 /**

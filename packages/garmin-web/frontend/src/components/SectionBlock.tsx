@@ -35,7 +35,10 @@ export default function SectionBlock({
 }): JSX.Element {
   if (stacked) {
     return (
-      <section id={id} className="flex min-w-0 flex-col gap-3">
+      <section
+        id={id}
+        className="flex min-w-0 scroll-mt-[60px] flex-col gap-3"
+      >
         <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
           <h2 className="text-lg font-bold text-ink">
             {title}

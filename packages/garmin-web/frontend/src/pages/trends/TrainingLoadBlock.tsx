@@ -1,30 +1,30 @@
 import { useMemo } from "react";
+import type { TopLevelFormatterParams } from "echarts/types/dist/shared";
+import ChartKey from "../../components/ChartKey";
 import EChart from "../../components/EChart";
 import {
+  AXIS_LABEL_COLOR,
   AXIS_STYLE,
   BASELINE_BAND_COLOR,
   BASE_CHART_OPTION,
+  CURRENT_BAR_COLOR,
+  CHART_FONT_FAMILY,
   INK_COLOR,
-  METRIC_COLORS,
+  PAST_BAR_COLOR,
   THRESHOLD_LINE,
   X_AXIS_STYLE,
 } from "../../components/chartTheme";
-import { axisTooltipFormatter } from "../../utils/formatNumber";
+import { dayTime, shortDay } from "../../components/timeAxis";
 import type { EChartsOption } from "../../lib/echarts";
-import type { AcwrStatus, AcwrTrend } from "../../types";
+import type { AcwrStatus, AcwrTrend, AcwrWeek } from "../../types";
+import { toIsoDate } from "../../utils/format";
+import { formatNumber } from "../../utils/formatNumber";
 
 interface TrainingLoadBlockProps {
   data: AcwrTrend;
+  /** Injectable clock for tests; decides whether the last week is over. */
+  today?: string;
 }
-
-/** Status wording + the colour it earns; only 注意 / 高リスク get one. */
-const STATUS_META: Record<AcwrStatus, { label: string; className: string }> = {
-  undertraining: { label: "負荷不足", className: "text-ink-muted" },
-  optimal: { label: "最適", className: "text-ink-soft" },
-  caution: { label: "注意", className: "font-bold text-status-warn" },
-  high_risk: { label: "高リスク", className: "font-bold text-status-bad" },
-  insufficient_data: { label: "データ不足", className: "text-ink-muted" },
-};
 
 /** ACWR warning line: ratios above 1.5 carry elevated injury risk. */
 const ACWR_WARNING_LINE = 1.5;
@@ -32,124 +32,213 @@ const ACWR_WARNING_LINE = 1.5;
 const ACWR_OPTIMAL_MIN = 0.8;
 const ACWR_OPTIMAL_MAX = 1.3;
 
-const LOAD_SERIES = "週間距離 (km)";
+const LOAD_SERIES = "週の距離";
 const ACWR_SERIES = "ACWR";
 
-/** Chart height: the load bars only have to carry the ACWR line's shape. */
-const CHART_HEIGHT = 200;
+const CHART_HEIGHT = 310;
+
+/** What the current ratio means, after "ACWR は 1.19 で、". */
+const STATUS_TEXT: Record<
+  Exclude<AcwrStatus, "insufficient_data">,
+  { text: string; className: string }
+> = {
+  undertraining: {
+    text: `最適の範囲（${ACWR_OPTIMAL_MIN}〜${ACWR_OPTIMAL_MAX}）を下回っています。`,
+    className: "",
+  },
+  optimal: {
+    text: `最適の範囲（${ACWR_OPTIMAL_MIN}〜${ACWR_OPTIMAL_MAX}）に入っています。`,
+    className: "",
+  },
+  caution: {
+    text: `最適の範囲（${ACWR_OPTIMAL_MIN}〜${ACWR_OPTIMAL_MAX}）を上回っています。`,
+    className: "font-bold text-status-warn",
+  },
+  high_risk: {
+    text: `高リスクの目安（${ACWR_WARNING_LINE}）を超えています。`,
+    className: "font-bold text-status-bad",
+  },
+};
 
 /**
- * 訓練負荷: weekly distance as bars with the acute:chronic ratio over them.
+ * Weekly distance over its acute:chronic ratio, as two panels on one week axis.
  *
- * The block opens with the reading as one mono line, so the chart is read as
- * evidence rather than as the answer. Only the 1.5 risk line is drawn: the
- * optimal band is already shaded, and a second dotted line at 0.8 turned a
- * two-state question ("in the band or over the edge?") into a three-line
- * thicket (#1120).
+ * On one plot with two value axes the line crossed the bars wherever the two
+ * scales happened to put it, and the crossings read as events (#1768). Each
+ * panel has its own scale now, and the week they share is the only thing that
+ * lines up. `ongoing` marks the last bar as a week still being run.
  */
-export default function TrainingLoadBlock({ data }: TrainingLoadBlockProps) {
+function loadOption(weeks: AcwrWeek[], ongoing: boolean): EChartsOption {
+  const last = weeks.length - 1;
+  const ratios = weeks
+    .map((w) => w.acwr)
+    .filter((value): value is number => value != null);
+  const title = {
+    nameLocation: "end" as const,
+    nameTextStyle: {
+      color: INK_COLOR,
+      fontWeight: 600,
+      fontFamily: CHART_FONT_FAMILY,
+      align: "left" as const,
+    },
+  };
+  return {
+    ...BASE_CHART_OPTION,
+    grid: [
+      { left: 40, right: 8, top: 28, height: 100 },
+      { left: 40, right: 8, top: 174, height: 110 },
+    ],
+    axisPointer: { link: [{ xAxisIndex: "all" }] },
+    tooltip: {
+      trigger: "axis",
+      formatter: (params: TopLevelFormatterParams) => {
+        const first = Array.isArray(params) ? params[0] : params;
+        const week = weeks[first?.dataIndex ?? -1];
+        return week == null
+          ? ""
+          : [
+              `${shortDay(week.week_start)}の週`,
+              `${LOAD_SERIES} ${formatNumber(week.load_km, 1)}km`,
+              `${ACWR_SERIES} ${formatNumber(week.acwr, 2)}`,
+            ].join("<br/>");
+      },
+    },
+    xAxis: [0, 1].map((gridIndex) => ({
+      type: "category" as const,
+      gridIndex,
+      data: weeks.map((w) => w.week_start),
+      ...X_AXIS_STYLE,
+      axisLabel: {
+        ...X_AXIS_STYLE.axisLabel,
+        show: gridIndex === 1,
+        formatter: (value: string) => shortDay(value),
+      },
+    })),
+    yAxis: [
+      {
+        type: "value",
+        gridIndex: 0,
+        name: "週の距離（km）",
+        splitNumber: 3,
+        ...title,
+        ...AXIS_STYLE,
+      },
+      {
+        type: "value",
+        gridIndex: 1,
+        name: "急な増え方（ACWR）",
+        min: 0,
+        max: Math.max(2, Math.ceil(Math.max(0, ...ratios) * 2) / 2),
+        interval: 0.5,
+        ...title,
+        ...AXIS_STYLE,
+      },
+    ],
+    series: [
+      {
+        name: LOAD_SERIES,
+        type: "bar",
+        xAxisIndex: 0,
+        yAxisIndex: 0,
+        data: weeks.map((w, index) => ({
+          value: w.load_km,
+          itemStyle: {
+            color:
+              ongoing && index === last ? CURRENT_BAR_COLOR : PAST_BAR_COLOR,
+            borderRadius: 0,
+          },
+        })),
+      },
+      {
+        name: ACWR_SERIES,
+        type: "line",
+        xAxisIndex: 1,
+        yAxisIndex: 1,
+        symbol: "circle",
+        symbolSize: 7,
+        itemStyle: { color: INK_COLOR },
+        lineStyle: { color: INK_COLOR, width: 2 },
+        data: weeks.map((w, index) => ({
+          value: w.acwr,
+          // The served status, not the rounded ratio: 1.503 arrives as 1.5.
+          ...(w.status === "high_risk" && {
+            itemStyle: { color: THRESHOLD_LINE.bad },
+          }),
+          ...(index === last && {
+            label: {
+              show: true,
+              position: "bottom" as const,
+              color: INK_COLOR,
+              fontWeight: 600,
+              formatter: formatNumber(w.acwr, 2),
+            },
+          }),
+        })),
+        markArea: {
+          silent: true,
+          itemStyle: { color: BASELINE_BAND_COLOR },
+          data: [[{ yAxis: ACWR_OPTIMAL_MIN }, { yAxis: ACWR_OPTIMAL_MAX }]],
+        },
+        markLine: {
+          silent: true,
+          symbol: "none",
+          data: [
+            {
+              yAxis: ACWR_WARNING_LINE,
+              lineStyle: { color: THRESHOLD_LINE.bad, type: "dotted" },
+              label: {
+                formatter: `${ACWR_WARNING_LINE}から高リスク`,
+                position: "insideEndTop",
+                color: THRESHOLD_LINE.bad,
+              },
+            },
+          ],
+        },
+      },
+    ],
+    textStyle: { ...BASE_CHART_OPTION.textStyle, color: AXIS_LABEL_COLOR },
+  };
+}
+
+/**
+ * Is the last week of the trend still being run? Judged by today: the trend
+ * ends on the last day that has a run, which can be weeks ago.
+ */
+function isOngoing(weeks: AcwrWeek[], today: string): boolean {
+  const last = weeks[weeks.length - 1];
+  if (last == null) {
+    return false;
+  }
+  const lastDay = new Date(dayTime(last.week_start));
+  lastDay.setDate(lastDay.getDate() + 6);
+  return dayTime(today) <= lastDay.getTime();
+}
+
+/** 訓練の負荷: what the ratio says now, then the weeks behind it. */
+export default function TrainingLoadBlock({
+  data,
+  today = toIsoDate(new Date()),
+}: TrainingLoadBlockProps) {
   const { current, trend } = data;
   const weeks = trend.weeks;
+  const ongoing = isOngoing(weeks, today);
+  const option = useMemo(() => loadOption(weeks, ongoing), [weeks, ongoing]);
 
-  // Annotated so the markArea band checks as a [start, end] tuple.
-  const option = useMemo<EChartsOption>(
-    () => ({
-      ...BASE_CHART_OPTION,
-      grid: { left: 48, right: 48, top: 24, bottom: 24 },
-      tooltip: {
-        trigger: "axis" as const,
-        formatter: axisTooltipFormatter({ [LOAD_SERIES]: 1, [ACWR_SERIES]: 2 }),
-      },
-      xAxis: {
-        type: "category" as const,
-        data: weeks.map((w) => w.week_start),
-        ...X_AXIS_STYLE,
-      },
-      // Each axis name is painted in its series' color so the reader can tell
-      // at a glance which scale a line belongs to (Issue #913).
-      yAxis: [
-        {
-          type: "value" as const,
-          name: "km",
-          nameTextStyle: { color: INK_COLOR },
-          ...AXIS_STYLE,
-        },
-        {
-          type: "value" as const,
-          name: "ACWR",
-          nameTextStyle: { color: METRIC_COLORS.acwr },
-          scale: true,
-          ...AXIS_STYLE,
-          splitLine: { show: false },
-        },
-      ],
-      series: [
-        {
-          name: LOAD_SERIES,
-          type: "bar" as const,
-          data: weeks.map((w) => w.load_km),
-          itemStyle: { color: INK_COLOR, borderRadius: 0 },
-        },
-        {
-          name: ACWR_SERIES,
-          type: "line" as const,
-          yAxisIndex: 1,
-          itemStyle: { color: METRIC_COLORS.acwr },
-          lineStyle: { color: METRIC_COLORS.acwr },
-          data: weeks.map((w) => w.acwr),
-          // The optimal band gives the ACWR line a reference to be read
-          // against: inside the shaded area is "on target".
-          markArea: {
-            silent: true,
-            data: [
-              [
-                {
-                  yAxis: ACWR_OPTIMAL_MIN,
-                  itemStyle: { color: BASELINE_BAND_COLOR },
-                },
-                { yAxis: ACWR_OPTIMAL_MAX },
-              ],
-            ],
-          },
-          markLine: {
-            silent: true,
-            symbol: "none",
-            data: [
-              {
-                yAxis: ACWR_WARNING_LINE,
-                lineStyle: { color: THRESHOLD_LINE.bad, type: "dotted" as const },
-                label: { formatter: "高リスク 1.5", color: THRESHOLD_LINE.bad },
-              },
-            ],
-          },
-        },
-      ],
-    }),
-    [weeks],
-  );
-
-  const statusMeta = STATUS_META[current.status];
-  const isInsufficient =
-    current.status === "insufficient_data" || current.acwr == null;
-
-  if (isInsufficient) {
+  if (current.status === "insufficient_data" || current.acwr == null) {
     return (
       <p className="text-[15px] leading-[1.7] text-ink-muted">
         ACWRを算出するためのデータが不足しています
       </p>
     );
   }
+  const status = STATUS_TEXT[current.status];
 
   return (
     <div className="flex flex-col gap-3">
-      <p className="font-mono text-[13px] text-ink-muted">
-        ACWR{" "}
-        <span className="font-semibold text-ink">
-          {current.acwr?.toFixed(2)}
-        </span>{" "}
-        · 急性 {current.acute_load_7d.toFixed(1)}km / 慢性週平均{" "}
-        {current.chronic_load_28d_weekly.toFixed(1)}km · {weeks.length}週{" · "}
-        <span className={statusMeta.className}>{statusMeta.label}</span>
+      <p className="text-[15px] leading-[1.7] text-ink-soft">
+        ACWR は{" "}
+        <strong className="text-ink">{formatNumber(current.acwr, 2)}</strong>{" "}
+        で、<span className={status.className}>{status.text}</span>
       </p>
       {current.status === "high_risk" && (
         <p
@@ -159,11 +248,24 @@ export default function TrainingLoadBlock({ data }: TrainingLoadBlockProps) {
           急性負荷が慢性負荷を大きく上回っています。故障リスクが高いため、ボリュームを抑えてください。
         </p>
       )}
+      {ongoing && (
+        <ChartKey
+          items={[
+            { mark: "bar", color: PAST_BAR_COLOR, label: "終わった週" },
+            { mark: "bar", color: CURRENT_BAR_COLOR, label: "今週（途中）" },
+          ]}
+        />
+      )}
       <EChart
         option={option}
-        ariaLabel="週間距離とACWRの推移グラフ"
+        ariaLabel="週の距離とACWRの推移グラフ"
         height={CHART_HEIGHT}
       />
+      <p className="text-[13px] leading-[1.6] text-ink-muted">
+        ACWR は、直近7日の距離（{formatNumber(current.acute_load_7d, 1)}
+        km）を28日の週平均（
+        {formatNumber(current.chronic_load_28d_weekly, 1)}km）で割った値です。
+      </p>
     </div>
   );
 }

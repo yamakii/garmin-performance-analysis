@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { MetricBaseline, WellnessBaselineDeviation } from "../types";
-import { baselineZRows, zBandStyle, zBarStyle, zDirection, zDotStyle, type ZRow, hrvNote } from "./baselineZ";
+import type { MetricBaseline } from "../types";
+import { hrvNote, zBandStyle, zDirection, zDotStyle } from "./baselineZ";
 
 function metric(
   name: MetricBaseline["metric"],
@@ -19,83 +19,6 @@ function metric(
   };
 }
 
-function deviation(
-  overrides: Partial<WellnessBaselineDeviation> = {},
-): WellnessBaselineDeviation {
-  return {
-    date: "2026-09-13",
-    hrv: metric("hrv"),
-    rhr: metric("rhr"),
-    readiness: metric("readiness"),
-    overall_flag: false,
-    ...overrides,
-  };
-}
-
-function row(rows: ZRow[], key: ZRow["key"]): ZRow {
-  const found = rows.find((candidate) => candidate.key === key);
-  if (found == null) throw new Error(`missing row: ${key}`);
-  return found;
-}
-
-describe("baselineZRows", () => {
-  it("test_baseline_z_rows_direction", () => {
-    const rows = baselineZRows(
-      deviation({
-        hrv: metric("hrv", { z: -0.4, flag: "within" }),
-        rhr: metric("rhr", { z: 1.8, flag: "high", adverse: true }),
-        readiness: metric("readiness", { z: 0.3 }),
-      }),
-    );
-
-    expect(rows.map((r) => r.key)).toEqual(["hrv", "rhr", "readiness"]);
-
-    // A low HRV is the bad direction, but not yet far enough to be 基準外.
-    expect(row(rows, "hrv")).toMatchObject({
-      direction: "unfavorable",
-      outside: false,
-      z: -0.4,
-    });
-    // A high resting HR is bad in the opposite sign, and flagged adverse.
-    expect(row(rows, "rhr")).toMatchObject({
-      direction: "unfavorable",
-      outside: true,
-      adverse: true,
-    });
-    // Readiness above the baseline is simply good news.
-    expect(row(rows, "readiness").direction).toBe("favorable");
-  });
-
-  it("test_outside_follows_the_server_adverse_flag", () => {
-    // z -1.2 is past the mean ± σ band: the vitals row calls it 基準外, so
-    // the bar has to as well.
-    const rows = baselineZRows(
-      deviation({
-        hrv: metric("hrv", { z: -1.2, flag: "low", adverse: true }),
-        readiness: metric("readiness", { z: 1.8, flag: "high" }),
-      }),
-    );
-
-    expect(row(rows, "hrv").outside).toBe(true);
-    // Far out on the good side is not a caution.
-    expect(row(rows, "readiness").outside).toBe(false);
-  });
-
-  it("reports an insufficient baseline as no reading at all", () => {
-    const rows = baselineZRows(
-      deviation({
-        hrv: metric("hrv", { z: 2.5, flag: "insufficient", mean: null }),
-      }),
-    );
-
-    expect(row(rows, "hrv")).toMatchObject({
-      z: null,
-      outside: false,
-      direction: "neutral",
-    });
-  });
-});
-
 describe("zDirection", () => {
   it("test_z_direction_follows_the_metric_polarity", () => {
     // Ground contact time is worse when high: a positive z points the bad way.
@@ -107,58 +30,6 @@ describe("zDirection", () => {
     // No reading, no direction.
     expect(zDirection(null, true)).toBe("neutral");
     expect(zDirection(0, true)).toBe("neutral");
-  });
-});
-
-describe("zBarStyle", () => {
-  it("test_z_bar_style_takes_any_oriented_row", () => {
-    // Any row that knows how far out it is and which way that is can be drawn
-    // by the same helper — the wellness panel is not a special case (#1252).
-    expect(zBarStyle({ z: 1.5, direction: "unfavorable" })).toEqual({
-      left: "50%",
-      width: "25%",
-    });
-    expect(zBarStyle({ z: 1.5, direction: "favorable" })).toEqual({
-      left: "25%",
-      width: "25%",
-    });
-  });
-
-
-  it("test_z_bar_style_clamps", () => {
-    const rows = baselineZRows(
-      deviation({
-        rhr: metric("rhr", { z: 1.8, flag: "high", adverse: true }),
-      }),
-    );
-
-    // Unfavourable: the bar grows right from the centre, |z| / 3 of the half.
-    expect(zBarStyle(row(rows, "rhr"))).toEqual({
-      left: "50%",
-      width: "30%",
-    });
-
-    // Favourable and off the scale: clamped to the full left half.
-    const offScale: ZRow = {
-      key: "rhr",
-      label: "安静時心拍",
-      z: -4,
-      adverse: false,
-      outside: true,
-      direction: "favorable",
-    };
-    expect(zBarStyle(offScale)).toEqual({ left: "0%", width: "50%" });
-
-    // No reading draws no bar.
-    const unread: ZRow = {
-      key: "hrv",
-      label: "HRV",
-      z: null,
-      adverse: false,
-      outside: false,
-      direction: "neutral",
-    };
-    expect(zBarStyle(unread).width).toBe("0%");
   });
 });
 

@@ -21,6 +21,13 @@ export const COMPARE_COLOR = "#c9c3b6";
 /** Personal-baseline / optimal band: a faint ink wash (`markArea`). */
 export const BASELINE_BAND_COLOR = "rgba(28,27,24,0.06)";
 
+/** One reading in a cloud of readings the trend line summarises. */
+export const READING_DOT_COLOR = "#a09b90";
+
+/** Bars of finished periods, and of the period still being run. */
+export const PAST_BAR_COLOR = "#b9c9c4";
+export const CURRENT_BAR_COLOR = "#1f6f6b";
+
 /** Threshold lines (`markLine`, dotted): 注意 / 高リスク. */
 export const THRESHOLD_LINE = { warn: "#9a5b12", bad: "#a83a2e" } as const;
 

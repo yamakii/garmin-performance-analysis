@@ -1,23 +1,33 @@
 import { useMemo } from "react";
+import type { TopLevelFormatterParams } from "echarts/types/dist/shared";
 import ChartHeader from "../../components/ChartHeader";
+import ChartKey from "../../components/ChartKey";
 import EChart from "../../components/EChart";
 import {
   AXIS_STYLE,
   BASELINE_BAND_COLOR,
   BASE_CHART_OPTION,
   INK_COLOR,
-  METRIC_COLORS,
+  READING_DOT_COLOR,
   THRESHOLD_LINE,
-  X_AXIS_STYLE,
 } from "../../components/chartTheme";
-import { axisTooltipFormatter, formatNumber } from "../../utils/formatNumber";
+import { dateAxis, dayTime } from "../../components/timeAxis";
 import type { EChartsOption } from "../../lib/echarts";
-import type {
-  MetricBaseline,
-  RecoveryTrend,
-  WellnessBaselineDeviation,
-} from "../../types";
-import { HRV_STATUS_LABELS, RHR_TREND_LABELS } from "../../labels/recovery";
+import type { RecoveryTrend, WellnessBaselineDeviation } from "../../types";
+import { formatDateLabel } from "../../utils/format";
+import { formatNumber } from "../../utils/formatNumber";
+import {
+  bandNote,
+  bandOf,
+  isAdverseReading,
+  judgedMorning,
+  morningOf,
+  morningSentence,
+  rollingMean,
+  type Band,
+  type JudgedMorning,
+  type Reading,
+} from "./recoverySeries";
 
 interface RecoveryPanelProps {
   data: RecoveryTrend;
@@ -25,169 +35,201 @@ interface RecoveryPanelProps {
   baseline?: WellnessBaselineDeviation | null;
 }
 
-const RHR_SERIES = "安静時心拍 (bpm)";
-const HRV_SERIES = "夜間HRV (ms)";
+const DAILY_SERIES = "1日の値";
+const MEAN_SERIES = "7日平均";
 
 /** Chart height: two stacked panels have to stay comparable at a glance. */
-const PANEL_HEIGHT = 150;
+const PANEL_HEIGHT = 160;
 
-/** The personal band of one metric (mean ± σ), or null when it has none. */
-interface Band {
-  lo: number;
-  hi: number;
+/** What sets the two panels apart. */
+interface Metric {
+  title: string;
+  ariaLabel: string;
+  unit: string;
+  /** The side of the band that is the bad one. */
+  adverse: "above" | "below";
+  /** The value axis starts, ends and ticks on multiples of this. */
+  step: number;
 }
 
-function bandOf(baseline: MetricBaseline | null | undefined): Band | null {
-  if (baseline?.mean == null || baseline.std == null) {
-    return null;
-  }
-  return { lo: baseline.mean - baseline.std, hi: baseline.mean + baseline.std };
-}
+const RHR: Metric = {
+  title: "安静時心拍（低いほど良い）",
+  ariaLabel: "安静時心拍の推移グラフ",
+  unit: "bpm",
+  adverse: "above",
+  step: 5,
+};
 
-/** "44–48" — the band as the chart header states it. */
-function bandText(band: Band | null): string | null {
-  return band == null
-    ? null
-    : `${formatNumber(band.lo, 0)}–${formatNumber(band.hi, 0)}`;
-}
+const HRV: Metric = {
+  title: "夜間HRV（高いほど良い）",
+  ariaLabel: "夜間HRVの推移グラフ",
+  unit: "ms",
+  adverse: "below",
+  step: 10,
+};
 
 /**
- * Is this reading on the bad side of the band? RHR is judged above it and HRV
- * below it, so the same helper serves both by taking the adverse direction.
- */
-function isAdverse(
-  value: number | null,
-  band: Band | null,
-  adverse: "above" | "below",
-): boolean {
-  if (value == null || band == null) {
-    return false;
-  }
-  return adverse === "above" ? value > band.hi : value < band.lo;
-}
-
-/**
- * One metric's panel: the line, the baseline band behind it, and the adverse
- * points repainted in the 注意 hue so an out-of-band night is visible without
- * reading the axis.
+ * One metric's panel: every night a dot, the seven-day mean a line, the
+ * personal band behind both. One night swings more than the body changes, so
+ * a line through the nights drew mostly noise; the mean carries the trend and
+ * the dots keep the nights it came from.
  */
 function panelOption(
-  name: string,
-  unit: string,
-  color: string,
-  values: (number | null)[],
-  dates: string[],
+  metric: Metric,
+  readings: Reading[],
   band: Band | null,
-  adverse: "above" | "below",
+  judged: JudgedMorning | null,
 ): EChartsOption {
+  const means = rollingMean(readings);
+  const measured = readings.filter((r) => r.value != null);
+  const latest = measured[measured.length - 1]?.date;
+  const extent = [
+    ...measured.map((r) => r.value as number),
+    ...(band != null ? [band.lo, band.hi] : []),
+  ];
+  const { step, unit } = metric;
+
   return {
     ...BASE_CHART_OPTION,
-    grid: { left: 48, right: 12, top: 24, bottom: 24 },
+    grid: { left: 40, right: 8, top: 12, bottom: 24 },
     tooltip: {
-      trigger: "axis" as const,
-      formatter: axisTooltipFormatter({ [name]: 0 }),
+      trigger: "axis",
+      formatter: (params: TopLevelFormatterParams) => {
+        const first = (Array.isArray(params) ? params : [params])[0] as {
+          value?: unknown;
+        };
+        const time = Array.isArray(first?.value) ? first.value[0] : null;
+        const index = readings.findIndex((r) => dayTime(r.date) === time);
+        if (index < 0) {
+          return "";
+        }
+        const mean = means[index];
+        return [
+          formatDateLabel(readings[index].date),
+          `${DAILY_SERIES} ${formatNumber(readings[index].value, 0)}${unit}`,
+          ...(mean != null
+            ? [`${MEAN_SERIES} ${formatNumber(mean, 1)}${unit}`]
+            : []),
+        ].join("<br/>");
+      },
     },
-    xAxis: { type: "category" as const, data: dates, ...X_AXIS_STYLE },
+    xAxis: dateAxis(
+      readings[0].date,
+      readings[readings.length - 1].date,
+      "week",
+    ),
     yAxis: {
-      type: "value" as const,
-      name: unit,
-      nameTextStyle: { color },
-      scale: true,
+      type: "value",
+      min: Math.floor(Math.min(...extent) / step) * step,
+      max: Math.ceil(Math.max(...extent) / step) * step,
+      interval: step,
       ...AXIS_STYLE,
     },
     series: [
       {
-        name,
-        type: "line" as const,
-        smooth: true,
-        connectNulls: false,
-        symbolSize: 5,
-        itemStyle: { color },
-        lineStyle: { color },
-        data: values.map((value) =>
-          isAdverse(value, band, adverse)
-            ? { value, itemStyle: { color: THRESHOLD_LINE.warn } }
-            : value,
-        ),
-        // The band is the reading's context: inside it the night was ordinary.
-        markArea:
-          band == null
-            ? undefined
-            : {
-                silent: true,
-                data: [
-                  [
-                    { yAxis: band.lo, itemStyle: { color: BASELINE_BAND_COLOR } },
-                    { yAxis: band.hi },
-                  ],
-                ],
-              },
+        name: MEAN_SERIES,
+        type: "line",
+        symbol: "none",
+        itemStyle: { color: INK_COLOR },
+        lineStyle: { color: INK_COLOR, width: 2 },
+        data: readings.map((r, index) => [dayTime(r.date), means[index]]),
+        ...(band != null && {
+          markArea: {
+            silent: true,
+            itemStyle: { color: BASELINE_BAND_COLOR },
+            data: [[{ yAxis: band.lo }, { yAxis: band.hi }]],
+          },
+        }),
+      },
+      {
+        name: DAILY_SERIES,
+        type: "scatter",
+        data: measured.map((r) => ({
+          value: [dayTime(r.date), r.value as number],
+          symbolSize: r.date === latest ? 9 : 5,
+          itemStyle: {
+            opacity: 1,
+            color: isAdverseReading(r, band, metric.adverse, judged)
+              ? THRESHOLD_LINE.warn
+              : READING_DOT_COLOR,
+          },
+        })),
       },
     ],
   };
 }
 
+/** One panel under its own header, or nothing for a metric never measured. */
+function MetricPanel({
+  metric,
+  readings,
+  band,
+  judged,
+}: {
+  metric: Metric;
+  readings: Reading[];
+  band: Band | null;
+  judged: JudgedMorning | null;
+}) {
+  // Memoised so the chart option keeps its identity across renders: EChart
+  // re-initialises whenever `option` changes.
+  const measured = readings.filter((r) => r.value != null);
+  const option = useMemo(
+    () =>
+      readings.some((r) => r.value != null)
+        ? panelOption(metric, readings, band, judged)
+        : null,
+    [metric, readings, band, judged],
+  );
+  const latest = measured[measured.length - 1];
+  if (option == null || latest == null) {
+    return null;
+  }
+  return (
+    <div className="flex flex-col gap-1">
+      <ChartHeader
+        title={metric.title}
+        status={`${morningOf(latest.date)} ${formatNumber(latest.value, 0)}${metric.unit}`}
+        statusTone={
+          isAdverseReading(latest, band, metric.adverse, judged)
+            ? "warn"
+            : "muted"
+        }
+      />
+      <EChart
+        option={option}
+        ariaLabel={metric.ariaLabel}
+        height={PANEL_HEIGHT}
+      />
+    </div>
+  );
+}
+
 /**
- * 回復トレンド: resting heart rate and overnight HRV, one single-axis panel
- * each.
+ * 回復の推移: resting heart rate and overnight HRV, one single-axis panel each.
  *
  * The two metrics are read in opposite directions (low RHR = good, high HRV =
  * good), so overlaying them on a dual axis made every crossing meaningless
- * (#691). Each panel now carries its own `ChartHeader` instead of a legend:
- * a single series needs no colour key, it needs to know what band it is being
- * judged against and whether it is currently outside it.
+ * (#691). The section also says what the z-score bars of 個人基準との差 said —
+ * which reading is out of the personal band this morning — because the band is
+ * already drawn here (#1768).
  */
 export default function RecoveryPanel({ data, baseline }: RecoveryPanelProps) {
-  const { rhr, hrv, series } = data;
-
-  // Memoised so the chart options keep their identity across renders: EChart
-  // re-initialises whenever `option` changes.
+  const { series } = data;
   const rhrBand = useMemo(() => bandOf(baseline?.rhr), [baseline?.rhr]);
   const hrvBand = useMemo(() => bandOf(baseline?.hrv), [baseline?.hrv]);
-
-  const dates = useMemo(() => series.map((point) => point.date), [series]);
-
-  const rhrOption = useMemo(
-    () =>
-      panelOption(
-        RHR_SERIES,
-        "bpm",
-        // Single-series charts draw their primary in ink (chartTheme). RHR
-        // used to take METRIC_COLORS.heart_rate, and the 注意 dots marking an
-        // out-of-band night were nearly invisible on that red line (#1189).
-        INK_COLOR,
-        series.map((point) => point.resting_hr),
-        dates,
-        rhrBand,
-        "above",
-      ),
-    [dates, series, rhrBand],
+  const rhrJudged = useMemo(() => judgedMorning(baseline, "rhr"), [baseline]);
+  const hrvJudged = useMemo(() => judgedMorning(baseline, "hrv"), [baseline]);
+  const rhr = useMemo(
+    () => series.map((p) => ({ date: p.date, value: p.resting_hr })),
+    [series],
+  );
+  const hrv = useMemo(
+    () => series.map((p) => ({ date: p.date, value: p.hrv_overnight_ms })),
+    [series],
   );
 
-  const hrvOption = useMemo(
-    () =>
-      panelOption(
-        HRV_SERIES,
-        "ms",
-        METRIC_COLORS.hrv,
-        series.map((point) => point.hrv_overnight_ms),
-        dates,
-        hrvBand,
-        "below",
-      ),
-    [dates, series, hrvBand],
-  );
-
-  const rhrOutside = series.filter((point) =>
-    isAdverse(point.resting_hr, rhrBand, "above"),
-  ).length;
-  const hrvOutside = series.filter((point) =>
-    isAdverse(point.hrv_overnight_ms, hrvBand, "below"),
-  ).length;
-
-  const window = `${data.weeks}週`;
-
-  if (series.length === 0) {
+  if (![...rhr, ...hrv].some((r) => r.value != null)) {
     return (
       <p className="text-[15px] leading-[1.7] text-ink-muted">
         回復データ (RHR / HRV) の記録がありません
@@ -195,50 +237,84 @@ export default function RecoveryPanel({ data, baseline }: RecoveryPanelProps) {
     );
   }
 
+  const daysOutside = (
+    readings: Reading[],
+    band: Band | null,
+    adverse: "above" | "below",
+    judged: JudgedMorning | null,
+  ) =>
+    readings.filter((r) => isAdverseReading(r, band, adverse, judged)).length;
+  const counts = [
+    ...(rhrBand != null
+      ? [
+          {
+            text: "安静時心拍が高い日が",
+            days: daysOutside(rhr, rhrBand, "above", rhrJudged),
+          },
+        ]
+      : []),
+    ...(hrvBand != null
+      ? [
+          {
+            text: "HRVが低い日が",
+            days: daysOutside(hrv, hrvBand, "below", hrvJudged),
+          },
+        ]
+      : []),
+  ];
+  const hasBand = counts.length > 0;
+  const note = bandNote(baseline);
+
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-1">
-        <ChartHeader
-          title="安静時心拍"
-          note={[window, bandText(rhrBand) && `基準帯 ${bandText(rhrBand)}bpm`]
-            .filter(Boolean)
-            .join(" · ")}
-          status={
-            rhrOutside > 0
-              ? `${rhrOutside}日 基準超`
-              : rhr.rhr_trend != null
-                ? RHR_TREND_LABELS[rhr.rhr_trend]
-                : undefined
-          }
-          statusTone={rhrOutside > 0 ? "warn" : "muted"}
-        />
-        <EChart
-          option={rhrOption}
-          ariaLabel="安静時心拍の推移グラフ"
-          height={PANEL_HEIGHT}
-        />
-      </div>
-      <div className="flex flex-col gap-1">
-        <ChartHeader
-          title="夜間HRV"
-          note={[window, bandText(hrvBand) && `基準帯 ${bandText(hrvBand)}ms`]
-            .filter(Boolean)
-            .join(" · ")}
-          status={
-            hrvOutside > 0
-              ? `${hrvOutside}日 基準割れ`
-              : hrv.status != null
-                ? HRV_STATUS_LABELS[hrv.status]
-                : undefined
-          }
-          statusTone={hrvOutside > 0 || hrv.under_recovery ? "warn" : "muted"}
-        />
-        <EChart
-          option={hrvOption}
-          ariaLabel="夜間HRVの推移グラフ"
-          height={PANEL_HEIGHT}
-        />
-      </div>
+    <div className="flex flex-col gap-4">
+      {hasBand && (
+        <p className="text-[15px] leading-[1.7] text-ink-soft">
+          {morningSentence(baseline)}
+          {data.weeks}週間では、
+          {counts.map(({ text, days }, index) => (
+            <span key={text}>
+              {index > 0 && "、"}
+              {text} <strong className="text-ink">{days}日</strong>
+            </span>
+          ))}{" "}
+          ありました。
+        </p>
+      )}
+      <ChartKey
+        items={[
+          { mark: "dot", color: READING_DOT_COLOR, label: DAILY_SERIES },
+          ...(hasBand
+            ? ([
+                {
+                  mark: "dot",
+                  color: THRESHOLD_LINE.warn,
+                  label: "基準の外（悪い側）",
+                },
+              ] as const)
+            : []),
+          { mark: "line", color: INK_COLOR, label: MEAN_SERIES },
+          ...(hasBand
+            ? ([
+                { mark: "band", color: BASELINE_BAND_COLOR, label: "基準の範囲" },
+              ] as const)
+            : []),
+        ]}
+      />
+      <MetricPanel
+        metric={RHR}
+        readings={rhr}
+        band={rhrBand}
+        judged={rhrJudged}
+      />
+      <MetricPanel
+        metric={HRV}
+        readings={hrv}
+        band={hrvBand}
+        judged={hrvJudged}
+      />
+      {note !== "" && (
+        <p className="text-[13px] leading-[1.6] text-ink-muted">{note}</p>
+      )}
     </div>
   );
 }

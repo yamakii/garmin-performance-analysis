@@ -15,8 +15,8 @@ interface FormAnomalyFlagsCardProps {
  * coach's leading recommendation and links to the run itself, because the next
  * question after "何かあった?" is always "どの走りで?".
  *
- * The scan window and the scanned count belong to the section heading, not
- * here: they qualify the whole block, including the empty case.
+ * With flags, the scan window and the scanned count belong to the section
+ * heading; without any, the block is one line and carries them itself.
  */
 export default function FormAnomalyFlagsCard({
   data,
@@ -24,7 +24,9 @@ export default function FormAnomalyFlagsCard({
   if (data.flags.length === 0) {
     return (
       <p className="text-[15px] leading-[1.7] text-ink-muted">
-        直近のランでフォームの異常は検出されていません。
+        直近{data.weeks}週の{data.scanned}本
+        {data.limited ? "（上限により一部）" : ""}
+        に、気になるフォームの変化はありません。
       </p>
     );
   }
