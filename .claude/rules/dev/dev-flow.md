@@ -91,9 +91,7 @@ paths:
   PC のセッション（Projects ではスレッドからオーナーの PC へ Remote Control）に回すよう頼む。PC 側が関係する
   ケースを選んで `--only` で回し、ケース id・結果（落ちたものの `--reps 2` を含む）を PR に追記する。結果が
   載るまで auto-merge を有効にせず、マージもしない
-- **リソース**: `ci-check.sh` は約 2 GB を使い、コンテナが 16 GiB 未満なら flock で直列化して待つ。この待ちは外さない。
-  `can't start new thread` は cgroup `pids.max` に当たった環境の揺らぎで、差分と無関係なテストが落ちる。`ci-guard` を正とし、
-  手元で切り分けるならそのテストだけ `-n 0` で回す
+- **リソース**: `ci-check.sh` は約 2 GB を使い、コンテナが 16 GiB 未満なら flock で直列化して待つ。この待ちは外さない
 
 ## 4. マージしてよい条件
 
