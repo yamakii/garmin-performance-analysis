@@ -57,7 +57,7 @@ paths:
 - **workflow スクリプト**: `Workflow(name=...)` もセッション開始時の版を走らせる（#1093）。途中で新版を走らせるなら
   `Workflow({scriptPath: "<checkout>/.claude/workflows/<name>.js", args})`。返り値の `promptPreview` で版を確かめる
 - **LLM が読む文章**（契約・agent・skills・rules）を変えたら `coach-incident-protocol.md` の評価に回す。既定は
-  関係する 2〜3 件を 1 回ずつ（同 §3）。20 実行は確認なしで回せる上限で、目標ではない（オーナー決定 2026-12-19、12-20）
+  関係する 2〜3 件を 1 回ずつ（同 §3）。20 実行は確認なしで回せる上限で、全件はオーナーに聞く（オーナー決定 2026-12-19、12-20）
 - **リソース**: `ci-check.sh` は約 2 GB を使い、コンテナが 16 GiB 未満なら flock で直列化して待つ。この待ちは外さない。
   `can't start new thread` は cgroup `pids.max` に当たった環境の揺らぎで、差分と無関係なテストが落ちる。`ci-guard` を正とし、
   手元で切り分けるならそのテストだけ `-n 0` で回す

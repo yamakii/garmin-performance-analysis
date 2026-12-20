@@ -159,7 +159,7 @@ never calls a `mcp__garmin-db__*` tool is recorded as `failure_class: "harness"`
 
 **This spends Max usage (Claude Code login).** Every case is one headless session plus
 one judge call. The default is the 2-3 cases the change should affect, once each (`--only`), and a second
-run only for a case that failed. 20 runs (cases × reps) is the ceiling without asking (owner decision
+run only for a case that failed (`--only <id> --reps 2`; the first run is reused). 20 runs (cases × reps) is the ceiling without asking (owner decision
 2026-12-19), not a target; ask the athlete before a full run. The first run after any harness
 change must be started by a human with `--approve-harness`. The harness covers this
 runner plus `_state.json` → `harness_paths`, which include `cases.local.json`.

@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Epic #1544 indicators, computed from what already exists (no model calls, no
 // new store):
-//   - the incident log = the eval cases (coach-incident-protocol.md puts every
-//     incident there), read through the optional fields logged / source /
+//   - the recorded incidents = the current eval cases (capped, so not every
+//     incident; dropping a case lowers past weeks too), read through logged / source /
 //     triage / recurs_of (cases.schema.json);
 //   - eval regressions = cases that passed in an earlier variant and fail in the
 //     latest one (results.jsonl);
