@@ -109,8 +109,9 @@ Where the right answer differs between similar runs, add both as a contrastive p
 
 ## Incident log and indicators (Epic #1544)
 
-Every coach incident becomes a case (`.claude/rules/dev/coach-incident-protocol.md`), so the cases are
-also the incident log. The fields `logged`, `source` (`owner` | `self` | `eval`), `triage`
+Only an incident that would hurt if it came back becomes a case, and the set is capped at 15: at the cap, a
+new case replaces one that has done its job (`.claude/rules/dev/coach-incident-protocol.md` §1). The counts
+below therefore cover the recorded cases, not every incident. The fields `logged`, `source` (`owner` | `self` | `eval`), `triage`
 (`code` | `principle` | `missing_principle` | `variance`), `surface` and the optional `recurs_of` (an
 earlier case id) are never sent to a model. A new case must carry `logged`, `source`, `triage` and
 `surface`; the runner refuses a case without them. Only a case recorded before the incident log may set
@@ -157,8 +158,9 @@ this setting it starts with no garmin-db tools and writes nothing (#1532). A run
 never calls a `mcp__garmin-db__*` tool is recorded as `failure_class: "harness"` and is not graded.
 
 **This spends Max usage (Claude Code login).** Every case is one headless session plus
-one judge call. One evaluation may use up to 20 runs (cases × reps) without asking
-(owner decision 2026-12-19); ask the athlete before anything larger, such as a full run. The first run after any harness
+one judge call. The default is the 2-3 cases the change should affect, once each (`--only`), and a second
+run only for a case that failed. 20 runs (cases × reps) is the ceiling without asking (owner decision
+2026-12-19), not a target; ask the athlete before a full run. The first run after any harness
 change must be started by a human with `--approve-harness`. The harness covers this
 runner plus `_state.json` → `harness_paths`, which include `cases.local.json`.
 Because of that, the approved sha differs per checkout and is recorded in the gitignored
@@ -192,8 +194,8 @@ coordinator) with a request that names everything the run needs:
 
 - the PR or branch to check out, and the text it changes (contract, agent, skill or rule);
 - the case kind (`run_note` or `conversation`, per `coach-incident-protocol.md` §3) and the case ids,
-  starting with the paired cases and the ones that failed last time;
-- the run count, at most 20 without asking (`--reps 2` only for the cases whose result decides);
+  normally the 2-3 the change should affect;
+- the run count, normally one per case plus a second for a case that failed;
 - the variant name, always `v<N>` (the next free number; `baseline` for the unchanged text), because
   `compare.mjs` and `indicators.mjs` only read `baseline` and `v<N>` directories;
 - what to send back: `compare.mjs` output, per-case pass/fail with the judge's one-line reason, and
