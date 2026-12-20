@@ -86,6 +86,10 @@ nit は直してもよいが、直すと CI が回り直すことを踏まえて
 
 ### Step 2-PR: Merge (merge commit — reason in `.claude/rules/dev/git.md` §1)
 
+Auto-merge is the default (`dev-flow.md` §4): once the review fixes are pushed, enable it without asking
+(desktop app: `mcp__ccd_pr__set_auto_merge` with `merge_method="merge"`). When it cannot be enabled because
+CI has already finished, or the tool is not available, check that every check passed and merge directly:
+
 ```bash
 gh api -X PUT repos/yamakii/garmin-performance-analysis/pulls/{PR_NUMBER}/merge -f merge_method=merge --jq '.merged,.sha'
 ```
