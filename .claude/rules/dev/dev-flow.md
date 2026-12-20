@@ -21,9 +21,12 @@ paths:
 2. **計画の重さ**: 公開 interface（MCP ToolDef の追加・引数、モジュールをまたぐシグネチャ）、DB スキーマ・migration・
    ingest 時の導出、analyst 定義・`.claude/workflows/`・`.claude/hooks/` の挙動、新しい依存、選択がオーナーの判断に
    属するもの、のどれかに当たれば plan mode でオーナーの承認を取る。それ以外は短い計画を示して進む
-3. **場所**: Projects ではスレッドが 1 Issue を受け持ち、ブランチを切って PR まで進める。並列は調整役が
-   「同じファイルを触らない 3 本まで」で割り振る。ローカルの対話セッションは `git worktree add`、背景ジョブは
-   `EnterWorktree`（`git.md` §2。worktree 内のコマンドの書き方は `worktree-commands.md`）
+3. **場所と並列**: Projects ではスレッドが 1 Issue を受け持ち、自分のブランチを切って PR まで進める。その PR が
+   マージされたらスレッドの実装は終わりで、次の Issue を同じスレッド・同じブランチで続けない。依頼が独立した
+   複数の Issue に分かれるときは、スレッドが順番に片付けず、Issue に切って（`/decompose`）調整役に返す。調整役は
+   同じファイルを触らない 3 本までを別々のスレッドで並べ、触るファイルが重なるものは前の PR のマージを待って
+   始める（12/19 の PR #1760〜#1777 のうち 9 本が 1 スレッド 1 ブランチで直列に作られた反省）。ローカルの対話セッションは
+   `git worktree add`、背景ジョブは `EnterWorktree`（`git.md` §2。worktree 内のコマンドの書き方は `worktree-commands.md`）
 4. **テストから書く**（§2）
 5. **done**: `bash scripts/check.sh` が通り、受け入れテストが緑。Web の見た目や MCP の返す形が変わるなら `/verify`
    の結果（スクリーンショットか出力）を PR の `## Verification` に貼る。`packages/` を変えたら、全体の
@@ -31,6 +34,9 @@ paths:
    失敗なら差し戻す（3 回で打ち切り）。クラウドでは CI が同じことをする
 6. **PR とマージ**: `/ship-pr` が commit → push → PR（本文に `Closes #N` と `## Verification`）→ reviewer agent →
    確かめた指摘の修正 → CI 待ち → マージを受け持つ。マージしてよいかは §4
+7. **オーナーの確認は 1 件ずつ**: オーナーが読む・決めるもの（2. の計画、§2 の受け入れテスト、§3 の全件評価）は、
+   それだけで 1 つの確認として出し、進捗報告や他の依頼にまとめない。何を（URL）見て何を決めればよいかを書く。
+   返事が来るまでその Issue の先へは進まない（他の Issue は進めてよい）。返事が無いまま実装・マージしない
 
 ## 2. テストから書く
 
@@ -56,8 +62,16 @@ paths:
   adverse なシグナルか off-plan の軸か `policy.verdict == "concern"` に乗る）は警告。終わるまで同じ定義へ変更を重ねない
 - **workflow スクリプト**: `Workflow(name=...)` もセッション開始時の版を走らせる（#1093）。途中で新版を走らせるなら
   `Workflow({scriptPath: "<checkout>/.claude/workflows/<name>.js", args})`。返り値の `promptPreview` で版を確かめる
-- **LLM が読む文章**（契約・agent・skills・rules）を変えたら `coach-incident-protocol.md` の評価に回す。既定は
-  関係する 2〜3 件を 1 回ずつ（同 §3）。20 実行は確認なしで回せる上限で、全件はオーナーに聞く（オーナー決定 2026-12-19、12-20）
+- **コーチが読む文章**（`contracts.py` の契約、`.claude/agents/`、コーチ系 skills = `plugins/manifest.json` の
+  `plugins` に載るもの、コーチの会話で読まれる rules、memory）を変えたら、`coach-incident-protocol.md` §3 の評価を
+  通してからマージする。既定は関係する 2〜3 件を 1 回ずつ。20 実行は確認なしで回せる上限で、全件はオーナーに聞く
+  （オーナー決定 2026-12-19、12-20）。開発の手順だけの文章（`.claude/rules/dev/`、`not_distributed` の skills、
+  `CLAUDE.md` の Changing the code）は対象外で、`## Verification` にそう書く
+- **評価は PC で回す**: 評価ケース（`cases.local.json`）は git 管理外で PC にしか無い。クラウドのスレッドは PR を
+  作ったら `## Verification` に「評価: 未了（PC）」と、変えた文章と効くはずの面（`run_note` か skill 名）を書き、
+  PC のセッション（Projects ではスレッドからオーナーの PC へ Remote Control）に回すよう頼む。PC 側が関係する
+  ケースを選んで `--only` で回し、ケース id・結果（落ちたものの `--reps 2` を含む）を PR に追記する。結果が
+  載るまで auto-merge を有効にせず、マージもしない
 - **リソース**: `ci-check.sh` は約 2 GB を使い、コンテナが 16 GiB 未満なら flock で直列化して待つ。この待ちは外さない。
   `can't start new thread` は cgroup `pids.max` に当たった環境の揺らぎで、差分と無関係なテストが落ちる。`ci-guard` を正とし、
   手元で切り分けるならそのテストだけ `-n 0` で回す
@@ -71,7 +85,8 @@ paths:
   オーナーがラベルを付けて auto-merge を有効にするので、セッションは PR の URL を伝えて次へ進む。Claude は
   オーナーのトークンで動くので、ラベルを付けない（付けるとオーナーの承認と区別できない）
 - 条件を満たす PR は PR ごとの確認なしにマージしてよい（恒久承認 #886。マージのみで、main への直接 push や
-  force push は含まない）。検証の失敗、CI の失敗、コンフリクト、Issue の `## Merge gate` が未達のときはマージせず、
+  force push は含まない）。検証の失敗、CI の失敗、コンフリクト、Issue の `## Merge gate` が未達、§3 の評価が要るのに結果が PR に無い、
+  §1.7 のオーナーの確認が済んでいない、のどれかに当たるときはマージせず、
   PR の URL と理由を報告する
 - **自動マージを既定にする**（オーナーの恒久依頼 2026-12-20）: レビューと指摘の修正まで終えて push したら、PR ごとに
   聞かずに merge commit の auto-merge を有効にする。CI が済んでいて有効にできないときは、全チェックの合格を見て

@@ -12,7 +12,8 @@ paths:
 # Workflow Orchestration
 
 ## Plan-First / Implementation
-- 流れ・計画の重さ・確かめ方・マージ条件は `dev-flow.md` だけに書く。他所に再掲しない
+- 流れ・計画の重さ・確かめ方・マージ条件は `dev-flow.md` だけに書く。他所（skills、Projects の指示、memory）には
+  再掲せず参照だけにする。オーナーの決定もここへの PR で入れる（写しが #1782 の変更からずれた反省）
 - 計画（plan mode で承認を取るもの）には検証手順（どう確かめるか）も含める
 - 全変更で Worktree（またはブランチ）→ PR が必須。docs/rules だけの変更で省略できるのは Issue だけ（`dev-reference.md` §1）
 
