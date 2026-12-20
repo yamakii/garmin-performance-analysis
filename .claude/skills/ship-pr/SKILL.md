@@ -58,7 +58,7 @@ check-runs は head commit の CI チェックを返す。required check `ci-gua
 マージ条件は `dev-flow.md` §4:
 - `ci-guard` の conclusion が success でなければマージしない（`web-*` の `skipped` は正常）
 - checks が failing → report to user and stop (do not merge)
-- `ci-guard` が見ない止め条件（§3 の評価結果が PR に無い、§1.7 のオーナー確認が済んでいない など、§4 の「マージせず」）に当たるなら、マージも auto-merge の有効化もしない
+- `ci-guard` が見ない止め条件（下書き PR、§3 の評価結果が PR に無い、§1.7 のオーナー確認が済んでいない など、`dev-flow.md` §1.1 と §4）に当たるなら、マージも auto-merge の有効化もしない
 
 ### Step 1.5-PR: 新鮮なレビュアー（#1707）
 
