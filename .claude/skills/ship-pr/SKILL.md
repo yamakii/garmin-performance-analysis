@@ -58,6 +58,7 @@ check-runs は head commit の CI チェックを返す。required check `ci-gua
 マージ条件は `dev-flow.md` §4:
 - `ci-guard` の conclusion が success でなければマージしない（`web-*` の `skipped` は正常）
 - checks が failing → report to user and stop (do not merge)
+- `ci-guard` が見ない止め条件（§3 の評価結果が PR に無い、§1.7 のオーナー確認が済んでいない など、§4 の「マージせず」）に当たるなら、マージも auto-merge の有効化もしない
 
 ### Step 1.5-PR: 新鮮なレビュアー（#1707）
 
@@ -86,7 +87,8 @@ nit は直してもよいが、直すと CI が回り直すことを踏まえて
 
 ### Step 2-PR: Merge (merge commit — reason in `.claude/rules/dev/git.md` §1)
 
-Auto-merge is the default (`dev-flow.md` §4): once the review fixes are pushed, enable it without asking
+Auto-merge is the default (`dev-flow.md` §4): once the review fixes are pushed and none of the Step 1 stop
+conditions applies, enable it without asking
 (desktop app: `mcp__ccd_pr__set_auto_merge` with `merge_method="merge"`). When it cannot be enabled because
 CI has already finished, or the tool is not available, check that every check passed and merge directly:
 

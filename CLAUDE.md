@@ -35,7 +35,9 @@ Reading the athlete's intent: `.claude/rules/intent-disambiguation.md`.
 ## Changing the code
 
 Workflow: one Issue = one thread (or session) = one PR, tests first (`dev-flow.md`). A
-`design-approved` Issue is itself the plan. Changes only to
+`design-approved` Issue is itself the plan. `dev-flow.md` is the only copy of the flow, the checks
+and the merge conditions: Projects instructions and memory point to it rather than restate it, and
+an owner decision about the flow lands as a PR there. Changes only to
 `.claude/rules/`, `.claude/skills/`, `docs/` or `CLAUDE.md` need no Issue (the PR body records them)
 but still go through a worktree and a PR, because `main` takes changes only through PRs.
 
