@@ -6,13 +6,11 @@ Consolidated reference for all analysis rules.
 
 - **MCP tools only**: `mcp__garmin-db__*` を使う。`.duckdb` への直接アクセスはしない。SQL は `query_db`（行をその場で返す。会話中の確かめ）か `export`（ファイル。Python での統計分析: PLAN → EXPORT → CODE → RESULT → INTERPRET）に書く。テーブルの場所は `get_db_catalog`
 - **Token optimization**: `statistics_only=True` 優先。`get_splits_comprehensive()` で12フィールド一括取得
-- **数値は当該テーブルから**: VO2max / LTHR / 体重 / HR ゾーン境界などの数値は、`athlete_profile.focus_notes` 等のプロフィール散文ではなく該当ツール（`get_vo2_max_data`、`get_lactate_threshold_data`、`get_body_composition_trend`、`get_heart_rate_zones_detail`）から取る。プロフィール記述は執筆時点のスナップショットで陳腐化する
 
 ## 2. Agent Rules
 
 `/analyze-activity` が生成するセクションは **`run_note` の1つだけ**（run-note-analyst が担当）。数値・範囲判定・処方判定・シーン抽出は `get_run_report` が決定論的に算出済みで、run_note はそこに乗る散文（意味づけ・因果・流れ・重みづけ・次の一歩・再発と問い）のみを書く。共通ルール:
 
-- **HR zones**: Garmin native zones のみ (計算式禁止)
 - **文体**: 自然な日本語（体言止め回避）、コーチ的トーン、具体的数値。ポイントごとに所見と根拠だけを簡潔に書く
 
 - **Grounding**: run_note の主張には REPORT 上の evidence キーを必ず付け、課題にできる条件は契約（`get_analysis_contract("run_note")`）とマージゲートに従う。範囲内・有利側のブレを弱点にしない
@@ -52,8 +50,6 @@ Consolidated reference for all analysis rules.
 
 - run_note は契約の `next_challenge` を1つ書く（この制約は run_note だけのもの）。会話の締めを「次へ持ち越す1点」の型にしない。次のセッションの中身（距離・ペース・心拍帯）は週の処方と `/daily-checkin` が決めるので、1本のランからは名指ししない
 - 数値は処方の値の引用だけ（心拍上限はガード表現）。処方に無い帯やペースを作らない
-- 一般的助言禁止（「もっと練習しましょう」→ このランの所見に根ざした具体的な行動にする）
-- **提案は維持目標であり今回の合否ではない**。目的を達したランには「成功条件」「失敗」の表現を使わず、「維持目標」「改善余地」として示す
 ## 4. Data Safety
 
 - **data/ と result/ は git 未管理 — 削除したら復元不可能**
