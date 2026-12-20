@@ -31,7 +31,7 @@ GitHub の issue / PR / merge / CI 結果 / alert はすべて `gh api`（REST�
 - 待つのは `bash scripts/wait-for-ci.sh <PR> --timeout 900` の 1 コマンド。exit 3（token 無し等）のときだけ
   `commits/<sha>/check-runs` を間隔を空けて数回取る
 - サブエージェント / Workflow の中ではフォアグラウンドで 1 回実行する（Bash の timeout を 960000 ms 以上に）。
-  `run_in_background` にして `kill -0` などで見張ると `Bash(kill:*)` の ask ルールで止まる（#993）
+  `run_in_background` にして `kill -0` などで見張ると PC の `.claude/settings.local.json` の deny（`Bash(kill:*)`）で止まる（#993。2026-12 に確認、#1730）
 
 ## 例外: CI ログ本文は GitHub MCP（ローカルのみ）
 

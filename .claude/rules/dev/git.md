@@ -43,15 +43,6 @@ worktree セッションのハーネスは、その worktree の外を指す git
 
 ## 3. 読み出しの予算
 
-| 用途 | こう取る | 取らない |
-|------|---------|---------|
-| 履歴 | `git log --oneline -n 10`、範囲は `git log --oneline A..B` | 件数上限なしの `git log` / `-p` |
-| 差分の当たり | `git diff --shortstat A...B`、`git diff --stat A...B \| tail -n 20` | いきなり全体 `git diff` |
-| 差分の中身 | `git diff A...B -- <file>`（ファイル単位） | 複数ファイルを一括 |
-| 過去版のファイル | `git show <ref>:<path> \| sed -n 'a,bp'`、現行版なら Read | `git show <ref>:<path>` 全文 |
-| commit の概要 | `git show --stat --oneline <sha>` | `git show <sha>`（patch 全文） |
-| 状態 | `git status --short` | `git status` |
-| 同期・書き込み | `fetch` / `merge` / `checkout` / `push` に `-q`、`merge` に `--no-stat` | 進捗・diffstat・ref 一覧の垂れ流し |
-
-PR の差分レビューはローカル diff より `gh api repos/yamakii/garmin-performance-analysis/pulls/N/files --jq '.[].filename'` でファイル一覧 → 必要な
-ファイルだけ diff を見る。
+`log` は件数を、`diff` / `show` はファイルを絞り、当たりは `--stat` / `--shortstat` で付ける。PR の差分は
+`gh api repos/yamakii/garmin-performance-analysis/pulls/N/files --jq '.[].filename'` で一覧してから要るファイルだけ見る。
+細かい表は外した（2026-12 の確認で、表があってもなくても git 出力は変わらなかった。#1730）
