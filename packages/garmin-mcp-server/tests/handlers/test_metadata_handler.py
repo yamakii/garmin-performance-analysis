@@ -88,7 +88,10 @@ class TestGetActivityByDate:
         assert data["gear_label"] == "Nike Vaporfly (v15)"
 
     @pytest.mark.asyncio
-    async def test_no_results(self, mock_db_reader: MagicMock) -> None:
+    async def test_activity_by_date_no_run_is_not_an_error(
+        self, mock_db_reader: MagicMock
+    ) -> None:
+        """A rest day is a normal answer: an empty list, not an error."""
         mock_db_reader.db_path = "/fake/path.duckdb"
 
         mock_conn = MagicMock()
@@ -103,9 +106,11 @@ class TestGetActivityByDate:
             )
 
         data = json.loads(result[0].text)
-        assert data["success"] is False
-        assert "No activities found" in data["error"]
+        assert "error" not in data
+        assert data["success"] is True
         assert data["activities"] == []
+        assert "2025-01-01" in data["note"]
+        assert "ingest_activity" in data["note"]
 
     @pytest.mark.asyncio
     async def test_multiple_results(self, mock_db_reader: MagicMock) -> None:
@@ -144,8 +149,9 @@ class TestGetActivityByDate:
             )
 
         data = json.loads(result[0].text)
-        assert data["success"] is False
-        assert "Multiple activities" in data["error"]
+        assert "error" not in data
+        assert data["success"] is True
+        assert "activity_id" not in data
         assert len(data["activities"]) == 2
         assert data["activities"][0]["activity_id"] == 11111
         assert data["activities"][1]["activity_id"] == 22222
@@ -154,7 +160,7 @@ class TestGetActivityByDate:
     async def test_activity_by_date_multiple_runs_message(
         self, mock_db_reader: MagicMock
     ) -> None:
-        """The tool takes no activity_id, so the error must not ask for one."""
+        """The tool takes no activity_id, so the note must not ask for one."""
         mock_db_reader.db_path = "/fake/path.duckdb"
 
         mock_conn = MagicMock()
@@ -170,9 +176,9 @@ class TestGetActivityByDate:
                 mock_db_reader, "get_activity_by_date", {"date": "2025-10-15"}
             )
 
-        error = json.loads(result[0].text)["error"]
-        assert "activity_id" not in error
-        assert "activities" in error
+        note = json.loads(result[0].text)["note"]
+        assert "activity_id" not in note
+        assert "activities" in note
 
     @pytest.mark.asyncio
     async def test_multiple_results_include_gear(

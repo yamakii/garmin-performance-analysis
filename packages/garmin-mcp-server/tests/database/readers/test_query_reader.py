@@ -90,6 +90,29 @@ class TestRunInlineQuery:
         assert "get_db_catalog" in result["suggestion"]
         assert _activity_count(initialized_db_path) == 2
 
+    def test_run_inline_query_unknown_column_returns_table_columns(
+        self, initialized_db_path: Path
+    ) -> None:
+        """A guessed column name comes back with the real columns of each table used."""
+        result = QueryReader(str(initialized_db_path)).run_inline_query(
+            "SELECT s.average_heart_rate FROM splits s "
+            "JOIN activities a USING (activity_id)"
+        )
+        assert "average_heart_rate" in result["error"]
+        assert result["error_type"] == "BinderException"
+        assert set(result["table_columns"]) == {"splits", "activities"}
+        assert "heart_rate" in result["table_columns"]["splits"]
+        assert "activity_date" in result["table_columns"]["activities"]
+
+    def test_run_inline_query_syntax_error_has_no_table_columns(
+        self, initialized_db_path: Path
+    ) -> None:
+        result = QueryReader(str(initialized_db_path)).run_inline_query(
+            "DELETE FROM activities"
+        )
+        assert result["error_type"] == "ParserException"
+        assert "table_columns" not in result
+
     def test_run_inline_query_rejects_copy(
         self, initialized_db_path: Path, tmp_path: Path
     ) -> None:

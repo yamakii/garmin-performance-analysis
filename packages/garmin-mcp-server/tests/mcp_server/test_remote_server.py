@@ -49,6 +49,7 @@ class FakeWorker:
 
     def __init__(self) -> None:
         self.calls: list[tuple[str, str, dict[str, Any]]] = []
+        self.payload: dict[str, Any] | None = None
 
     async def rpc(
         self, op: str, tool: str = "", args: dict[str, Any] | None = None
@@ -63,7 +64,8 @@ class FakeWorker:
                 ],
             }
         if op == "call":
-            return {"ok": True, "data": {"tool": tool, "acwr": 1.1}}
+            data = self.payload or {"tool": tool, "acwr": 1.1}
+            return {"ok": True, "data": data}
         return {"ok": False, "error": "unexpected op"}
 
     def tool_calls(self) -> list[str]:
@@ -298,6 +300,42 @@ class TestRemoteTools:
         assert result.get("isError") in (False, None)
         assert json.loads(result["content"][0]["text"])["acwr"] == 1.1
         assert worker.tool_calls() == ["get_acwr"]
+
+    def test_remote_tool_error_sets_is_error_and_audits_type(
+        self,
+        client: TestClient,
+        worker: FakeWorker,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        """The client sees isError; the audit gets the error's type, not its text."""
+        worker.payload = {
+            "error": "no column secret_value",
+            "error_type": "BinderException",
+        }
+        sid = _session(client)
+        with caplog.at_level(logging.INFO, logger="garmin_mcp.remote.audit"):
+            r = _post(
+                client,
+                {
+                    "jsonrpc": "2.0",
+                    "id": 5,
+                    "method": "tools/call",
+                    "params": {"name": "get_acwr", "arguments": {}},
+                },
+                _token(),
+                session_id=sid,
+            )
+        result = _result(r)
+        assert result["isError"] is True
+        assert "secret_value" in result["content"][0]["text"]
+        message = next(
+            rec.getMessage()
+            for rec in caplog.records
+            if rec.name == "garmin_mcp.remote.audit"
+        )
+        assert json.loads(message)["outcome"] == "tool_error"
+        assert json.loads(message)["error_type"] == "BinderException"
+        assert "secret_value" not in message
 
 
 @pytest.mark.unit
