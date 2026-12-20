@@ -323,6 +323,20 @@ class TestCallTool:
         assert "boom" in _text(result)
 
     @pytest.mark.asyncio
+    async def test_call_tool_error_payload_sets_is_error(self) -> None:
+        """A tool that answers ``{"error": ...}`` is flagged, with its payload kept."""
+        worker = _mock_worker(
+            rpc_return={"ok": True, "data": {"error": "bad column", "suggestion": "x"}}
+        )
+        with patch.object(server, "worker", worker):
+            result = await call_tool(
+                _ctx(), CallToolRequestParams(name="query_db", arguments={"sql": "x"})
+            )
+
+        assert result.is_error is True
+        assert json.loads(_text(result)) == {"error": "bad column", "suggestion": "x"}
+
+    @pytest.mark.asyncio
     async def test_call_tool_none_arguments_defaults_to_empty(self) -> None:
         """``arguments=None`` is normalized to an empty dict (no TypeError)."""
         worker = _mock_worker(

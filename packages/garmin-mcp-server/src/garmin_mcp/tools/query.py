@@ -59,7 +59,8 @@ QUERY_TOOLS: list[ToolDef] = [
             "mid-conversation (comparable past runs, a metric over months, what "
             "a block or review said). Returns columns, rows (lists in column "
             "order), row_count, truncated (more rows existed than returned) and "
-            "note, or error with a suggestion. Dates come back as ISO strings; "
+            "note, or error with a suggestion (for a wrong column name, "
+            "table_columns lists the real ones). Dates come back as ISO strings; "
             "text cells over 400 chars are cut. No file access. Find tables and "
             "columns with get_db_catalog; use export for bulk analysis in Python."
         ),

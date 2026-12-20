@@ -132,6 +132,8 @@ async def call_tool(
     mcp 2.x turns handler exceptions into JSON-RPC errors instead of
     ``is_error`` results, so a failing dispatch is caught here and returned as
     ``CallToolResult(is_error=True)`` carrying an ``{"error": ...}`` payload.
+    A tool that answers with an ``error`` key is flagged the same way, payload
+    unchanged.
     """
     import time
 
@@ -142,7 +144,8 @@ async def call_tool(
         result = await _dispatch_tool(name, arguments, session=ctx.session)
         duration_ms = (time.monotonic() - start) * 1000
         log_ctx = _extract_log_context(arguments)
-        if _detect_tool_error(result):
+        tool_error = _detect_tool_error(result)
+        if tool_error:
             logger.warning(
                 "tool=%s %sduration_ms=%.1f status=tool_error",
                 name,
@@ -157,7 +160,7 @@ async def call_tool(
         if warning_count > 0:
             logger.info("tool=%s %swarning_count=%d", name, log_ctx, warning_count)
         content: list[ContentBlock] = list(result)
-        return CallToolResult(content=content)
+        return CallToolResult(content=content, is_error=tool_error)
     except Exception as e:
         duration_ms = (time.monotonic() - start) * 1000
         logger.error(
