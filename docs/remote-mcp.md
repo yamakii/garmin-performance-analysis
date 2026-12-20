@@ -41,7 +41,8 @@ cloud session (claude.ai/code, repo cloned from GitHub)
    `get_server_info` are not served.
 5. Missing configuration (including `GARMIN_DATA_DIR`) refuses to start.
 
-Each call writes one audit line (tool, argument **names**, outcome; never values):
+Each call writes one audit line (tool, argument **names**, outcome, `error_type` on a tool error; never
+values or error texts):
 `journalctl --user -u garmin-mcp-remote | grep garmin_mcp.remote.audit`.
 
 ## Exposed tools

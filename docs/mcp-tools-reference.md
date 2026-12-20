@@ -58,7 +58,7 @@ CLI: `garmin-db metadata activity-by-date`
 
 Remote: yes (served to cloud sessions, see remote-mcp.md)
 
-Resolve a local date to the ingested run(s) on that day. With exactly one run, returns success=true plus activity_id, activity_name, start_time (local), distance_km, duration_seconds and gear (gear_type, gear_model, gear_nickname, gear_label). With none or several, returns success=false, an error and an activities list with the same fields to pick from. Only runs already ingested into DuckDB are found; ingest_activity fetches a new day.
+Resolve a local date to the ingested run(s) on that day. With exactly one run, returns success=true plus activity_id, activity_name, start_time (local), distance_km, duration_seconds and gear (gear_type, gear_model, gear_nickname, gear_label). With none or several, returns success=true, a note and an activities list (empty, or the same fields per run to pick from) and no activity_id. Only runs already ingested into DuckDB are found; ingest_activity fetches a new day.
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
@@ -1057,7 +1057,7 @@ CLI: `garmin-db query run`
 
 Remote: yes (served to cloud sessions, see remote-mcp.md)
 
-Run one read-only SELECT against the athlete's DuckDB and get the rows back in the response: for checking the athlete's own history mid-conversation (comparable past runs, a metric over months, what a block or review said). Returns columns, rows (lists in column order), row_count, truncated (more rows existed than returned) and note, or error with a suggestion. Dates come back as ISO strings; text cells over 400 chars are cut. No file access. Find tables and columns with get_db_catalog; use export for bulk analysis in Python.
+Run one read-only SELECT against the athlete's DuckDB and get the rows back in the response: for checking the athlete's own history mid-conversation (comparable past runs, a metric over months, what a block or review said). Returns columns, rows (lists in column order), row_count, truncated (more rows existed than returned) and note, or error with a suggestion (for a wrong column name, table_columns lists the real ones). Dates come back as ISO strings; text cells over 400 chars are cut. No file access. Find tables and columns with get_db_catalog; use export for bulk analysis in Python.
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|

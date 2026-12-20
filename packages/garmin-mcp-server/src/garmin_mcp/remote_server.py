@@ -21,8 +21,9 @@ Fail-closed layers (all must pass):
    any name the worker did not list, before it reaches the worker. The two
    server tools (``get_server_info``, ``reload_server``) are not served.
 
-Every tool call writes one audit line (tool name, argument *keys*, outcome) to
-the ``garmin_mcp.remote.audit`` logger; argument values are never logged.
+Every tool call writes one audit line (tool name, argument *keys*, outcome, and
+the ``error_type`` a failing tool reports) to the ``garmin_mcp.remote.audit``
+logger; argument values and error texts are never logged.
 
 Like ``server.py``, this module does not import the volatile tool registry; the
 worker owns it. Restart this server after merging handler or ingest-path code,
@@ -134,18 +135,22 @@ class RemoteSettings:
         return cls(port=port, **values)
 
 
-def _audit(tool: str, arguments: Mapping[str, Any], outcome: str) -> None:
-    """Write one audit line: tool, argument keys and outcome, never values."""
-    audit_logger.info(
-        json.dumps(
-            {
-                "ts": datetime.now(UTC).isoformat(timespec="seconds"),
-                "tool": tool,
-                "arg_keys": sorted(arguments),
-                "outcome": outcome,
-            }
-        )
-    )
+def _audit(
+    tool: str,
+    arguments: Mapping[str, Any],
+    outcome: str,
+    error_type: str | None = None,
+) -> None:
+    """Write one audit line: names and outcome, never values or error texts."""
+    line = {
+        "ts": datetime.now(UTC).isoformat(timespec="seconds"),
+        "tool": tool,
+        "arg_keys": sorted(arguments),
+        "outcome": outcome,
+    }
+    if error_type is not None:
+        line["error_type"] = error_type
+    audit_logger.info(json.dumps(line))
 
 
 def _serialize(payload: Any) -> str:
@@ -208,10 +213,15 @@ class RemoteShim:
             _audit(name, arguments, "error")
             return self._error(resp.get("error", "worker call failed"))
         payload = resp.get("data")
-        tool_error = isinstance(payload, dict) and "error" in payload
-        _audit(name, arguments, "tool_error" if tool_error else "ok")
+        if isinstance(payload, dict) and "error" in payload:
+            tool_error = True
+            _audit(name, arguments, "tool_error", payload.get("error_type"))
+        else:
+            tool_error = False
+            _audit(name, arguments, "ok")
         return CallToolResult(
-            content=[TextContent(type="text", text=_serialize(payload))]
+            content=[TextContent(type="text", text=_serialize(payload))],
+            is_error=tool_error,
         )
 
     @staticmethod

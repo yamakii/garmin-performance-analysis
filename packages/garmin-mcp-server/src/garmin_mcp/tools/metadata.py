@@ -75,9 +75,12 @@ def _get_activity_by_date(
 
         if len(activities) == 0:
             result: dict[str, Any] = {
-                "success": False,
-                "error": f"No activities found for {date}",
+                "success": True,
                 "activities": [],
+                "note": (
+                    f"No ingested run on {date}. If one was recorded that day, "
+                    "fetch it with ingest_activity."
+                ),
             }
         elif len(activities) == 1:
             result = {
@@ -94,12 +97,9 @@ def _get_activity_by_date(
             }
         else:
             result = {
-                "success": False,
-                "error": (
-                    f"Multiple activities found for {date}. "
-                    "Pick one from activities."
-                ),
+                "success": True,
                 "activities": activities,
+                "note": f"{len(activities)} runs on {date}; pick one from activities.",
             }
     except Exception as e:  # noqa: BLE001
         result = {"success": False, "error": str(e), "activities": []}
@@ -144,9 +144,9 @@ METADATA_TOOLS: list[ToolDef] = [
             "one run, returns success=true plus activity_id, activity_name, "
             "start_time (local), distance_km, duration_seconds and gear "
             "(gear_type, gear_model, gear_nickname, gear_label). With none or "
-            "several, returns success=false, an error and an activities list with "
-            "the same fields to pick from. Only runs already ingested into DuckDB "
-            "are found; ingest_activity fetches a new day."
+            "several, returns success=true, a note and an activities list (empty, "
+            "or the same fields per run to pick from) and no activity_id. Only runs "
+            "already ingested into DuckDB are found; ingest_activity fetches a new day."
         ),
         params=GetActivityByDateParams,
         handler=_get_activity_by_date,

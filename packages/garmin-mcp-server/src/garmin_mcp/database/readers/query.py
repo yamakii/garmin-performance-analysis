@@ -15,6 +15,7 @@ from __future__ import annotations
 import datetime as dt
 import json
 import math
+import re
 import uuid
 from decimal import Decimal
 from typing import Any
@@ -73,7 +74,9 @@ class QueryReader(BaseDBReader):
 
         Returns:
             ``{columns, rows, row_count, truncated, note}`` or
-            ``{error, suggestion}``.
+            ``{error, error_type, suggestion}``; an unknown name also gets
+            ``table_columns`` (``{table: [column]}`` for each domain table the
+            SQL names), so the next attempt needs no catalog call.
         """
         body = sql.strip().rstrip(";").strip()
         wrapped = f"SELECT * FROM ({body}) AS q LIMIT {int(max_rows) + 1}"
@@ -83,7 +86,16 @@ class QueryReader(BaseDBReader):
                 columns = [d[0] for d in cursor.description or []]
                 raw = cursor.fetchall()
         except duckdb.Error as e:
-            return {"error": str(e), "suggestion": _SUGGESTION}
+            failure: dict[str, Any] = {
+                "error": str(e),
+                "error_type": type(e).__name__,
+                "suggestion": _SUGGESTION,
+            }
+            if isinstance(e, duckdb.BinderException | duckdb.CatalogException):
+                table_columns = self._columns_of_named_tables(body)
+                if table_columns:
+                    failure["table_columns"] = table_columns
+            return failure
 
         truncated = len(raw) > max_rows
         rows: list[list[Any]] = []
@@ -109,6 +121,19 @@ class QueryReader(BaseDBReader):
             "truncated": truncated,
             "note": note,
         }
+
+    def _columns_of_named_tables(self, sql: str) -> dict[str, list[str]]:
+        """Column names of every domain table whose name appears in ``sql``."""
+        words = set(re.findall(r"\w+", sql.lower()))
+        with get_sandboxed_read_connection(self.db_path) as conn:
+            return {
+                table: [
+                    r[1]
+                    for r in conn.execute(f"PRAGMA table_info('{table}')").fetchall()
+                ]
+                for table in self._domain_tables(conn)
+                if table.lower() in words
+            }
 
     def _domain_tables(self, conn: duckdb.DuckDBPyConnection) -> list[str]:
         rows = conn.execute(
