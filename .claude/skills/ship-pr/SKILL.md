@@ -147,7 +147,7 @@ there is nothing to close: report the merge and stop.
 3. **Push**: the canonical push form in `.claude/rules/dev/git.md` §2 (no pre-push merge of origin/main).
    Pushing to `main` directly is blocked (branch protection + guard-push): a feature branch is merged only
    through a PR (PR Flow above). If no PR exists yet, create one with `gh api repos/yamakii/garmin-performance-analysis/pulls -f title=… -f head=<branch> -f base=main -F body=@pr.md`
-   (body file in the scratchpad: `Closes #N` + `## Verification`) and continue with Step 1-PR.
+   (body file in the scratchpad: `## 完了の条件` from `dev-flow.md` §1 + `Closes #N` + `## Verification`) and continue with Step 1-PR.
 
 4. **Close Issue** (if `--close` specified): After the PR is merged (the body's `Closes #` closes it; this step only covers the Change Log guard and an Issue that stayed open):
 
