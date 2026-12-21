@@ -30,9 +30,10 @@
         ".claude/skills/weekly-review/SKILL.md",
         ".claude/skills/plan-block/SKILL.md",
         ".claude/skills/schedule-workout/SKILL.md",
-        ".claude/skills/set-goal/SKILL.md"
+        ".claude/skills/set-goal/SKILL.md",
+        ".claude/skills/log-meal/SKILL.md"
       ],
-      "reference_bytes": 70017
+      "reference_bytes": 75983
     },
     "dev_rules": {
       "kind": "files",
