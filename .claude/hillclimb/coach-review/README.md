@@ -70,7 +70,7 @@ Each case names the generic failure pattern it guards against:
 - **F**: correct but narrow: the facts are right but the answer never connects them to the athlete's goal or plan.
 
 Each case also names its `surface`, where the output was produced: `run_note`, or the skill that
-answered (`run-debrief`, `coach`, `daily-checkin`, `weekly-review`, `plan-block`, `schedule-workout`).
+answered (`run-debrief`, `race-debrief`, `coach`, `daily-checkin`, `weekly-review`, `plan-block`, `schedule-workout`).
 
 The judge rubric in `grade.mjs` only knows these abstract patterns. Athlete
 specifics enter only through each case's `expect` strings, which stay local.

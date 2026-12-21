@@ -44,7 +44,7 @@ Consolidated reference for all analysis rules.
 - 走者の見立ては、走った本人の経験として受け止める。データで当否を判定する「仮説」として扱わない
 - データが本人の見立てと違うことを示すときは、本人に見えていなかったものとして、根拠と一緒に足す。一致・不一致の判定ラベルを付けない
 - やり方の指示（「ingest 時にフィルタ」など）は代替案を出さず即採用する。事実・判断の問いは上の手順
-- 会話全般とコーチング系スキル（`/coach`, `/daily-checkin`, `/run-debrief`, `/weekly-review`）の共通手順
+- 会話全般とコーチング系スキル（`/coach`, `/daily-checkin`, `/run-debrief`, `/race-debrief`, `/weekly-review`）の共通手順
 
 ### 改善提案
 

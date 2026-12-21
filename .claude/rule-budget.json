@@ -26,12 +26,13 @@
         ".claude/skills/coach/SKILL.md",
         ".claude/skills/daily-checkin/SKILL.md",
         ".claude/skills/run-debrief/SKILL.md",
+        ".claude/skills/race-debrief/SKILL.md",
         ".claude/skills/weekly-review/SKILL.md",
         ".claude/skills/plan-block/SKILL.md",
         ".claude/skills/schedule-workout/SKILL.md",
         ".claude/skills/set-goal/SKILL.md"
       ],
-      "reference_bytes": 65712
+      "reference_bytes": 69510
     },
     "dev_rules": {
       "kind": "files",
