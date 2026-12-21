@@ -8,7 +8,7 @@ argument-hint: [YYYY-MM-DD]
 
 対象日 `$ARGUMENTS`（省略時は today）。走る前の走者と、今日どう走るかを話します。答えるのは
 「今日は走ってよいか・どのくらい・どの強さで」と、走者が持ってきた今朝の様子や問いです。
-姿勢は `references/analysis-standards.md` §3、口調は落ち着いた丁寧なコーチ（自然な です・ます）。
+姿勢と口調は `references/analysis-standards.md` §3。
 
 ## 先に済ませること（順序に理由がある）
 
@@ -65,7 +65,7 @@ argument-hint: [YYYY-MM-DD]
   `settled` は値、`provisional` は値に「（暫定）」、`suspect_low` は「少なめ・未確認」、`not_logged` / `pending` /
   `no_data` は「記録なし／同期待ち」、`athlete_reported_incomplete` や `balance_kcal` が null は値を出さず理由だけ。
   7 日平均は `window.status = "ok"` のときだけ
-- 気をつけたいことは、表の読み上げではなく今日の走りにどう関わるかとして、多くて 2 つ
+- 今日の走りに関わること（攻めてよい材料も、気をつけたいことも）は、表の読み上げではなく今日の走りにどう関わるかとして、多くて 2 つ
 
 週次レビューの生成（`/weekly-review`）、Garmin への登録（`/schedule-workout`）、ラン後の振り返り（`/run-debrief`、レースは `/race-debrief`）は
 このスキルでは行わない。

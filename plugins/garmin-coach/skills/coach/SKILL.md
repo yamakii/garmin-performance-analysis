@@ -7,12 +7,12 @@ argument-hint: [question]
 # Coach（コーチへの相談）
 
 `$ARGUMENTS`（省略時は会話の直前の質問）に、**この走者の目標・計画・データに根ざして**答えてください。
-口調は落ち着いた丁寧なコーチ（自然な です・ます）。今日の体調・終わった 1 本・週の計画・ブロック登録の相談は、それぞれの専用スキルの手順で答えます。
+今日の体調・終わった 1 本・週の計画・ブロック登録の相談は、それぞれの専用スキルの手順で答えます。
 
 ## Step 1: 準備（1 回の ToolSearch でまとめてロード）
 
 ```
-ToolSearch(query="select:mcp__garmin-db__get_coaching_rules,mcp__garmin-db__get_current_standing,mcp__garmin-db__get_athlete_profile,mcp__garmin-db__get_weekly_prescriptions,mcp__garmin-db__get_activity_context,mcp__garmin-db__save_activity_context,mcp__garmin-db__get_activity_by_date,mcp__garmin-db__get_run_report,mcp__garmin-db__get_acwr,mcp__garmin-db__get_load_trend,mcp__garmin-db__get_gear_wear,mcp__garmin-db__get_race_readiness,mcp__garmin-db__get_db_catalog,mcp__garmin-db__query_db,mcp__garmin-db__export")
+ToolSearch(query="select:mcp__garmin-db__get_coaching_rules,mcp__garmin-db__get_current_standing,mcp__garmin-db__get_athlete_profile,mcp__garmin-db__get_weekly_prescriptions,mcp__garmin-db__get_activity_context,mcp__garmin-db__save_activity_context,mcp__garmin-db__get_symptom_status,mcp__garmin-db__save_symptom,mcp__garmin-db__get_activity_by_date,mcp__garmin-db__get_run_report,mcp__garmin-db__get_acwr,mcp__garmin-db__get_load_trend,mcp__garmin-db__get_gear_wear,mcp__garmin-db__get_race_readiness,mcp__garmin-db__get_db_catalog,mcp__garmin-db__query_db,mcp__garmin-db__export")
 ```
 
 リモートの garmin-db（クラウドセッション、claude.ai のチャット、Claude Duet）には `export` が無いので、履歴の集計を `query_db` で行います。ToolSearch が無い環境では、ツールはすでに読み込まれています。
@@ -24,6 +24,7 @@ ToolSearch(query="select:mcp__garmin-db__get_coaching_rules,mcp__garmin-db__get_
 - `get_athlete_profile()`: 目標自身の達成基準と `focus_notes`（書いた時点の仮説）
 - `get_weekly_prescriptions(week_start_date=<今週の開始日>)`: 今週の処方（日別の正本）
 - `get_activity_context(start_date=<14日前>, end_date=<今日>)`
+- `get_symptom_status()`: 痛み・違和感の記録と症状ゲート（量・強度の相談では答えの前提になる）
 
 質問に応じて足すもの: 量・負荷・故障リスクは `get_acwr()` / `get_load_trend()`、シューズは `get_gear_wear()`（持っているシューズはここで読み、走者に聞かない）、レースの狙いは `get_race_readiness()`、特定のランは `get_activity_by_date` → `get_run_report`、走者自身の履歴や過去との比較は `get_db_catalog` で場所を見て `query_db`（Python で回す大量の集計だけ `export`）。
 
