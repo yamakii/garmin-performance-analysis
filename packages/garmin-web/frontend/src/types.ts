@@ -1178,6 +1178,16 @@ export interface TrainingBlock {
   quality_sessions_per_week: number | null;
 }
 
+/**
+ * A block as `/api/plan/blocks` returns it: the band's fields plus the prose
+ * and the long-run ladder the season overview shows (#1805).
+ */
+export interface TrainingBlockDetail extends TrainingBlock {
+  sequence?: number | null;
+  purpose?: string | null;
+  long_run_ladder?: LadderStep[] | null;
+}
+
 export interface MonthPlan {
   month: string;
   /** 0=Mon .. 6=Sun, the athlete's configured week start (#605). */

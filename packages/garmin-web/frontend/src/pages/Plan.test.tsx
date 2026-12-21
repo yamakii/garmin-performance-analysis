@@ -18,12 +18,29 @@ const REVIEW = {
   agent_version: "1",
 };
 
-function stubFetch(): ReturnType<typeof vi.fn> {
+const BLOCKS = [
+  {
+    block_id: 1,
+    sequence: 1,
+    phase: "build",
+    title: "新潟マラソン ビルド",
+    start_date: "2026-08-24",
+    end_date: "2099-12-31",
+    weight_mode: "微減",
+    quality_sessions_per_week: 2,
+    purpose: "ロングを刻んで新潟の後半を保つ土台を作る",
+    long_run_ladder: [{ week_start: "2026-09-07", target_km: 22, kind: "build" }],
+  },
+];
+
+function stubFetch(blocks: unknown[] = []): ReturnType<typeof vi.fn> {
   const fetchMock = vi.fn().mockImplementation((input: RequestInfo | URL) => {
     const url = typeof input === "string" ? input : input.toString();
     const body = url.includes("/api/weekly-reviews")
       ? [REVIEW]
-      : makeMonthPlan(/month=(\d{4}-\d{2})/.exec(url)?.[1] ?? "2026-09");
+      : url.includes("/api/plan/blocks")
+        ? blocks
+        : makeMonthPlan(/month=(\d{4}-\d{2})/.exec(url)?.[1] ?? "2026-09");
     return Promise.resolve(
       new Response(JSON.stringify(body), {
         status: 200,
@@ -141,5 +158,32 @@ describe("Plan", () => {
       .find((url) => url.startsWith("/api/plan/month"));
     expect(requested).not.toContain("2026-9&");
     expect(requested).toMatch(/^\/api\/plan\/month\?month=\d{4}-\d{2}$/);
+  });
+
+  it("test_plan_shows_the_season_blocks", async () => {
+    stubFetch(BLOCKS);
+    renderPlan();
+
+    expect(
+      await screen.findByRole("heading", { level: 2, name: "長期計画" }),
+    ).toBeInTheDocument();
+    const current = screen.getByRole("listitem", {
+      name: "ビルド期 新潟マラソン ビルド",
+    });
+    expect(current).toHaveTextContent(
+      "ロングを刻んで新潟の後半を保つ土台を作る",
+    );
+  });
+
+  it("test_plan_leaves_out_the_season_without_blocks", async () => {
+    stubFetch();
+    renderPlan();
+
+    expect(
+      await screen.findByRole("table", { name: "月間プラン" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("heading", { name: "長期計画" }),
+    ).not.toBeInTheDocument();
   });
 });

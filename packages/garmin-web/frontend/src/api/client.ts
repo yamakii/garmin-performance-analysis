@@ -12,7 +12,7 @@ import type {
   SplitAnomaliesResponse,
   TimeSeriesResponse,
   TrackResponse,
-  TrainingBlock,
+  TrainingBlockDetail,
   WeeklyReview,
 } from "../types";
 
@@ -79,12 +79,12 @@ export async function fetchMonthPlan(month?: string): Promise<MonthPlan> {
   return (await response.json()) as MonthPlan;
 }
 
-export async function fetchTrainingBlocks(): Promise<TrainingBlock[]> {
+export async function fetchTrainingBlocks(): Promise<TrainingBlockDetail[]> {
   const response = await fetch("/api/plan/blocks");
   if (!response.ok) {
     throw new Error(`Failed to fetch training blocks: ${response.status}`);
   }
-  return (await response.json()) as TrainingBlock[];
+  return (await response.json()) as TrainingBlockDetail[];
 }
 
 export async function fetchActivities(params?: {
