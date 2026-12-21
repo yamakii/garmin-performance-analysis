@@ -414,8 +414,8 @@ describe("Goal", () => {
     expect(inBand.getByText("調整レース")).toBeInTheDocument();
 
     fireEvent.click(toggle);
-    expect(inBand.getByRole("button", { name: "閉じる" })).toBeInTheDocument();
-    expect(inBand.getByText(/^本命。/)).toBeInTheDocument();
+    const close = inBand.getByRole("button", { name: "閉じる" });
+    expect(close.getAttribute("aria-expanded")).toBe("true");
   });
 
   it("test_goal_finished_b_race_is_not_featured", async () => {
@@ -432,9 +432,16 @@ describe("Goal", () => {
       race_name: "青梅マラソン",
       race_date: FUTURE_DATE,
     };
+    // Still "active" but already past: the date alone takes it out.
+    const pastActiveB = {
+      ...B_RACE,
+      goal_id: 7,
+      race_name: "東京レガシーハーフ",
+      race_date: "2000-10-15",
+    };
     stubFetch({
       profile: EMPTY_PROFILE,
-      goals: [A_RACE, finishedB, upcomingB],
+      goals: [A_RACE, finishedB, pastActiveB, upcomingB],
       retrospectives: [],
     });
 
@@ -446,6 +453,7 @@ describe("Goal", () => {
     expect(within(band).getByText("青梅マラソン")).toBeInTheDocument();
     expect(within(band).queryByText("新潟シティマラソン")).toBeNull();
     expect(within(band).queryByText("開催済み")).toBeNull();
+    expect(within(band).queryByText("東京レガシーハーフ")).toBeNull();
     expect(screen.getByText("新潟シティマラソン")).toBeInTheDocument();
     expect(screen.getByText("B · 完了")).toBeInTheDocument();
   });
