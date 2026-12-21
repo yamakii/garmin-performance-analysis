@@ -166,16 +166,23 @@ checkout has none of the gitignored inputs, so bring them over before the first 
   `$HOME/garmin_data/data`). Without it garmin-db looks for `data/` inside the new checkout and finds
   no DuckDB.
 - Copy `cases.local.json` too, or the runner falls back to the synthetic example.
+- Copy `harness.local.json` too, or the runner stops with `no approved harness sha`. With the same
+  harness files (as when the branch changes only a rule or a skill) the copied sha matches. If it still
+  does not match, the branch changed the harness: a human reviews that diff before `--approve-harness`.
+  Do not add the flag just to get past the stop.
+- Afterwards, copy the new `v<N>/` directory back into the main checkout's `coach-review/`. The earlier
+  variants live only there, so `compare.mjs` and `indicators.mjs` compare against them from there.
 
-If either of the first two is missing, nothing errors: the session answers without the athlete's data and the
+If `.mcp.json` or `GARMIN_DATA_DIR` is missing, nothing errors: the session answers without the athlete's data and the
 answer is graded as usual. Only a `run_note` case is caught (the `harness` check above); a
 `conversation` case has no such check, so its result looks valid and is not (#1787: the first three runs, v60,
 had to be thrown away).
 
 ```bash
 cp <main-checkout>/.mcp.json <new-checkout>/
-cp <main-checkout>/.claude/hillclimb/coach-review/cases.local.json <new-checkout>/.claude/hillclimb/coach-review/
+cp <main-checkout>/.claude/hillclimb/coach-review/{cases,harness}.local.json <new-checkout>/.claude/hillclimb/coach-review/
 cd <new-checkout> && GARMIN_DATA_DIR=$HOME/garmin_data/data node $F/run-eval.mjs --flow $F --variant v<N> …
+cp -r <new-checkout>/$F/v<N> <main-checkout>/$F/
 ```
 
 **This spends Max usage (Claude Code login).** Every case is one headless session plus
@@ -215,7 +222,7 @@ coordinator) with a request that names everything the run needs:
 
 - the PR or branch to check out, and the text it changes (contract, agent, skill or rule);
 - when it is checked out apart from the main checkout, the setup in **Running from a worktree** above
-  (`.mcp.json` and `cases.local.json` copied, `GARMIN_DATA_DIR` set), since a run without it is graded anyway;
+  (`.mcp.json`, `cases.local.json` and `harness.local.json` copied, `GARMIN_DATA_DIR` set, `v<N>/` copied back), since a run without it is graded anyway;
 - the case kind (`run_note` or `conversation`, per `coach-incident-protocol.md` §3) and the case ids,
   normally the 2-3 the change should affect;
 - the run count, normally one per case plus a second for a case that failed;
