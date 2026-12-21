@@ -65,7 +65,7 @@ argument-hint: [YYYY-MM-DD]
   `settled` は値、`provisional` は値に「（暫定）」、`suspect_low` は「少なめ・未確認」、`not_logged` / `pending` /
   `no_data` は「記録なし／同期待ち」、`athlete_reported_incomplete` や `balance_kcal` が null は値を出さず理由だけ。
   7 日平均は `window.status = "ok"` のときだけ
-- 今日の走りに関わること（攻めてよい材料も、気をつけたいことも）は、表の読み上げではなく今日の走りにどう関わるかとして、多くて 2 つ
+- 気をつけたいことは、表の読み上げではなく今日の走りにどう関わるかとして、多くて 2 つ。処方より上げる提案はしない（攻めるかどうかは計画を決めるときに判断する）
 
 週次レビューの生成（`/weekly-review`）、Garmin への登録（`/schedule-workout`）、ラン後の振り返り（`/run-debrief`、レースは `/race-debrief`）は
 このスキルでは行わない。
