@@ -83,5 +83,5 @@ def test_drop_pace_consistency_full_registered_as_v22() -> None:
         "drop_pace_consistency_full",
         _wrap_drop_pace_consistency_full,
     ) in MIGRATIONS
-    # Head moved to 39 with splits.dynamics_suspect (#1635).
-    assert max(version for version, _, _ in MIGRATIONS) == 39
+    # Head moved to 40 with the food-log tables (#1810).
+    assert max(version for version, _, _ in MIGRATIONS) == 40

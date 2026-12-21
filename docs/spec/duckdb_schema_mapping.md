@@ -1,9 +1,9 @@
 # DuckDB Schema Mapping Specification
 
-**Version**: 2.18
-**Last Updated**: 2026-11-28
+**Version**: 2.19
+**Last Updated**: 2026-12-22
 **Database**: `garmin_performance.duckdb`
-**Total Tables**: 32 domain tables (+ `schema_version` migration bookkeeping)
+**Total Tables**: 34 domain tables (+ `schema_version` migration bookkeeping)
 
 This document provides comprehensive schema documentation for all DuckDB tables in the Garmin performance analysis system. Every column name, type, and primary key below is verified against the live schema (`PRAGMA table_info`). Where prose describes derived/calculated logic, that logic lives in the inserters / form-baseline modules and is documented here because it is not otherwise discoverable from the column definitions.
 
@@ -23,6 +23,9 @@ This document provides comprehensive schema documentation for all DuckDB tables 
 > **Schema bookkeeping**: a 33rd table, `schema_version` (`version INTEGER PK`, `name`, `applied_at`), tracks applied migrations and is **not** a domain table. The migration runner (`database/migrations/registry.py`) applies numbered migrations after `_ensure_tables()` and records them there.
 
 ## Change History
+
+### Version 2.19 (2026-12-22)
+- **`food_log_items` and `my_foods` tables added** (migration `add_food_log_tables`, version 40; also created in `_ensure_tables()`). The athlete's own food log becomes the source of truth for intake (Epic #1809): one row per food with kcal and PFC, written from chat through `log_meal` / `update_food_item` / `delete_food_item`, with soft deletes and replacement rows instead of removal. `my_foods` holds registered foods for M3 (issue #1810).
 
 ### Version 2.18 (2026-11-28)
 - **`splits.dynamics_suspect` added** (migration `add_splits_dynamics_suspect`, version 39; also in the `_ensure_tables()` DDL), `BOOLEAN DEFAULT FALSE`. A pod that collapses mid-run (GCT 30-50 ms short, VO 2-5 cm large at the same pace and cadence) leaves splits that are measurement artifacts. `form_baseline/dynamics_quality.flag_suspect_dynamics` flags them at ingest, right after the splits insert: a pod split is scored `S = max(-z_gct, 0) + max(z_vo, 0)` against the median / 1.4826*MAD of every prior same-sensor split in its 30 s/km pace bin (bins under 30 samples are skipped), and `S >= 5` sets the flag. Wrist dynamics are derived, not measured, and are never flagged. The rows are kept; `split_filter.form_split_sql` (formerly `running_split_sql`) drops them from model training, `form_evaluations`, `n_valid_splits` and the baselines. Backfill with `garmin_mcp.scripts.backfill_dynamics_suspect` (issue #1635).
@@ -128,6 +131,8 @@ This document provides comprehensive schema documentation for all DuckDB tables 
 | 32 | [intake_confirmations](#32-intake_confirmations) | Athlete | `(user_id, date)` | per confirmed day |
 | 33 | [activity_context](#33-activity_context) | Athlete | `context_id` | per stated activity fact |
 | 34 | [coaching_rules](#34-coaching_rules) | Athlete | `rule_id` | per athlete-specific rule |
+| 35 | [food_log_items](#35-food_log_items) | Athlete | `item_id` | per food eaten (+ edits) |
+| 36 | [my_foods](#36-my_foods) | Athlete | `my_food_id` | per registered food |
 
 ---
 
@@ -1234,6 +1239,68 @@ Rows of the five section types written before the run note — `split`, `phase`,
 <!-- END GENERATED: schema:coaching_rules -->
 
 **Units & notes**: `scope` is one of `all` / `conversation` / `run_note` / `checkin` / `debrief` / `planning`; a scope filter in `get_coaching_rules` always includes the `all` rules. `rule_text` is the instruction (1-400 chars); `rationale` is the background (incident summary) and is never shown as advice. Rows are append-only except that `deactivate_coaching_rule` sets `active = false` and `deactivated_at`; inactive rules are hidden unless `include_inactive`. These rules are athlete-specific and **must not be written into the repository's rules or code** (issue #1520).
+
+---
+
+## 35. food_log_items
+
+**Purpose**: The athlete's own food log, the source of truth for intake (Epic #1809)
+**Primary Key**: `item_id` (from `food_log_items_seq`)
+**Source**: Athlete input (not API-derived), written by `log_meal` / `update_food_item` / `delete_food_item`
+
+### Schema
+
+<!-- BEGIN GENERATED: schema:food_log_items -->
+| Column | Type |
+|--------|------|
+| item_id (PK) | INTEGER |
+| user_id | VARCHAR |
+| date | DATE |
+| meal | VARCHAR |
+| eaten_at | TIMESTAMP |
+| name | VARCHAR |
+| amount_text | VARCHAR |
+| kcal | INTEGER |
+| protein_g | DOUBLE |
+| fat_g | DOUBLE |
+| carbs_g | DOUBLE |
+| basis | VARCHAR |
+| my_food_id | INTEGER |
+| created_at | TIMESTAMP |
+| deleted_at | TIMESTAMP |
+| replaces_item_id | INTEGER |
+<!-- END GENERATED: schema:food_log_items -->
+
+**Units & notes**: `meal` is one of `breakfast` / `lunch` / `dinner` / `snack`; `kcal` is 0-5000 per item and the `*_g` columns are grams. `basis` says where the numbers come from: `estimate` (estimated in the chat), `label` (nutrition label) or `my_food` (a registered food, `my_food_id`). Rows are never removed: a delete sets `deleted_at`, and an edit sets `deleted_at` on the old row and inserts a new row whose `replaces_item_id` names it. Live rows are `deleted_at IS NULL`. `created_at` / `deleted_at` are local naive times. Athlete input: it **cannot be re-fetched** (issue #1810).
+
+---
+
+## 36. my_foods
+
+**Purpose**: The athlete's registered foods, matched by name when logging (M3)
+**Primary Key**: `my_food_id` (from `my_foods_seq`)
+**Source**: Athlete input (not API-derived)
+
+### Schema
+
+<!-- BEGIN GENERATED: schema:my_foods -->
+| Column | Type |
+|--------|------|
+| my_food_id (PK) | INTEGER |
+| user_id | VARCHAR |
+| name | VARCHAR |
+| aliases | VARCHAR[] |
+| serving_text | VARCHAR |
+| kcal | INTEGER |
+| protein_g | DOUBLE |
+| fat_g | DOUBLE |
+| carbs_g | DOUBLE |
+| source | VARCHAR |
+| active | BOOLEAN |
+| created_at | TIMESTAMP |
+<!-- END GENERATED: schema:my_foods -->
+
+**Units & notes**: `source` is `label` / `estimate` / `user`; `active = false` hides a food without removing it. Created with `food_log_items` (issue #1810); the tools that write it come with M3.
 
 ---
 

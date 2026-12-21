@@ -3,6 +3,7 @@
   "catch_up_ingest",
   "compare_similar_workouts",
   "deactivate_coaching_rule",
+  "delete_food_item",
   "find_unanalyzed_activities",
   "get_activity_by_date",
   "get_activity_context",
@@ -18,6 +19,7 @@
   "get_db_catalog",
   "get_durability_trend",
   "get_energy_balance",
+  "get_food_log",
   "get_form_evaluations",
   "get_garmin_scheduled_workouts",
   "get_gear_wear",
@@ -56,6 +58,7 @@
   "ingest_strength_sessions",
   "insert_section_analysis_dict",
   "list_athlete_profile_versions",
+  "log_meal",
   "prefetch_activity_context",
   "prefetch_weekly_review_context",
   "query_db",
@@ -70,6 +73,7 @@
   "save_weekly_review",
   "schedule_custom_workout",
   "schedule_weekly_prescriptions",
+  "update_food_item",
   "update_prescription_status",
   "validate_section_json"
 ]

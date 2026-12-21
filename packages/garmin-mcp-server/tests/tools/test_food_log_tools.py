@@ -61,7 +61,10 @@ def call(db_path: Path):
     reader = GarminDBReader(db_path=str(db_path))
 
     def _call(tool: str, args: dict[str, Any]) -> dict[str, Any]:
-        return handle({"op": "call", "tool": tool, "args": args}, reader, "remote")
+        resp: dict[str, Any] = handle(
+            {"op": "call", "tool": tool, "args": args}, reader, "remote"
+        )
+        return resp
 
     return _call
 
@@ -92,12 +95,13 @@ def _rows(db_path: Path) -> list[tuple[Any, ...]]:
 
 
 def _log_breakfast(call) -> dict[str, Any]:
-    return _ok(
+    out: dict[str, Any] = _ok(
         call(
             "log_meal",
             {"date": "2026-12-20", "meal": "breakfast", "items": [TOAST, EGGS]},
         )
     )
+    return out
 
 
 @pytest.mark.integration

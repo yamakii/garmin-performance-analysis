@@ -332,6 +332,13 @@ def _wrap_add_splits_dynamics_suspect(conn: duckdb.DuckDBPyConnection) -> None:
     add_splits_dynamics_suspect(conn)
 
 
+def _wrap_add_food_log_tables(conn: duckdb.DuckDBPyConnection) -> None:
+    """Wrap the food-log tables migration on an existing connection (#1810)."""
+    from .add_food_log_tables import add_food_log_tables
+
+    add_food_log_tables(conn)
+
+
 def _wrap_plan_versioning(conn: duckdb.DuckDBPyConnection) -> None:
     """Wrap plan versioning migration to run on an existing connection."""
     from .add_plan_versioning import _column_exists, _table_exists
@@ -425,4 +432,5 @@ MIGRATIONS: list[tuple[int, str, Callable[[duckdb.DuckDBPyConnection], None]]] =
         _wrap_add_form_baseline_dynamics_source,
     ),
     (39, "add_splits_dynamics_suspect", _wrap_add_splits_dynamics_suspect),
+    (40, "add_food_log_tables", _wrap_add_food_log_tables),
 ]

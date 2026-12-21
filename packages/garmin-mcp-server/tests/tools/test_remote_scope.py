@@ -37,7 +37,8 @@ _SNAPSHOT = Path(__file__).resolve().parents[1] / "snapshots" / "remote_tools.js
 # prescription batches (a re-save supersedes, history is kept), the gated,
 # append-only run_note insert, the plan and profile saves (each appends a
 # snapshot / version), coaching rules (deactivation keeps the row) and the
-# prescription status / structure update (DB only, no Garmin write).
+# prescription status / structure update (DB only, no Garmin write), and the
+# athlete's own food log (soft delete and replacement rows keep history, #1810).
 _ALLOWED_REMOTE_WRITES = {
     "insert_section_analysis_dict",
     "save_training_blocks",
@@ -51,6 +52,9 @@ _ALLOWED_REMOTE_WRITES = {
     "save_intake_confirmation",
     "save_weekly_review",
     "save_weekly_prescriptions",
+    "log_meal",
+    "update_food_item",
+    "delete_food_item",
 }
 _DENIED_PREFIXES = ("cleanup_", "bulk_")
 # Remote writes to the Garmin calendar: a saved week (dry run by default) and
@@ -66,7 +70,15 @@ _DENIED_NAMES = {
     "export",
     "reload_server",
 }
-_WRITE_PREFIXES = ("save_", "insert_", "update_", "append_", "deactivate_")
+_WRITE_PREFIXES = (
+    "save_",
+    "insert_",
+    "update_",
+    "append_",
+    "deactivate_",
+    "log_",
+    "delete_",
+)
 
 
 class _NoParams(BaseModel):

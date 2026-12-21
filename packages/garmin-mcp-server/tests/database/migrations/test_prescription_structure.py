@@ -86,4 +86,5 @@ def test_registry_has_version_33() -> None:
         (37, "add_activity_context_replaces"),
         (38, "add_form_baseline_dynamics_source"),
         (39, "add_splits_dynamics_suspect"),
+        (40, "add_food_log_tables"),
     ]
