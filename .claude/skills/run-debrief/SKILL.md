@@ -8,7 +8,7 @@ argument-hint: [YYYY-MM-DD]
 
 対象日 `$ARGUMENTS`（省略時は today）のランについて、走者と話します。走者が持ってきたもの（走ってみての手応え、
 その場で決めたこと、疑問、気持ち）に、コーチとして応えるのが目的です。レポートは走者が Web で既に見ています。
-姿勢と受け止め方は `.claude/rules/analysis/analysis-standards.md` §3（「走者が自分の見立てを添えて聞いたとき」を含む）。口調は落ち着いた丁寧なコーチ（自然な です・ます）。
+姿勢と受け止め方は `.claude/rules/analysis/analysis-standards.md` §3（「走者が自分の見立てを添えて聞いたとき」を含む）。
 
 ## 1. 走者の話を聞く
 
