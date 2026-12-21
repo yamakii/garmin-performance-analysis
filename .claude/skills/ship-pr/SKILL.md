@@ -100,7 +100,7 @@ Note: Branch deletion is handled by GitHub's auto-delete setting.
 
 ### Step 3-PR: ローカル同期 + クリーンアップ
 
-`/workspace`（main の checkout）で `.claude/rules/dev/git.md` §2「マージ後」を実行する: ローカル main を
+main の checkout で `.claude/rules/dev/git.md` §2「マージ後」を実行する: ローカル main を
 quiet fetch + ff-only で同期（`checkout main` / `git pull` は使わない）→ `bash scripts/cleanup-merged-worktrees.sh`。
 
 > `worktree-agent-*`（`Agent(isolation: "worktree")` 由来）など ship 経由でない残留ブランチは

@@ -92,9 +92,10 @@ Commits (Conventional Commits, single concern each, Co-Authored-By trailer): e.g
 `chore(pre-commit): sync ruff/black revs`.
 Push with the canonical form in `git.md` §2 (inline `GITHUB_TOKEN` credential helper; no pre-push merge of
 origin/main), create the PR with `gh api repos/yamakii/garmin-performance-analysis/pulls` (`Closes #<issue>` and a `## Verification` section
-(ci-check exit 0, pip-audit 0, npm audit 0). Wait for `ci-guard` with `bash scripts/wait-for-ci.sh <PR> --timeout 900`
-(exit 3 only → poll the check-runs with `gh api`, as in `ship-pr/SKILL.md`). Merge via `gh api -X PUT repos/yamakii/garmin-performance-analysis/pulls/N/merge -f merge_method=merge` when ci-guard = success and
-mergeable (permanent approval #886, `dev-flow.md` §4). Any other state → report, do not merge. After merge: sync local main (`git.md` §2) → `bash scripts/cleanup-merged-worktrees.sh`.
+(ci-check exit 0, pip-audit 0, npm audit 0). Lockfile and manifest changes are high-risk paths (`risky` in
+`ci.yml`), so `ci-guard` stays red until the owner adds `owner-approved`: report the PR URL and stop there, because
+the owner adds the label and enables auto-merge (`dev-flow.md` §4). A PR without those paths ships as in
+`ship-pr/SKILL.md`. After merge: sync local main (`git.md` §2) → `bash scripts/cleanup-merged-worktrees.sh`.
 
 ## Step 6 — Report
 
