@@ -1452,7 +1452,9 @@ class GarminDBReader:
     ) -> dict[str, Any]:
         """Get the energy balance over a window, judged against ``weight_mode``.
 
-        Reads ``daily_energy``, ``intake_confirmations``, the day's activity
+        Reads ``daily_energy``, the athlete's own food log (``food_log_items``,
+        which wins over Garmin's intake on a day that has live items, #1811),
+        ``intake_confirmations``, the day's activity
         durations (``activities`` / ``hiking_sessions`` / ``strength_sessions``),
         ``body_composition`` (explicit date range) and the ``training_blocks``
         row covering ``end_date``, then delegates to
@@ -1472,6 +1474,7 @@ class GarminDBReader:
             ``window_days``, ``days``, ``window``, ``logging``, ``target``,
             ``calibration`` and ``weight``.
         """
+        from dataclasses import replace
         from datetime import date as date_cls
         from datetime import datetime, timedelta
 
@@ -1540,6 +1543,42 @@ class GarminDBReader:
                 (str(last_day),),
             )
         ]
+
+        # The athlete's own food log. A day that Garmin has no summary for yet
+        # still shows its logged intake; one whose items are all deleted keeps
+        # only the time of the last edit.
+        by_date = {d.date: d for d in days}
+        for day_val, kcal, changed_at in self.execute_read_query(
+            "SELECT date, SUM(kcal) FILTER (WHERE deleted_at IS NULL), "
+            "MAX(GREATEST(created_at, COALESCE(deleted_at, created_at))) "
+            "FROM food_log_items WHERE user_id = ? AND date <= ? "
+            "GROUP BY date ORDER BY date",
+            (user_id, str(last_day)),
+        ):
+            key = _as_date(day_val)
+            base = by_date.get(key)
+            if base is None:
+                if kcal is None:
+                    continue
+                base = EnergyDay(
+                    date=key,
+                    consumed_kcal=None,
+                    includes_consumed=None,
+                    total_kcal=None,
+                    bmr_kcal=None,
+                    coverage_seconds=None,
+                    awake_seconds=None,
+                    asleep_seconds=None,
+                    activity_seconds=activity_seconds.get(key, 0),
+                    fetched_at=None,
+                    consumed_changed_at=None,
+                )
+            by_date[key] = replace(
+                base,
+                food_log_kcal=None if kcal is None else int(kcal),
+                food_log_changed_at=_as_ts(changed_at),
+            )
+        days = [by_date[d] for d in sorted(by_date)]
 
         confirmations: dict[date_cls, Confirmation] = {}
         for day_val, status, note, confirmed_at in self.execute_read_query(

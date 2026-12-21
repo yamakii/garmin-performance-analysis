@@ -5,6 +5,12 @@ Pure functions over the facts stored by #1433 (``daily_energy`` +
 read time and never stored, and a day that cannot be used is excluded with its
 reason -- a missing or doubtful day is never imputed.
 
+Intake source (#1811): a day with live items in the athlete's own food log uses
+their sum (``food_log``) and never adds Garmin's value to it, so items sent on
+to Garmin cannot count twice. Any other day uses Garmin's ``consumed_kcal``
+(``garmin``, MyFitnessPal). The own log has no sync to wait for, so such a day
+is settled by the athlete's ``complete`` confirmation instead of by time.
+
 Intake status (first match wins):
 
 1. ``no_data`` -- no row.
@@ -22,7 +28,8 @@ Intake status (first match wins):
 8. ``settled``.
 
 A confirmation is ignored when the intake changed after it was given
-(``consumed_changed_at > confirmed_at``).
+(``consumed_changed_at > confirmed_at``; for the own food log, the last time an
+item was added or deleted).
 
 Expenditure status: ``no_data`` / ``in_progress`` / ``unsynced`` (closed day
 covering less than a full day) / ``low_wear`` (awake + asleep + activity time
@@ -49,6 +56,7 @@ IntakeStatus = Literal[
     "provisional",
     "settled",
 ]
+IntakeSource = Literal["food_log", "garmin"]
 ExpenditureStatus = Literal["no_data", "in_progress", "unsynced", "low_wear", "ok"]
 
 MIN_WEAR_RATIO = 0.75
@@ -88,7 +96,12 @@ CALIBRATION_NOTES: tuple[str, ...] = (
 
 @dataclass(frozen=True)
 class EnergyDay:
-    """One ``daily_energy`` row plus the day's summed activity time."""
+    """One ``daily_energy`` row plus the day's activity time and own food log.
+
+    ``food_log_kcal`` is the sum of the day's live ``food_log_items`` (``None``
+    when there are none); ``food_log_changed_at`` is the last time an item was
+    added or deleted, kept even when every item is deleted.
+    """
 
     date: date
     consumed_kcal: int | None
@@ -101,6 +114,8 @@ class EnergyDay:
     activity_seconds: int
     fetched_at: datetime | None
     consumed_changed_at: datetime | None
+    food_log_kcal: int | None = None
+    food_log_changed_at: datetime | None = None
 
 
 @dataclass(frozen=True)
@@ -122,8 +137,18 @@ def _day_over(day: EnergyDay, as_of: date) -> bool:
     return day.date < as_of or (day.coverage_seconds or 0) >= FULL_DAY_SECONDS
 
 
-def is_settled(day: EnergyDay) -> bool:
-    """True once the latest fetch happened ``SETTLE_DAYS`` after the day began."""
+def is_settled(day: EnergyDay, confirmation: Confirmation | None) -> bool:
+    """True once the day's intake is not expected to change any more.
+
+    Own food log: the athlete confirmed it complete. Garmin: the latest fetch
+    happened ``SETTLE_DAYS`` after the day began.
+    """
+    if day.food_log_kcal is not None:
+        return (
+            confirmation is not None
+            and confirmation.status == "complete"
+            and confirmation_applies(day, confirmation)
+        )
     if day.fetched_at is None:
         return False
     settle_at = datetime.combine(day.date, datetime.min.time()) + timedelta(
@@ -133,7 +158,13 @@ def is_settled(day: EnergyDay) -> bool:
 
 
 def _intake_value(day: EnergyDay) -> int | None:
-    """The day's intake, or ``None`` when nothing was logged (0 / null)."""
+    """The day's intake, or ``None`` when nothing was logged.
+
+    The own food log wins. Garmin's 0 means "nothing logged"; a 0 kcal sum of
+    own items is a real entry.
+    """
+    if day.food_log_kcal is not None:
+        return day.food_log_kcal
     if day.includes_consumed is False:
         return None
     if day.consumed_kcal is None or day.consumed_kcal <= 0:
@@ -141,15 +172,33 @@ def _intake_value(day: EnergyDay) -> int | None:
     return day.consumed_kcal
 
 
+def _intake_source(day: EnergyDay | None) -> IntakeSource | None:
+    """Where the day's intake came from (``None`` when nothing was logged)."""
+    if day is None or _intake_value(day) is None:
+        return None
+    return "food_log" if day.food_log_kcal is not None else "garmin"
+
+
+def _intake_changed_at(day: EnergyDay) -> datetime | None:
+    """When the day's intake last changed.
+
+    On a day whose own items were all deleted, the deletion counts as well as
+    Garmin's change: a confirmation given for those items no longer holds.
+    """
+    if day.food_log_kcal is not None:
+        return day.food_log_changed_at
+    changes = [
+        t for t in (day.consumed_changed_at, day.food_log_changed_at) if t is not None
+    ]
+    return max(changes, default=None)
+
+
 def confirmation_applies(day: EnergyDay | None, conf: Confirmation | None) -> bool:
     """A confirmation counts unless the intake changed after it was given."""
     if conf is None:
         return False
-    return not (
-        day is not None
-        and day.consumed_changed_at is not None
-        and day.consumed_changed_at > conf.confirmed_at
-    )
+    changed_at = _intake_changed_at(day) if day is not None else None
+    return changed_at is None or changed_at <= conf.confirmed_at
 
 
 def classify_intake(
@@ -165,7 +214,7 @@ def classify_intake(
     if not _day_over(day, as_of):
         return "in_progress"
 
-    settled = is_settled(day)
+    settled = is_settled(day, confirmation)
     intake = _intake_value(day)
     if intake is None:
         return "not_logged" if settled else "pending"
@@ -203,17 +252,22 @@ def classify_expenditure(day: EnergyDay | None, *, as_of: date) -> ExpenditureSt
 
 
 def own_median_intake(
-    days_by_date: dict[date, EnergyDay], target: date
+    days_by_date: dict[date, EnergyDay],
+    confirmations: dict[date, Confirmation],
+    target: date,
 ) -> float | None:
     """Median intake of settled logged days in the 28 days before ``target``.
+
+    Settled days of both sources (own food log and Garmin) count together.
 
     Returns ``None`` when fewer than ``MIN_OWN_BASELINE_DAYS`` such days exist
     (the caller then falls back to the BMR floor).
     """
     values: list[int] = []
     for offset in range(1, OWN_BASELINE_LOOKBACK_DAYS + 1):
-        day = days_by_date.get(target - timedelta(days=offset))
-        if day is None or not is_settled(day):
+        past = target - timedelta(days=offset)
+        day = days_by_date.get(past)
+        if day is None or not is_settled(day, confirmations.get(past)):
             continue
         intake = _intake_value(day)
         if intake is not None:
@@ -258,6 +312,7 @@ def day_record(
     return {
         "date": target.isoformat(),
         "intake_kcal": intake,
+        "intake_source": _intake_source(day),
         "expenditure_kcal": expenditure,
         "balance_kcal": balance,
         "intake_status": intake_status,
@@ -488,7 +543,7 @@ def build_energy_balance(
             cursor,
             day,
             as_of=as_of,
-            own_median_kcal=own_median_intake(by_date, cursor),
+            own_median_kcal=own_median_intake(by_date, confirmations, cursor),
             confirmation=confirmations.get(cursor),
         )
         cursor += timedelta(days=1)

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import date, datetime, timedelta
 from typing import Any
 
@@ -16,6 +17,7 @@ from garmin_mcp.analysis.energy_balance import (
     classify_intake,
     compare_to_weight_mode,
     logging_state,
+    own_median_intake,
     summarize_window,
 )
 
@@ -455,3 +457,56 @@ def test_calibration_consistent() -> None:
     result = calibrate_against_weight(_cal_records(28, -300), weigh_ins)
     assert result["status"] == "consistent"
     assert result["reason"] is None
+
+
+@pytest.mark.unit
+def test_own_median_mixes_food_log_and_garmin_days() -> None:
+    """Confirmed own-log days join the baseline; unconfirmed ones do not."""
+    target = date(2026, 9, 20)
+    garmin = [
+        _day(d, consumed=2000, fetched_at=_settled_fetch(d))
+        for d in (target - timedelta(days=i) for i in range(1, 5))
+    ]
+    own = [
+        replace(
+            _day(target - timedelta(days=i), consumed=0),
+            food_log_kcal=3000,
+            food_log_changed_at=datetime(2026, 9, 15, 20, 0),
+        )
+        for i in range(5, 10)
+    ]
+    by_date = {d.date: d for d in garmin + own}
+    confirmed = {
+        d.date: Confirmation("complete", datetime(2026, 9, 16, 8, 0), None) for d in own
+    }
+
+    assert own_median_intake(by_date, confirmed, target) == 3000
+    # Without confirmations only the 4 Garmin days are settled: too few.
+    assert own_median_intake(by_date, {}, target) is None
+
+
+@pytest.mark.unit
+def test_confirmation_ignored_after_all_items_deleted() -> None:
+    """A "complete" given for the own log does not carry over to Garmin's value."""
+    d = date(2026, 9, 24)
+    conf = Confirmation("complete", datetime(2026, 9, 25, 8, 0), None)
+    emptied = replace(
+        _day(d, consumed=700), food_log_changed_at=datetime(2026, 9, 25, 9, 0)
+    )
+
+    row = _by_date(_run([emptied], confirmations={d: conf}), d)
+
+    assert (row["intake_kcal"], row["intake_source"]) == (700, "garmin")
+    assert row["confirmation"]["ignored"] is True
+    assert row["intake_status"] == "suspect_low"
+
+
+@pytest.mark.unit
+def test_food_log_incomplete_and_suspect_low_still_apply() -> None:
+    d = date(2026, 9, 24)
+    day = replace(_day(d, consumed=0), food_log_kcal=700)
+    assert _by_date(_run([day]), d)["intake_status"] == "suspect_low"
+
+    conf = Confirmation("incomplete", datetime(2026, 9, 25, 8, 0), None)
+    row = _by_date(_run([day], confirmations={d: conf}), d)
+    assert row["intake_status"] == "athlete_reported_incomplete"
