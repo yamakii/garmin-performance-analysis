@@ -51,6 +51,13 @@ agentType: phase === 'write' ? 'run-note-analyst' : 'proofreader'
   読み込んだ MCP ツールを呼ばず Bash / python で迂回した（`analyze-activity.js` の fetch、#1366）。
 - **分析・生成**（推論が価値の中心）→ agentType の def で `sonnet` 等を宣言、または `model:` で明示。
 
+## モデルの新しい版が出たとき
+
+`opus` などの別名は、Claude Code の更新で新しい版に切り替わる。effort の段階は版をまたいで同じ意味にならないので、
+前の版で選んだ値をそのまま正しいとみなさない。評価ハーネス（`.claude/hillclimb/`）に旧版と新版を完全なモデル ID で
+渡し（`--model claude-opus-5-5` と `--model claude-opus-5-6` など）、同じケース・同じ effort で合否・時間・コストを
+比べてから、既定（`model` / `effort`）を残すか変えるかを決める。回し方と件数は `dev-flow.md` §3。
+
 ## チェッカー
 
 - 実装: `scripts/check-workflow-agent-model.mjs`（純関数 + CLI）。
