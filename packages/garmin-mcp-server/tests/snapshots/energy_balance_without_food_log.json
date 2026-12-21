@@ -1,0 +1,498 @@
+{
+  "end_date": "2026-09-25",
+  "as_of": "2026-09-26",
+  "window_days": 35,
+  "days": [
+    {
+      "date": "2026-08-22",
+      "intake_kcal": 1700,
+      "expenditure_kcal": 2200,
+      "balance_kcal": -500,
+      "intake_status": "settled",
+      "expenditure_status": "ok",
+      "used": true,
+      "confirmation": null,
+      "in_window": true
+    },
+    {
+      "date": "2026-08-23",
+      "intake_kcal": 1737,
+      "expenditure_kcal": 2253,
+      "balance_kcal": -516,
+      "intake_status": "settled",
+      "expenditure_status": "ok",
+      "used": true,
+      "confirmation": null,
+      "in_window": true
+    },
+    {
+      "date": "2026-08-24",
+      "intake_kcal": 1774,
+      "expenditure_kcal": 2306,
+      "balance_kcal": -532,
+      "intake_status": "settled",
+      "expenditure_status": "ok",
+      "used": true,
+      "confirmation": null,
+      "in_window": true
+    },
+    {
+      "date": "2026-08-25",
+      "intake_kcal": 1811,
+      "expenditure_kcal": 2359,
+      "balance_kcal": -548,
+      "intake_status": "settled",
+      "expenditure_status": "ok",
+      "used": true,
+      "confirmation": null,
+      "in_window": true
+    },
+    {
+      "date": "2026-08-26",
+      "intake_kcal": 1848,
+      "expenditure_kcal": 2412,
+      "balance_kcal": -564,
+      "intake_status": "settled",
+      "expenditure_status": "ok",
+      "used": true,
+      "confirmation": null,
+      "in_window": true
+    },
+    {
+      "date": "2026-08-27",
+      "intake_kcal": 1885,
+      "expenditure_kcal": 2465,
+      "balance_kcal": -580,
+      "intake_status": "settled",
+      "expenditure_status": "ok",
+      "used": true,
+      "confirmation": null,
+      "in_window": true
+    },
+    {
+      "date": "2026-08-28",
+      "intake_kcal": 1922,
+      "expenditure_kcal": 2518,
+      "balance_kcal": -596,
+      "intake_status": "settled",
+      "expenditure_status": "ok",
+      "used": true,
+      "confirmation": null,
+      "in_window": true
+    },
+    {
+      "date": "2026-08-29",
+      "intake_kcal": 1959,
+      "expenditure_kcal": 2571,
+      "balance_kcal": -612,
+      "intake_status": "settled",
+      "expenditure_status": "ok",
+      "used": true,
+      "confirmation": null,
+      "in_window": true
+    },
+    {
+      "date": "2026-08-30",
+      "intake_kcal": 1996,
+      "expenditure_kcal": 2224,
+      "balance_kcal": -228,
+      "intake_status": "settled",
+      "expenditure_status": "ok",
+      "used": true,
+      "confirmation": null,
+      "in_window": true
+    },
+    {
+      "date": "2026-08-31",
+      "intake_kcal": 1733,
+      "expenditure_kcal": 2277,
+      "balance_kcal": -544,
+      "intake_status": "settled",
+      "expenditure_status": "ok",
+      "used": true,
+      "confirmation": null,
+      "in_window": true
+    },
+    {
+      "date": "2026-09-01",
+      "intake_kcal": null,
+      "expenditure_kcal": 2330,
+      "balance_kcal": null,
+      "intake_status": "not_logged",
+      "expenditure_status": "ok",
+      "used": false,
+      "confirmation": null,
+      "in_window": true
+    },
+    {
+      "date": "2026-09-02",
+      "intake_kcal": 1807,
+      "expenditure_kcal": 2383,
+      "balance_kcal": -576,
+      "intake_status": "settled",
+      "expenditure_status": "ok",
+      "used": true,
+      "confirmation": null,
+      "in_window": true
+    },
+    {
+      "date": "2026-09-03",
+      "intake_kcal": 1844,
+      "expenditure_kcal": 2436,
+      "balance_kcal": -592,
+      "intake_status": "settled",
+      "expenditure_status": "ok",
+      "used": true,
+      "confirmation": null,
+      "in_window": true
+    },
+    {
+      "date": "2026-09-04",
+      "intake_kcal": 1881,
+      "expenditure_kcal": 2489,
+      "balance_kcal": -608,
+      "intake_status": "settled",
+      "expenditure_status": "ok",
+      "used": true,
+      "confirmation": null,
+      "in_window": true
+    },
+    {
+      "date": "2026-09-05",
+      "intake_kcal": 700,
+      "expenditure_kcal": 2542,
+      "balance_kcal": -1842,
+      "intake_status": "suspect_low",
+      "expenditure_status": "ok",
+      "used": false,
+      "confirmation": null,
+      "in_window": true
+    },
+    {
+      "date": "2026-09-06",
+      "intake_kcal": 700,
+      "expenditure_kcal": 2595,
+      "balance_kcal": -1895,
+      "intake_status": "settled",
+      "expenditure_status": "ok",
+      "used": true,
+      "confirmation": {
+        "status": "complete",
+        "note": null,
+        "confirmed_at": "2026-09-08T00:00:00",
+        "ignored": false
+      },
+      "in_window": true
+    },
+    {
+      "date": "2026-09-07",
+      "intake_kcal": 1700,
+      "expenditure_kcal": 2248,
+      "balance_kcal": -548,
+      "intake_status": "athlete_reported_incomplete",
+      "expenditure_status": "ok",
+      "used": false,
+      "confirmation": {
+        "status": "incomplete",
+        "note": null,
+        "confirmed_at": "2026-09-09T00:00:00",
+        "ignored": false
+      },
+      "in_window": true
+    },
+    {
+      "date": "2026-09-08",
+      "intake_kcal": 700,
+      "expenditure_kcal": 2301,
+      "balance_kcal": -1601,
+      "intake_status": "suspect_low",
+      "expenditure_status": "ok",
+      "used": false,
+      "confirmation": {
+        "status": "complete",
+        "note": null,
+        "confirmed_at": "2026-09-10T00:00:00",
+        "ignored": true
+      },
+      "in_window": true
+    },
+    {
+      "date": "2026-09-09",
+      "intake_kcal": 1766,
+      "expenditure_kcal": 2354,
+      "balance_kcal": -588,
+      "intake_status": "settled",
+      "expenditure_status": "ok",
+      "used": true,
+      "confirmation": null,
+      "in_window": true
+    },
+    {
+      "date": "2026-09-10",
+      "intake_kcal": 1803,
+      "expenditure_kcal": 2407,
+      "balance_kcal": -604,
+      "intake_status": "settled",
+      "expenditure_status": "ok",
+      "used": true,
+      "confirmation": null,
+      "in_window": true
+    },
+    {
+      "date": "2026-09-11",
+      "intake_kcal": 1840,
+      "expenditure_kcal": 2460,
+      "balance_kcal": -620,
+      "intake_status": "settled",
+      "expenditure_status": "unsynced",
+      "used": false,
+      "confirmation": null,
+      "in_window": true
+    },
+    {
+      "date": "2026-09-12",
+      "intake_kcal": 1877,
+      "expenditure_kcal": 2513,
+      "balance_kcal": -636,
+      "intake_status": "settled",
+      "expenditure_status": "ok",
+      "used": true,
+      "confirmation": null,
+      "in_window": true
+    },
+    {
+      "date": "2026-09-13",
+      "intake_kcal": 1914,
+      "expenditure_kcal": 2566,
+      "balance_kcal": -652,
+      "intake_status": "settled",
+      "expenditure_status": "low_wear",
+      "used": false,
+      "confirmation": null,
+      "in_window": true
+    },
+    {
+      "date": "2026-09-14",
+      "intake_kcal": 1951,
+      "expenditure_kcal": 2219,
+      "balance_kcal": -268,
+      "intake_status": "settled",
+      "expenditure_status": "ok",
+      "used": true,
+      "confirmation": null,
+      "in_window": true
+    },
+    {
+      "date": "2026-09-15",
+      "intake_kcal": 1988,
+      "expenditure_kcal": 2272,
+      "balance_kcal": -284,
+      "intake_status": "settled",
+      "expenditure_status": "ok",
+      "used": true,
+      "confirmation": null,
+      "in_window": true
+    },
+    {
+      "date": "2026-09-16",
+      "intake_kcal": null,
+      "expenditure_kcal": null,
+      "balance_kcal": null,
+      "intake_status": "no_data",
+      "expenditure_status": "no_data",
+      "used": false,
+      "confirmation": null,
+      "in_window": true
+    },
+    {
+      "date": "2026-09-17",
+      "intake_kcal": 1762,
+      "expenditure_kcal": 2378,
+      "balance_kcal": -616,
+      "intake_status": "settled",
+      "expenditure_status": "ok",
+      "used": true,
+      "confirmation": null,
+      "in_window": true
+    },
+    {
+      "date": "2026-09-18",
+      "intake_kcal": 1799,
+      "expenditure_kcal": 2431,
+      "balance_kcal": -632,
+      "intake_status": "settled",
+      "expenditure_status": "ok",
+      "used": true,
+      "confirmation": null,
+      "in_window": true
+    },
+    {
+      "date": "2026-09-19",
+      "intake_kcal": 1836,
+      "expenditure_kcal": 2484,
+      "balance_kcal": -648,
+      "intake_status": "settled",
+      "expenditure_status": "ok",
+      "used": true,
+      "confirmation": null,
+      "in_window": true
+    },
+    {
+      "date": "2026-09-20",
+      "intake_kcal": 1873,
+      "expenditure_kcal": 2537,
+      "balance_kcal": -664,
+      "intake_status": "settled",
+      "expenditure_status": "ok",
+      "used": true,
+      "confirmation": null,
+      "in_window": true
+    },
+    {
+      "date": "2026-09-21",
+      "intake_kcal": 1910,
+      "expenditure_kcal": 2590,
+      "balance_kcal": -680,
+      "intake_status": "settled",
+      "expenditure_status": "ok",
+      "used": true,
+      "confirmation": null,
+      "in_window": true
+    },
+    {
+      "date": "2026-09-22",
+      "intake_kcal": 1947,
+      "expenditure_kcal": 2243,
+      "balance_kcal": -296,
+      "intake_status": "settled",
+      "expenditure_status": "ok",
+      "used": true,
+      "confirmation": null,
+      "in_window": true
+    },
+    {
+      "date": "2026-09-23",
+      "intake_kcal": 1984,
+      "expenditure_kcal": 2296,
+      "balance_kcal": -312,
+      "intake_status": "provisional",
+      "expenditure_status": "ok",
+      "used": true,
+      "confirmation": null,
+      "in_window": true
+    },
+    {
+      "date": "2026-09-24",
+      "intake_kcal": 1721,
+      "expenditure_kcal": 2349,
+      "balance_kcal": -628,
+      "intake_status": "provisional",
+      "expenditure_status": "ok",
+      "used": true,
+      "confirmation": null,
+      "in_window": true
+    },
+    {
+      "date": "2026-09-25",
+      "intake_kcal": null,
+      "expenditure_kcal": 2402,
+      "balance_kcal": null,
+      "intake_status": "pending",
+      "expenditure_status": "ok",
+      "used": false,
+      "confirmation": null,
+      "in_window": true
+    },
+    {
+      "date": "2026-09-26",
+      "intake_kcal": 909,
+      "expenditure_kcal": 2455,
+      "balance_kcal": -1546,
+      "intake_status": "in_progress",
+      "expenditure_status": "in_progress",
+      "used": false,
+      "confirmation": null,
+      "in_window": false
+    }
+  ],
+  "window": {
+    "status": "ok",
+    "paired_days": 27,
+    "required_days": 25,
+    "mean_intake_kcal": 1808,
+    "mean_expenditure_kcal": 2391,
+    "mean_balance_kcal": -583,
+    "provisional_days": 2,
+    "excluded": [
+      {
+        "date": "2026-09-01",
+        "reason": "not_logged"
+      },
+      {
+        "date": "2026-09-05",
+        "reason": "suspect_low"
+      },
+      {
+        "date": "2026-09-07",
+        "reason": "athlete_reported_incomplete"
+      },
+      {
+        "date": "2026-09-08",
+        "reason": "suspect_low"
+      },
+      {
+        "date": "2026-09-11",
+        "reason": "unsynced"
+      },
+      {
+        "date": "2026-09-13",
+        "reason": "low_wear"
+      },
+      {
+        "date": "2026-09-16",
+        "reason": "no_data"
+      },
+      {
+        "date": "2026-09-25",
+        "reason": "pending"
+      }
+    ]
+  },
+  "logging": {
+    "first_logged_date": "2026-08-22",
+    "last_logged_date": "2026-09-24",
+    "days_since_last_log": 1,
+    "lapsed": false
+  },
+  "target": {
+    "weight_mode": "維持",
+    "band_kcal": [
+      -150,
+      150
+    ],
+    "verdict": "deeper_than_target",
+    "reason": null,
+    "basis": "logged",
+    "calibration_status": "insufficient",
+    "block_id": 1,
+    "crosses_block_boundary": false
+  },
+  "calibration": {
+    "status": "insufficient",
+    "reason": "too_few_paired_days",
+    "paired_days": 20,
+    "n_weighins": 14,
+    "logged_mean_kcal": -596,
+    "implied_mean_kcal": null,
+    "implied_ci_kcal": null,
+    "notes": [
+      "Early deficits are overstated by the scale: glycogen and the water bound to it drop first, so the first days of a deficit lose more weight than the energy gap explains.",
+      "The weight slope covers every day of the calibration window, while the logged mean covers only the paired days (settled/provisional intake with full-wear expenditure)."
+    ]
+  },
+  "weight": {
+    "recent_median_kg": 78.55,
+    "n_weighins": 14,
+    "slope_kg_per_week": -0.35
+  }
+}

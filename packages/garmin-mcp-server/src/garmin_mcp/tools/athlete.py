@@ -790,8 +790,8 @@ ATHLETE_TOOLS: list[ToolDef] = [
         name="save_intake_confirmation",
         remote=True,
         description=(
-            "Record the athlete's own word on one day's food log (MyFitnessPal "
-            "via Garmin): status 'complete' (everything eaten is logged -- "
+            "Record the athlete's own word on one day's food log (the own log, "
+            "or MyFitnessPal via Garmin): status 'complete' (everything eaten is logged -- "
             "lifts a suspect_low flag so the day counts) or 'incomplete' (food "
             "is missing -- the day is excluded from get_energy_balance). One "
             "row per date: a later call replaces the earlier one. The "
