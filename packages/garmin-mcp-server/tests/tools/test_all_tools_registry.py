@@ -121,12 +121,13 @@ def test_kept_tools_present() -> None:
 
 
 @pytest.mark.unit
-def test_tool_count_is_78() -> None:
-    """The live MCP surface is exactly 78 tools (74 after #1378, +2 in #1434,
-    +1 in #1468, +5 in #1520, +1 in #1569, +1 in #1591, +2 in #1604, -8 in #1733)."""
-    assert len(ALL_DEFS) + len(_SERVER_TOOLS) == 78
+def test_tool_count_is_82() -> None:
+    """The live MCP surface is exactly 82 tools (74 after #1378, +2 in #1434,
+    +1 in #1468, +5 in #1520, +1 in #1569, +1 in #1591, +2 in #1604, -8 in #1733,
+    +4 in #1810)."""
+    assert len(ALL_DEFS) + len(_SERVER_TOOLS) == 82
     golden = json.loads(_GOLDEN_PATH.read_text(encoding="utf-8"))
-    assert len(golden) == 78
+    assert len(golden) == 82
 
 
 @pytest.mark.unit
@@ -153,7 +154,7 @@ def test_hiking_tools_registered() -> None:
         t["name"] for t in json.loads(_GOLDEN_PATH.read_text(encoding="utf-8"))
     }
     assert "ingest_hiking_sessions" in golden_names
-    assert len(golden_names) == 78
+    assert len(golden_names) == 82
 
     reader = MagicMock()
 

@@ -1661,6 +1661,141 @@
     }
   },
   {
+    "name": "log_meal",
+    "description": "Save one meal to the athlete's own food log (the source of truth for intake). Call only after the athlete has seen the estimate and said OK. items: one entry per food with kcal and optional PFC grams and basis (estimate / label / my_food). Returns {saved, date, meal, items:[{item_id, ...}], day_total:{date, kcal, protein_g, fat_g, carbs_g, item_count}}.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "date": {
+          "type": "string",
+          "description": "Day eaten (YYYY-MM-DD); not in the future"
+        },
+        "meal": {
+          "type": "string",
+          "description": "breakfast / lunch / dinner / snack",
+          "enum": [
+            "breakfast",
+            "lunch",
+            "dinner",
+            "snack"
+          ]
+        },
+        "items": {
+          "type": "array",
+          "description": "Foods in the meal",
+          "items": {
+            "$ref": "#/$defs/FoodItem"
+          },
+          "minItems": 1
+        },
+        "eaten_at": {
+          "type": "string",
+          "description": "Optional local time eaten (YYYY-MM-DDTHH:MM)"
+        }
+      },
+      "required": [
+        "date",
+        "meal",
+        "items"
+      ]
+    }
+  },
+  {
+    "name": "get_food_log",
+    "description": "Read the athlete's own food log for a day or a date range: per day, the live items grouped by meal (breakfast / lunch / dinner / snack) with item_id, and the day's total kcal and PFC. Deleted and replaced items are not shown.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "start_date": {
+          "type": "string",
+          "description": "First day (YYYY-MM-DD)"
+        },
+        "end_date": {
+          "type": "string",
+          "description": "Last day (YYYY-MM-DD); defaults to start_date"
+        }
+      },
+      "required": [
+        "start_date"
+      ]
+    }
+  },
+  {
+    "name": "update_food_item",
+    "description": "Correct one food-log item (amount, kcal, PFC, name, meal, basis). The old row is kept as deleted and a new row replaces it; fields not given carry over. Call only after the athlete said OK. Returns {saved, item, replaced_item_id, day_total}.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "item_id": {
+          "type": "integer",
+          "description": "item_id of a live food-log item"
+        },
+        "name": {
+          "type": "string",
+          "description": "New food name"
+        },
+        "amount_text": {
+          "type": "string",
+          "description": "New amount text"
+        },
+        "kcal": {
+          "type": "integer",
+          "description": "New kcal"
+        },
+        "protein_g": {
+          "type": "number",
+          "description": "New protein (g)"
+        },
+        "fat_g": {
+          "type": "number",
+          "description": "New fat (g)"
+        },
+        "carbs_g": {
+          "type": "number",
+          "description": "New carbs (g)"
+        },
+        "meal": {
+          "type": "string",
+          "description": "Move to another meal",
+          "enum": [
+            "breakfast",
+            "lunch",
+            "dinner",
+            "snack"
+          ]
+        },
+        "basis": {
+          "type": "string",
+          "description": "New basis",
+          "enum": [
+            "my_food",
+            "label",
+            "estimate"
+          ]
+        }
+      },
+      "required": [
+        "item_id"
+      ]
+    }
+  },
+  {
+    "name": "delete_food_item",
+    "description": "Remove one food-log item from the day's total. The row is only marked deleted (history is kept). Call only after the athlete said OK. Returns {deleted, item_id, day_total}.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "item_id": {
+          "type": "integer",
+          "description": "item_id of a live food-log item"
+        }
+      },
+      "required": [
+        "item_id"
+      ]
+    }
+  },
+  {
     "name": "get_server_info",
     "description": "Get diagnostic info about the running MCP server (shim started_at plus worker DB diagnostics). Use to verify readiness.",
     "inputSchema": {

@@ -1,6 +1,6 @@
 # MCP Tools Reference
 
-Auto-generated from the `ToolDef` registry (`garmin_mcp.tools.ALL_DEFS`) — **78 tools** (76 domain + 2 server). Do not edit by hand.
+Auto-generated from the `ToolDef` registry (`garmin_mcp.tools.ALL_DEFS`) — **82 tools** (80 domain + 2 server). Do not edit by hand.
 
 Regenerate with:
 
@@ -11,7 +11,7 @@ uv run --directory packages/garmin-mcp-server \
 
 Tools are callable as MCP tools (`mcp__garmin-db__<name>`) and, for domain tools, via the reloadless `garmin-db` CLI. Return shapes are not captured by the registry — call a tool (or read its handler) for the response structure.
 
-73 domain tools are also served to Claude Code on the web cloud sessions through the remote connector; they are marked `Remote: yes` ([remote-mcp.md](remote-mcp.md)).
+77 domain tools are also served to Claude Code on the web cloud sessions through the remote connector; they are marked `Remote: yes` ([remote-mcp.md](remote-mcp.md)).
 
 ## Contents
 
@@ -34,6 +34,7 @@ Tools are callable as MCP tools (`mcp__garmin-db__<name>`) and, for domain tools
 - [Training Plan Ledger](#training-plan-ledger) (6)
 - [gear](#gear) (1)
 - [query](#query) (2)
+- [nutrition](#nutrition) (4)
 - [Server](#server) (2)
 
 ## Export
@@ -1075,6 +1076,68 @@ Map of the athlete's DuckDB. Without table: every domain table with a one-line p
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
 | `table` | string | optional | A table name for its columns; omit for every table |
+
+## nutrition
+
+### `log_meal`
+
+CLI: `garmin-db nutrition log-meal`
+
+Remote: yes (served to cloud sessions, see remote-mcp.md)
+
+Save one meal to the athlete's own food log (the source of truth for intake). Call only after the athlete has seen the estimate and said OK. items: one entry per food with kcal and optional PFC grams and basis (estimate / label / my_food). Returns {saved, date, meal, items:[{item_id, ...}], day_total:{date, kcal, protein_g, fat_g, carbs_g, item_count}}.
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `date` | string | **required** | Day eaten (YYYY-MM-DD); not in the future |
+| `meal` | enum: `breakfast`, `lunch`, `dinner`, `snack` | **required** | breakfast / lunch / dinner / snack |
+| `items` | array[any] | **required** | Foods in the meal |
+| `eaten_at` | string | optional | Optional local time eaten (YYYY-MM-DDTHH:MM) |
+
+### `get_food_log`
+
+CLI: `garmin-db nutrition food-log`
+
+Remote: yes (served to cloud sessions, see remote-mcp.md)
+
+Read the athlete's own food log for a day or a date range: per day, the live items grouped by meal (breakfast / lunch / dinner / snack) with item_id, and the day's total kcal and PFC. Deleted and replaced items are not shown.
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `start_date` | string | **required** | First day (YYYY-MM-DD) |
+| `end_date` | string | optional | Last day (YYYY-MM-DD); defaults to start_date |
+
+### `update_food_item`
+
+CLI: `garmin-db nutrition update-food-item`
+
+Remote: yes (served to cloud sessions, see remote-mcp.md)
+
+Correct one food-log item (amount, kcal, PFC, name, meal, basis). The old row is kept as deleted and a new row replaces it; fields not given carry over. Call only after the athlete said OK. Returns {saved, item, replaced_item_id, day_total}.
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `item_id` | integer | **required** | item_id of a live food-log item |
+| `name` | string | optional | New food name |
+| `amount_text` | string | optional | New amount text |
+| `kcal` | integer | optional | New kcal |
+| `protein_g` | number | optional | New protein (g) |
+| `fat_g` | number | optional | New fat (g) |
+| `carbs_g` | number | optional | New carbs (g) |
+| `meal` | enum: `breakfast`, `lunch`, `dinner`, `snack` | optional | Move to another meal |
+| `basis` | enum: `my_food`, `label`, `estimate` | optional | New basis |
+
+### `delete_food_item`
+
+CLI: `garmin-db nutrition delete-food-item`
+
+Remote: yes (served to cloud sessions, see remote-mcp.md)
+
+Remove one food-log item from the day's total. The row is only marked deleted (history is kept). Call only after the athlete said OK. Returns {deleted, item_id, day_total}.
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `item_id` | integer | **required** | item_id of a live food-log item |
 
 ## Server
 

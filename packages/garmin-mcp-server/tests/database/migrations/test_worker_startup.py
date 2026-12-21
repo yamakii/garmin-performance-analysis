@@ -80,8 +80,9 @@ def test_server_startup_applies_migrations(tmp_path: Path) -> None:
         "add_activity_context_replaces",
         "add_form_baseline_dynamics_source",
         "add_splits_dynamics_suspect",
+        "add_food_log_tables",
     ]
-    assert MigrationRunner(db_path).get_current_version() == 39
+    assert MigrationRunner(db_path).get_current_version() == 40
 
 
 @pytest.mark.integration
@@ -105,7 +106,7 @@ def test_worker_startup_applies_migrations_23_24(tmp_path: Path) -> None:
         conn.close()
 
     assert version_row is not None
-    assert version_row[0] == 39
+    assert version_row[0] == 40
     assert {
         "training_blocks",
         "training_block_versions",

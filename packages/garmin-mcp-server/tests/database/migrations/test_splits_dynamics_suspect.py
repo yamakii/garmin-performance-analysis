@@ -46,4 +46,5 @@ def test_registry_has_version_39() -> None:
     assert [(v, n) for v, n, _ in MIGRATIONS if v >= 38] == [
         (38, "add_form_baseline_dynamics_source"),
         (39, "add_splits_dynamics_suspect"),
+        (40, "add_food_log_tables"),
     ]

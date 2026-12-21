@@ -88,13 +88,13 @@ def test_readme_tool_count_matches_registry() -> None:
 
 
 @pytest.mark.unit
-def test_doc_magic_numbers_tools_78() -> None:
-    """After #1733 the live MCP surface is 78 tools; docs/registry must agree."""
-    assert _expected_tool_count() == 78
+def test_doc_magic_numbers_tools_82() -> None:
+    """After #1810 the live MCP surface is 82 tools; docs/registry must agree."""
+    assert _expected_tool_count() == 82
     for doc in _DOC_PATHS:
         text = doc.read_text(encoding="utf-8")
         for count in _numbers_before(r"(?:MCP )?tools", text):
-            assert count == 78, f"{doc.name}: doc says {count} tools, expected 78"
+            assert count == 82, f"{doc.name}: doc says {count} tools, expected 82"
 
 
 @pytest.mark.integration

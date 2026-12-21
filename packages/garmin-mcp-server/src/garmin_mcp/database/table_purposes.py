@@ -45,6 +45,10 @@ TABLE_PURPOSES: dict[str, str] = {
         "Per day morning recovery: resting HR, overnight HRV and its baseline, "
         "sleep duration/score, training readiness, body battery, stress."
     ),
+    "food_log_items": (
+        "The athlete's own food log, one row per food (kcal, PFC, meal); "
+        "deleted_at marks removed rows and replaces_item_id links an edit."
+    ),
     "form_baseline_history": (
         "Trained form-baseline models (GCT/VO/VR/power vs speed) per period; "
         "what form_evaluations' expected values come from."
@@ -68,6 +72,7 @@ TABLE_PURPOSES: dict[str, str] = {
         "Garmin's lactate-threshold estimate (HR, speed, FTP) as fetched with "
         "each activity; date_hr says when Garmin last updated it."
     ),
+    "my_foods": "The athlete's registered foods (name, serving, kcal, PFC).",
     "performance_trends": (
         "Per run phase summary (warmup/run/recovery/cooldown pace, HR, cadence), "
         "pace consistency and HR drift."
