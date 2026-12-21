@@ -19,7 +19,7 @@ import { join } from 'node:path'
 // Case vocabularies (cases.schema.json), shared by run-eval.mjs and indicators.mjs.
 export const PATTERNS = ['A', 'B', 'C', 'D', 'E', 'F']
 // Where a coach output is produced: the run_note section or a conversational skill.
-export const SURFACES = ['run_note', 'run-debrief', 'coach', 'daily-checkin', 'weekly-review', 'plan-block', 'schedule-workout']
+export const SURFACES = ['run_note', 'run-debrief', 'race-debrief', 'coach', 'daily-checkin', 'weekly-review', 'plan-block', 'schedule-workout']
 // Incident-log fields every non-legacy case must carry (coach-incident-protocol.md).
 export const INCIDENT_FIELDS = ['logged', 'source', 'triage', 'surface']
 
