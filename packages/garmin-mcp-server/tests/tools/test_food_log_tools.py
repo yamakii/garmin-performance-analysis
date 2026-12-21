@@ -8,13 +8,16 @@ fresh DB with the full schema.
 
 from __future__ import annotations
 
+import asyncio
 import json
+import logging
 from pathlib import Path
 from typing import Any
 
 import duckdb
 import pytest
 
+from garmin_mcp import remote_server
 from garmin_mcp.database.db_reader import GarminDBReader
 from garmin_mcp.tools import REMOTE_DEFS_BY_NAME
 from garmin_mcp.worker import handle
@@ -218,3 +221,48 @@ def test_food_log_tools_are_remote() -> None:
     for name in FOOD_LOG_TOOLS:
         assert name in REMOTE_DEFS_BY_NAME, name
     assert set(FOOD_LOG_TOOLS) <= set(json.loads(_SNAPSHOT.read_text()))
+
+
+class _InProcessWorker:
+    """Remote-scoped worker that runs the real handler on the test DB."""
+
+    def __init__(self, db_path: Path) -> None:
+        self.reader = GarminDBReader(db_path=str(db_path))
+
+    async def rpc(
+        self, op: str, tool: str = "", args: dict[str, Any] | None = None
+    ) -> dict[str, Any]:
+        req: dict[str, Any] = {"op": op, "tool": tool, "args": args or {}}
+        resp: dict[str, Any] = handle(req, self.reader, "remote")
+        return resp
+
+
+@pytest.mark.integration
+def test_food_log_remote_calls_are_audited_without_values(
+    db_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Through the remote shim, each call writes one audit line with names only."""
+    from mcp.types import CallToolRequestParams
+
+    shim = remote_server.RemoteShim(_InProcessWorker(db_path))  # type: ignore[arg-type]
+    args = {"date": "2026-12-20", "meal": "breakfast", "items": [TOAST]}
+
+    async def _call(name: str, arguments: dict[str, Any]) -> Any:
+        params = CallToolRequestParams(name=name, arguments=arguments)
+        return await shim.call_tool(None, params)  # type: ignore[arg-type]
+
+    with caplog.at_level(logging.INFO, logger="garmin_mcp.remote.audit"):
+        result = asyncio.run(_call("log_meal", args))
+        asyncio.run(_call("get_food_log", {"start_date": "2026-12-20"}))
+
+    assert result.is_error in (False, None)
+    lines = [
+        r.getMessage() for r in caplog.records if r.name == "garmin_mcp.remote.audit"
+    ]
+    assert len(lines) == 2
+    first = json.loads(lines[0])
+    assert first["tool"] == "log_meal"
+    assert first["outcome"] == "ok"
+    assert sorted(first["arg_keys"]) == ["date", "items", "meal"]
+    for value in ("トースト", "200", "2026-12-20", "breakfast"):
+        assert all(value not in line for line in lines), value
