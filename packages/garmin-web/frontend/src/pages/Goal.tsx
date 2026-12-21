@@ -1,5 +1,6 @@
 import type { JSX } from "react";
 import { useGoal, useRaceReadiness } from "../api/hooks";
+import ClampedProse from "../components/ClampedProse";
 import Disclosure from "../components/Disclosure";
 import EmptyState, { CliCommand } from "../components/EmptyState";
 import { PageError, PageLoading } from "../components/PageState";
@@ -66,6 +67,30 @@ function isPriorityA(race: GoalRace): boolean {
 
 function isPriorityB(race: GoalRace): boolean {
   return (race.priority ?? "").toUpperCase() === "B";
+}
+
+const FINISHED_STATUSES = new Set(["done", "completed", "cancelled"]);
+
+/**
+ * A race still ahead: not marked finished, and dated today or later (or not
+ * dated yet). The B column is a countdown, so a B race that has been run
+ * belongs in the list below rather than in the band as "開催済み".
+ */
+function isStillAhead(race: GoalRace): boolean {
+  if (FINISHED_STATUSES.has((race.status ?? "").toLowerCase())) {
+    return false;
+  }
+  const days = daysUntil(race.race_date);
+  return days == null || days >= 0;
+}
+
+/** Latest season first: the API returns seasons in the order they were saved. */
+function newestSeasonFirst(
+  retrospectives: SeasonRetrospective[],
+): SeasonRetrospective[] {
+  const key = (retro: SeasonRetrospective) =>
+    retro.period_end ?? retro.period_start ?? "";
+  return [...retrospectives].sort((a, b) => key(b).localeCompare(key(a)));
 }
 
 /** "2099-02-01 SUN" — the header-style date the brief uses for a race day. */
@@ -182,13 +207,17 @@ function RaceColumns({
   return (
     <section
       aria-label="目標レース"
-      className="grid border-t border-b border-t-ink border-b-hairline md:grid-cols-2"
+      // One race (no B still ahead) takes the full width rather than leaving
+      // an empty half beside it.
+      className={`grid border-t border-b border-t-ink border-b-hairline ${
+        races.length > 1 ? "md:grid-cols-2" : ""
+      }`}
     >
       {races.map((race, index) => (
         <RaceColumn
           key={race.goal_id}
           race={race}
-          first={index === 0}
+          side={races.length === 1 ? "only" : index === 0 ? "left" : "right"}
           progress={race.goal_id === predictionRaceId ? progress : null}
           label={label}
         />
@@ -199,12 +228,12 @@ function RaceColumns({
 
 function RaceColumn({
   race,
-  first,
+  side,
   progress,
   label,
 }: {
   race: GoalRace;
-  first: boolean;
+  side: "left" | "right" | "only";
   progress: RaceReadinessProgress | null;
   label: string;
 }): JSX.Element {
@@ -218,16 +247,30 @@ function RaceColumn({
   return (
     <div
       className={`flex flex-col gap-3 py-5 ${
-        first ? "md:border-r md:border-hairline md:pr-8" : "md:pl-8"
+        side === "left"
+          ? "md:border-r md:border-hairline md:pr-8"
+          : side === "right"
+            ? "md:pl-8"
+            : ""
       }`}
     >
-      <p className="flex flex-wrap items-center gap-2 font-mono text-xs text-ink-muted">
-        <span className={tagClass}>{priority}</span>
-        <span>
-          {race.race_name ?? "レース未設定"} · {raceDateLabel(race.race_date)} ·{" "}
-          {goalTypeLabel(race.goal_type)} {formatDistanceKm(race.distance_km, 1)}
-        </span>
-      </p>
+      {/*
+       * The race name is the column's title; date and distance are its
+       * caption. Run together in one 12px mono line, the name was the hardest
+       * thing to find on a phone.
+       */}
+      <div className="flex flex-col gap-1">
+        <p className="flex items-center gap-2">
+          <span className={`font-mono text-xs ${tagClass}`}>{priority}</span>
+          <span className="text-base font-bold text-ink">
+            {race.race_name ?? "レース未設定"}
+          </span>
+        </p>
+        <p className="font-mono text-xs text-ink-muted">
+          {raceDateLabel(race.race_date)} · {goalTypeLabel(race.goal_type)}{" "}
+          {formatDistanceKm(race.distance_km, 1)}
+        </p>
+      </div>
 
       {days == null ? (
         <p className="text-sm text-ink-muted">日程未定</p>
@@ -240,15 +283,20 @@ function RaceColumn({
         </p>
       )}
 
+      {/*
+       * Cells stack label over value and push the value down, so a label that
+       * wraps on a phone ("予測 (客観VDOT 37.1)") does not lift its number
+       * above the others.
+       */}
       <dl className="grid grid-cols-3 gap-x-4 gap-y-1">
-        <div>
+        <div className="flex flex-col justify-end">
           <dt className="font-mono text-xs text-ink-muted">目標</dt>
           <dd className="mt-0.5 font-mono text-[15px] text-ink">
             {formatTargetTime(race.target_time_seconds)}
           </dd>
         </div>
         {race.result_time_seconds != null && (
-          <div>
+          <div className="flex flex-col justify-end">
             <dt className="font-mono text-xs text-ink-muted">実績</dt>
             <dd className="mt-0.5 font-mono text-[15px] font-semibold text-ink">
               {formatTargetTime(race.result_time_seconds)}
@@ -257,7 +305,7 @@ function RaceColumn({
         )}
         {progress != null && (
           <>
-            <div>
+            <div className="flex flex-col justify-end">
               <dt className="font-mono text-xs text-ink-muted">
                 {label}
               </dt>
@@ -265,7 +313,7 @@ function RaceColumn({
                 {formatTargetTime(progress.predicted_time_seconds)}
               </dd>
             </div>
-            <div>
+            <div className="flex flex-col justify-end">
               <dt className="font-mono text-xs text-ink-muted">差</dt>
               {/*
                * Only a race the backend calls 遅れ is marked: inside the
@@ -286,8 +334,12 @@ function RaceColumn({
         )}
       </dl>
 
+      {/*
+       * Notes grow into a running log of decisions (the A race's is ~2,000
+       * characters); unclamped it buried the page on a phone.
+       */}
       {race.notes != null && race.notes.trim() !== "" && (
-        <p className="text-[13px] leading-[1.6] text-ink-muted">{race.notes}</p>
+        <ClampedProse text={race.notes} lines={3} />
       )}
     </div>
   );
@@ -298,9 +350,8 @@ function FocusRow({ section }: { section: FocusSection }): JSX.Element {
   return (
     <div className="grid gap-x-8 gap-y-1 border-b border-hairline py-3 md:grid-cols-[160px_1fr]">
       <p className="text-[13px] font-bold text-ink">{section.title}</p>
-      <p className="text-sm leading-[1.7] whitespace-pre-line text-ink-soft">
-        {section.body}
-      </p>
+      {/* A rule's point comes first; its long tail of conditions folds. */}
+      <ClampedProse text={section.body} lines={4} />
     </div>
   );
 }
@@ -386,9 +437,10 @@ function OtherRaceRow({ race }: { race: GoalRace }): JSX.Element {
 /** The `key_learnings` of a season, as the quoted line it is. */
 function Learning({ text }: { text: string }): JSX.Element {
   return (
-    <p className="border-l-2 border-ink pl-3 text-sm leading-[1.7] whitespace-pre-line text-ink-soft">
-      <span className="font-bold text-ink">学び:</span> {text}
-    </p>
+    <div className="border-l-2 border-ink pl-3">
+      <p className="text-sm font-bold text-ink">学び:</p>
+      <ClampedProse text={text} lines={4} />
+    </div>
   );
 }
 
@@ -420,9 +472,7 @@ function RetrospectiveRow({
       </div>
       <div className="flex flex-col gap-2">
         {retro.narrative != null && (
-          <p className="text-sm leading-[1.7] whitespace-pre-line text-ink-soft">
-            {retro.narrative}
-          </p>
+          <ClampedProse text={retro.narrative} lines={3} />
         )}
         {hasLearning &&
           (showLearning ? (
@@ -482,7 +532,7 @@ export default function Goal() {
   // race, so no race appears twice on the page.
   const featuredRaces = [
     goals.find(isPriorityA),
-    goals.find(isPriorityB),
+    goals.find((race) => isPriorityB(race) && isStillAhead(race)),
   ].filter((race): race is GoalRace => race != null);
   const featuredIds = new Set(featuredRaces.map((race) => race.goal_id));
   const otherRaces = goals.filter((race) => !featuredIds.has(race.goal_id));
@@ -533,7 +583,9 @@ export default function Goal() {
         {hasProfile ? (
           <div className="flex flex-col gap-4">
             {profile.current_focus != null && (
-              <p className="text-xl leading-snug font-bold text-ink">
+              // A phase line runs to a few sentences; at 20px bold it read as
+              // a wall of heading on a phone, so it steps down there.
+              <p className="text-[17px] leading-[1.6] font-bold text-ink md:text-xl md:leading-snug">
                 {profile.current_focus}
               </p>
             )}
@@ -581,7 +633,7 @@ export default function Goal() {
       <SectionBlock title="昨季の振り返り">
         {retrospectives.length > 0 ? (
           <div className="border-t border-hairline">
-            {retrospectives.map((retro, index) => (
+            {newestSeasonFirst(retrospectives).map((retro, index) => (
               <RetrospectiveRow
                 key={retro.retro_id}
                 retro={retro}

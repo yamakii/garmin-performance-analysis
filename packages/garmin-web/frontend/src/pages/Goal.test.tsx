@@ -1,6 +1,6 @@
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor, within } from "../test/utils";
+import { fireEvent, render, screen, waitFor, within } from "../test/utils";
 import Goal from "./Goal";
 
 // echarts needs a real canvas; jsdom has none, so the prediction chart's
@@ -392,6 +392,102 @@ describe("Goal", () => {
     const trigger = screen.getByText("学びを表示");
     expect(trigger.closest("details")?.hasAttribute("open")).toBe(false);
     expect(screen.getByText("週2回の補強を継続する")).toBeInTheDocument();
+  });
+
+  it("test_goal_long_note_is_clamped", async () => {
+    // A race's notes grow into a running log (the real A race carries ~2,000
+    // characters); on a phone that wall used to sit under the countdown.
+    const longNote = `本命。${"【経緯】ペースの段を決め直した記録です。".repeat(20)}`;
+    stubFetch({
+      profile: EMPTY_PROFILE,
+      goals: [{ ...A_RACE, notes: longNote }, B_RACE],
+      retrospectives: [],
+    });
+
+    renderGoal();
+
+    const band = await screen.findByLabelText("目標レース");
+    const inBand = within(band);
+    // Only the long note gets a toggle; the short B note is shown as is.
+    const toggle = inBand.getByRole("button", { name: "続きを読む" });
+    expect(inBand.getAllByRole("button")).toHaveLength(1);
+    expect(inBand.getByText("調整レース")).toBeInTheDocument();
+
+    fireEvent.click(toggle);
+    expect(inBand.getByRole("button", { name: "閉じる" })).toBeInTheDocument();
+    expect(inBand.getByText(/^本命。/)).toBeInTheDocument();
+  });
+
+  it("test_goal_finished_b_race_is_not_featured", async () => {
+    const finishedB = {
+      ...B_RACE,
+      goal_id: 5,
+      race_name: "新潟シティマラソン",
+      race_date: "2000-10-11",
+      status: "completed",
+    };
+    const upcomingB = {
+      ...B_RACE,
+      goal_id: 6,
+      race_name: "青梅マラソン",
+      race_date: FUTURE_DATE,
+    };
+    stubFetch({
+      profile: EMPTY_PROFILE,
+      goals: [A_RACE, finishedB, upcomingB],
+      retrospectives: [],
+    });
+
+    renderGoal();
+
+    const band = await screen.findByLabelText("目標レース");
+    // The band counts down to what is still ahead: the finished B race moves
+    // to the list, the upcoming one takes the B column.
+    expect(within(band).getByText("青梅マラソン")).toBeInTheDocument();
+    expect(within(band).queryByText("新潟シティマラソン")).toBeNull();
+    expect(within(band).queryByText("開催済み")).toBeNull();
+    expect(screen.getByText("新潟シティマラソン")).toBeInTheDocument();
+    expect(screen.getByText("B · 完了")).toBeInTheDocument();
+  });
+
+  it("test_goal_retrospectives_newest_first", async () => {
+    // The API returns seasons by retro_id, oldest first.
+    stubFetch({
+      profile: EMPTY_PROFILE,
+      goals: [],
+      retrospectives: [
+        {
+          retro_id: 1,
+          season_label: "2024秋シーズン",
+          period_start: "2024-09-01",
+          period_end: "2024-12-31",
+          narrative: "距離を踏めませんでした。",
+          key_learnings: "週2回の補強を継続する",
+        },
+        {
+          retro_id: 2,
+          season_label: "2025秋シーズン",
+          period_start: "2025-09-01",
+          period_end: "2025-12-31",
+          narrative: "故障なく走り込めました。",
+          key_learnings: "ロング走でのペース管理を重視する",
+        },
+      ],
+    });
+
+    const { container } = renderGoal();
+
+    await screen.findByText("2025秋シーズン");
+    const text = container.textContent ?? "";
+    expect(text.indexOf("2025秋シーズン")).toBeLessThan(
+      text.indexOf("2024秋シーズン"),
+    );
+    // The open learning is the newest season's.
+    const open = screen.getByText("ロング走でのペース管理を重視する");
+    expect(open.closest("details")).toBeNull();
+    expect(
+      screen.getByText("週2回の補強を継続する").closest("details"),
+    ).not.toBeNull();
   });
 
   it("test_sections_order", async () => {
