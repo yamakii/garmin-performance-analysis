@@ -8,7 +8,7 @@
   "plugins": [
     {
       "name": "garmin-coach",
-      "description": "Running coach skills over the garmin-db connector: daily check-in, run and race debriefs, coaching questions, weekly review, block and goal planning, Garmin workout scheduling, and run analysis.",
+      "description": "Running coach skills over the garmin-db connector: daily check-in, run and race debriefs, coaching questions, weekly review, block and goal planning, Garmin workout scheduling, run analysis, and meal logging.",
       "skills": [
         "coach",
         "daily-checkin",
@@ -18,7 +18,8 @@
         "schedule-workout",
         "plan-block",
         "set-goal",
-        "analyze-activity"
+        "analyze-activity",
+        "log-meal"
       ]
     }
   ],
