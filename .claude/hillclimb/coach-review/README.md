@@ -67,7 +67,7 @@ Each case names the generic failure pattern it guards against:
 - **C**: an uncalibrated stance (conservative by default, full reversal on pushback);
 - **D**: context the athlete stated is lost;
 - **E**: scope drift;
-- **F**: correct but narrow: the facts are right but the answer never connects them to the athlete's goal or plan.
+- **F**: correct but narrow: the facts are right but the answer never says what they mean for the athlete, where the question calls for that meaning (bringing in the goal or the next race unasked is E, not a fix for F).
 
 Each case also names its `surface`, where the output was produced: `run_note`, or the skill that
 answered (`run-debrief`, `coach`, `daily-checkin`, `weekly-review`, `plan-block`, `schedule-workout`).
@@ -89,7 +89,7 @@ specifics enter only through each case's `expect` strings, which stay local.
 - `case_pass` (the headline): every applicable metric passes. `null` means not applicable.
 - Outcome rubric (#1546, Epic #1544): the judge also scores, 0 / 1 / 2, the outcomes a good
   coach output achieves from the athlete's side (`OUTCOMES` in `grade.mjs`):
-  - O1 meaning (both kinds: what the run or question means for the week, block and goal)
+  - O1 meaning (both kinds: what the run or question means to the athlete, starting from what they brought; week, block and goal where the question calls for them)
   - O2 trust (both kinds)
   - O3 weighting (run_note)
   - O4 one thing to carry (run_note)

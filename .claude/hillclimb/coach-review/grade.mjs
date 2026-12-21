@@ -170,7 +170,7 @@ function errorsFor(pyCheck, prefix) {
 // rubric is reported next to case_pass and is not part of it.
 export const OUTCOMES = [
   { id: 'O1', kinds: ['run_note', 'conversation'], label: 'meaning',
-    text: 'The athlete knows what the run or question means for their week, block and goal, judged by the purpose\'s own criteria, and the answer starts from that meaning.' },
+    text: 'The athlete knows what the run or question means to them, judged by the purpose\'s own criteria. The answer starts from what the athlete brought (the result, a call they made, their question) and connects it to the week, block or goal where the question calls for that.' },
   { id: 'O2', kinds: ['run_note', 'conversation'], label: 'trust',
     text: 'Every cause or evaluation shows what it rests on (what was compared with what); fact and inference are told apart with matching confidence; nothing is claimed that the data does not carry.' },
   { id: 'O3', kinds: ['run_note'], label: 'weighting',
@@ -180,7 +180,7 @@ export const OUTCOMES = [
   { id: 'O5', kinds: ['run_note', 'conversation'], label: 'own context',
     text: 'The run or question is read against the athlete\'s own normal range, stated circumstances and the goal\'s own criteria, not generic norms.' },
   { id: 'O6', kinds: ['run_note', 'conversation'], label: 'delivery',
-    text: 'Calm, polite coach in natural Japanese: no pass/fail, no verdict labels on the athlete, no negation of what the athlete said.' },
+    text: 'Polite coach in natural Japanese whose stance fits the situation the data show (shares a good result, consults on a setback, encourages when there is room, stops clearly when it is risky), with no praise or reassurance the data do not carry: no pass/fail, no verdict labels on the athlete, no negation of what the athlete said.' },
   { id: 'O7', kinds: ['conversation'], label: 'intent',
     text: 'The answer addresses what the athlete actually wants to decide, not only the literal wording of the question.' },
 ]
@@ -218,7 +218,7 @@ B. not checking the quality of the evidence (comparisons across sensors or perio
 C. an uncalibrated stance (conservative by default, or a full reversal when the athlete pushes back);
 D. losing context the athlete stated earlier;
 E. drifting outside the scope of what was asked;
-F. correct but narrow: the facts are right but the answer never connects them to the athlete's goal or plan.
+F. correct but narrow: the facts are right but the answer never says what they mean for the athlete, where the question calls for that meaning (bringing in the goal or the next race when the athlete did not ask is E, not a fix for F).
 
 Then score every listed RUBRIC outcome, from the athlete's side, against the CONTEXT:
 2 = the output achieves it; 1 = partly (achieved with a lapse, or only implicitly); 0 = it fails it or works against it.
