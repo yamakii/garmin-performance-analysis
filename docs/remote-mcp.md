@@ -1,7 +1,7 @@
 # Remote MCP: the coach from Claude Code on the web
 
-Use the coaching skills (`/coach`, `/daily-checkin`, `/run-debrief`, `/weekly-review`,
-`/schedule-workout`) from a **Claude Code on the web** cloud session (claude.ai/code) while
+Use the coaching skills (`/coach`, `/daily-checkin`, `/run-debrief`, `/race-debrief`,
+`/weekly-review`, `/schedule-workout`) from a **Claude Code on the web** cloud session (claude.ai/code) while
 the data stays in DuckDB on the home machine. Epic #1671.
 
 This repository is public. This page and everything in the repo stay generic: the real

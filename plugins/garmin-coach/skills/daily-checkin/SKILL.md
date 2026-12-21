@@ -67,5 +67,5 @@ argument-hint: [YYYY-MM-DD]
   7 日平均は `window.status = "ok"` のときだけ
 - 今日の走りに関わること（攻めてよい材料も、気をつけたいことも）は、表の読み上げではなく今日の走りにどう関わるかとして、多くて 2 つ
 
-週次レビューの生成（`/weekly-review`）、Garmin への登録（`/schedule-workout`）、ラン後の原因分析（`/run-debrief`）は
+週次レビューの生成（`/weekly-review`）、Garmin への登録（`/schedule-workout`）、ラン後の振り返り（`/run-debrief`、レースは `/race-debrief`）は
 このスキルでは行わない。

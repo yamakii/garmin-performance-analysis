@@ -70,7 +70,7 @@ test('test_coverage_counts_surface_by_pattern', () => {
 
 test('test_coverage_reports_missing_surfaces', () => {
   const missing = uncoveredSurfaces([{ id: 'a', surface: 'coach', pattern: 'F' }])
-  assert.deepEqual(missing, ['run_note', 'run-debrief', 'daily-checkin', 'weekly-review', 'plan-block', 'schedule-workout'])
+  assert.deepEqual(missing, ['run_note', 'run-debrief', 'race-debrief', 'daily-checkin', 'weekly-review', 'plan-block', 'schedule-workout'])
   assert.ok(!missing.includes('coach'))
   assert.equal(coverage([{ id: 'a', surface: 'coach', pattern: 'F' }])['plan-block'], undefined)
 })

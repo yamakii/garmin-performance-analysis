@@ -1,6 +1,6 @@
 ---
 name: run-debrief
-description: Post-run coaching conversation about one completed run — responds as a coach to what the athlete brings (how it felt, the calls they made, their questions), drawing on their block, goals and own history in the DB (query_db / get_db_catalog) to stay accurate rather than following a fixed recipe. Use when the user asks about or reports on a completed run (例:「今日のランは心拍以上に疲れた」「フォームの崩れの原因は？」「split 5 で毎回悪くなるのは地形？」「今日の28kmの振り返りをしたい」「このロングはさいたまに向けてどう？」). Argument is the activity date YYYY-MM-DD (defaults to today).
+description: Post-run coaching conversation about one completed practice run — responds as a coach to what the athlete brings (how it felt, the calls they made, their questions), drawing on their block, goals and own history in the DB (query_db / get_db_catalog) to stay accurate rather than following a fixed recipe. Use when the user asks about or reports on a completed practice run (例:「今日のランは心拍以上に疲れた」「フォームの崩れの原因は？」「split 5 で毎回悪くなるのは地形？」「今日の28kmの振り返りをしたい」「このロングはさいたまに向けてどう？」). A race goes to /race-debrief. Argument is the activity date YYYY-MM-DD (defaults to today).
 argument-hint: [YYYY-MM-DD]
 ---
 
@@ -24,7 +24,7 @@ ToolSearch(query="select:mcp__garmin-db__get_activity_by_date,mcp__garmin-db__ge
 `get_coaching_rules(scopes=["debrief", "conversation"])`、`get_current_standing(on_date=<対象日>)`、
 `get_run_report(activity_id)`、`get_activity_context(activity_ids=[...])`、`get_symptom_status(date=<対象日>)` を読みます。
 
-応えるのに要るものがほかにあれば確かめに行きます。走者自身の比べられる過去のラン・レースや指標の推移は
+応えるのに要るものがほかにあれば確かめに行きます。走者自身の比べられる過去のランや指標の推移は
 `get_db_catalog` で場所を見て `query_db` で、専用ツールは近道として。ほかの `mcp__garmin-db__*` もその場で
 ToolSearch してよいです。
 

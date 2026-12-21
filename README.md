@@ -84,6 +84,7 @@ Conversational coaching runs through dedicated skills so the same data set is re
 ```
 /daily-checkin [date]         # pre-run: today's recovery + load + this week's prescription
 /run-debrief [date]           # post-run: why a run felt hard / form slipped / a split degraded
+/race-debrief [date]          # post-race: result vs goal, pacing, taper and recovery
 /schedule-workout [date]      # push the weekly-review prescription to the Garmin calendar ([MCP] workout)
 /weekly-review [week]         # coach review of the target week, saved to DuckDB
 ```

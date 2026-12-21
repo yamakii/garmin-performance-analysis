@@ -1,6 +1,6 @@
 ---
 name: coach
-description: General coaching consultation — answers the athlete's training question (race strategy, pacing, gear, training theory applied to their own plan, "should I…") after reading their own standing rules, goals, current block and this week's prescription, so the answer is anchored to their plan and data rather than generic advice. Use for running questions that are not today's readiness (/daily-checkin), a completed run (/run-debrief), the weekly plan (/weekly-review) or block registration (/plan-block) (例:「戸田ハーフの狙いを相談したい」「帰宅ラン用のシューズを相談したい」「ジョグで速くなるのはなぜ？」「保護期間は保守的すぎない？」). Argument is the question (optional).
+description: General coaching consultation — answers the athlete's training question (race strategy and pacing before a race, gear, training theory applied to their own plan, "should I…") after reading their own standing rules, goals, current block and this week's prescription, so the answer is anchored to their plan and data rather than generic advice. Use for running questions that are not today's readiness (/daily-checkin), a completed practice run (/run-debrief) or race (/race-debrief), the weekly plan (/weekly-review) or block registration (/plan-block) (例:「戸田ハーフの狙いを相談したい」「帰宅ラン用のシューズを相談したい」「ジョグで速くなるのはなぜ？」「保護期間は保守的すぎない？」). Argument is the question (optional).
 argument-hint: [question]
 ---
 
