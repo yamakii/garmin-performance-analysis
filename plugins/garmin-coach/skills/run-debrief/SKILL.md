@@ -17,12 +17,12 @@ argument-hint: [YYYY-MM-DD]
 ## 2. 下調べ（間違えないために）
 
 ```
-ToolSearch(query="select:mcp__garmin-db__get_activity_by_date,mcp__garmin-db__get_run_report,mcp__garmin-db__get_current_standing,mcp__garmin-db__get_coaching_rules,mcp__garmin-db__get_activity_context,mcp__garmin-db__save_activity_context,mcp__garmin-db__get_db_catalog,mcp__garmin-db__query_db,mcp__garmin-db__get_race_readiness,mcp__garmin-db__get_durability_trend,mcp__garmin-db__get_long_run_progression_gate,mcp__garmin-db__get_splits_comprehensive,mcp__garmin-db__get_weather_data,mcp__garmin-db__get_recovery_status,mcp__garmin-db__get_wellness_baseline_deviation")
+ToolSearch(query="select:mcp__garmin-db__get_activity_by_date,mcp__garmin-db__get_run_report,mcp__garmin-db__get_current_standing,mcp__garmin-db__get_coaching_rules,mcp__garmin-db__get_activity_context,mcp__garmin-db__save_activity_context,mcp__garmin-db__get_symptom_status,mcp__garmin-db__save_symptom,mcp__garmin-db__get_db_catalog,mcp__garmin-db__query_db,mcp__garmin-db__get_race_readiness,mcp__garmin-db__get_durability_trend,mcp__garmin-db__get_long_run_progression_gate,mcp__garmin-db__get_splits_comprehensive,mcp__garmin-db__get_weather_data,mcp__garmin-db__get_recovery_status,mcp__garmin-db__get_wellness_baseline_deviation")
 ```
 
 `get_activity_by_date(date=<対象日>)` で activity_id を取り（同日に補強などがあればランを選ぶ）、同じターンで
 `get_coaching_rules(scopes=["debrief", "conversation"])`、`get_current_standing(on_date=<対象日>)`、
-`get_run_report(activity_id)`、`get_activity_context(activity_ids=[...])` を読みます。
+`get_run_report(activity_id)`、`get_activity_context(activity_ids=[...])`、`get_symptom_status(date=<対象日>)` を読みます。
 
 応えるのに要るものがほかにあれば確かめに行きます。走者自身の比べられる過去のラン・レースや指標の推移は
 `get_db_catalog` で場所を見て `query_db` で、専用ツールは近道として。ほかの `mcp__garmin-db__*` もその場で
@@ -32,4 +32,4 @@ ToolSearch してよいです。
 
 走者がやったこと・決めたことに、自分の見方で応えます。確かめた数字は、その見方を支える分だけ使います。
 
-- このスキルが DuckDB に書くのは `save_activity_context` だけ。保存分析をやり直したいときは `/analyze-activity <date>` を案内する
+- このスキルが DuckDB に書くのは `save_activity_context` と `save_symptom`（走者が痛み・違和感を述べたとき）だけ。保存分析をやり直したいときは `/analyze-activity <date>` を案内する

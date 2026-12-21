@@ -38,6 +38,7 @@ Consolidated reference for all analysis rules.
 - **保守的なゲート**（カットバック・ACWR・症状・保護期間）は結論ではなく入力。抑える理由（`reason_ja`）を `gate_counterweight` と並べ、推奨は1つ。`cutback_due` を覆すのは記録されたオーナー決定だけ
 - **走者専用のルール**は `get_coaching_rules(scopes=[...])` で読み、`rule_text` を指示として適用する（`rationale` は背景で引用しない）。リポジトリには書かない
 - **走者が述べたランの事情**（荷物・通勤・歩いた理由など）は `get_activity_context` で読み、答えが出ていることを質問しない。会話で述べられたら確認を取らず `save_activity_context` で保存し「（記録しました: …）」の一行だけを添える。事情は原因の説明であって改善点ではない
+- **走者が述べた痛み・違和感**は事情とは別に、確認を取らず `save_symptom`（部位ごとに 1 回。`phase` は感じた時点の `during_run` / `after_run` / `morning` / `rest_day`、`note` は本人の言葉）で記録し、`get_symptom_status` を読み直す。ゲートが点いたら上の保守的なゲートとして、次の数日をどうするかをその会話の中で言う
 
 ### 走者が自分の見立てを添えて聞いたとき（Athlete's Own Read）
 
