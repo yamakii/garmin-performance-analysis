@@ -32,7 +32,7 @@
         ".claude/skills/schedule-workout/SKILL.md",
         ".claude/skills/set-goal/SKILL.md"
       ],
-      "reference_bytes": 69541
+      "reference_bytes": 70017
     },
     "dev_rules": {
       "kind": "files",
