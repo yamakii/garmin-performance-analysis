@@ -71,7 +71,7 @@ import type {
   SplitAnomaliesResponse,
   TimeSeriesResponse,
   TrackResponse,
-  TrainingBlock,
+  TrainingBlockDetail,
   WeeklyReview,
   WeightEconomyCoupling,
   WellnessBaselineDeviation,
@@ -272,7 +272,10 @@ export function useMonthPlan(
   });
 }
 
-export function useTrainingBlocks(): UseQueryResult<TrainingBlock[], Error> {
+export function useTrainingBlocks(): UseQueryResult<
+  TrainingBlockDetail[],
+  Error
+> {
   return useQuery({
     queryKey: ["trainingBlocks"],
     queryFn: () => fetchTrainingBlocks(),

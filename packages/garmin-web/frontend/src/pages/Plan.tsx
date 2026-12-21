@@ -1,8 +1,14 @@
 import type { JSX, ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { useMonthPlan, useWeeklyReviews } from "../api/hooks";
+import {
+  useMonthPlan,
+  useTrainingBlocks,
+  useWeeklyReviews,
+} from "../api/hooks";
 import CoachNote from "../components/CoachNote";
 import QueryBoundary from "../components/QueryBoundary";
+import SectionBlock from "../components/SectionBlock";
+import BlockLedger from "../components/plan/BlockLedger";
 import MiniMonth from "../components/plan/MiniMonth";
 import MonthGrid from "../components/plan/MonthGrid";
 import SessionLegend from "../components/plan/SessionLegend";
@@ -37,6 +43,26 @@ function shortMonthLabel(month: string): string {
 
 const NAV_BUTTON =
   "min-h-11 rounded-sm border border-ink px-3 text-[13px] font-bold whitespace-nowrap text-ink md:min-h-9";
+
+/**
+ * 長期計画: the season's blocks (#1805). Its own query, so a failure or an
+ * empty ledger only drops this section, never the month. Below md it sits
+ * above the small month; from md, under the grid, which already heads its
+ * weeks with the phases.
+ */
+function SeasonPlan({ todayIso }: { todayIso: string }): JSX.Element | null {
+  const blocks = useTrainingBlocks().data ?? [];
+  if (blocks.length === 0) {
+    return null;
+  }
+  return (
+    <div className="md:order-last">
+      <SectionBlock title="長期計画" stacked>
+        <BlockLedger blocks={blocks} todayIso={todayIso} />
+      </SectionBlock>
+    </div>
+  );
+}
 
 /** One figure of the month's summary row. */
 function Figure({
@@ -240,6 +266,7 @@ export default function Plan() {
                   </CoachNote>
                 </section>
               )}
+              <SeasonPlan todayIso={todayIso} />
               <div className="md:hidden">
                 <MiniMonth plan={plan} todayIso={todayIso} />
               </div>
