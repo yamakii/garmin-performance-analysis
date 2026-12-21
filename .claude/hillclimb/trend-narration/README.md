@@ -46,6 +46,14 @@ Runs resume at the (case, rep) key. A variant directory is one configuration
 programmatic graders, `node $F/regrade.mjs <variant>` re-scores stored outputs
 without model calls.
 
+**Running from a worktree or another checkout** (on the PC, e.g. a checkout under `/tmp`):
+set `GARMIN_DATA_DIR` to the main checkout's data directory (on the PC
+`$HOME/garmin_data/data`). The CONTEXT comes from `prefetch_trend_context` through
+`uv run`, not from garmin-db, so `.mcp.json` is not needed here. Without
+`GARMIN_DATA_DIR` the script looks for `data/` inside the new checkout, finds no DuckDB, and
+the case is recorded as a harness failure, not graded. This differs from coach-review, where the
+same gap is graded silently.
+
 Variant naming is fixed by the report builder (`baseline`, `v1`, `v2`, ...); the
 mapping to configurations is in `_state.json` → `variants`.
 

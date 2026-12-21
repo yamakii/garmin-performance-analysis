@@ -157,6 +157,27 @@ garmin-db to connect. A `--agent run-note-analyst` session has no ToolSearch to 
 this setting it starts with no garmin-db tools and writes nothing (#1532). A run_note case that
 never calls a `mcp__garmin-db__*` tool is recorded as `failure_class: "harness"` and is not graded.
 
+**Running from a worktree or another checkout** (on the PC, e.g. a checkout under `/tmp`): that
+checkout has none of the gitignored inputs, so bring them over before the first run.
+
+- Copy `.mcp.json` from the main checkout into the new checkout's root. Without it the cases'
+  `claude -p` sessions have no garmin-db server at all.
+- Run with `GARMIN_DATA_DIR` set to the main checkout's data directory (on the PC
+  `$HOME/garmin_data/data`). Without it garmin-db looks for `data/` inside the new checkout and finds
+  no DuckDB.
+- Copy `cases.local.json` too, or the runner falls back to the synthetic example.
+
+If either of the first two is missing, nothing errors: the session answers without the athlete's data and the
+answer is graded as usual. Only a `run_note` case is caught (the `harness` check above); a
+`conversation` case has no such check, so its result looks valid and is not (#1787: the first three runs, v60,
+had to be thrown away).
+
+```bash
+cp <main-checkout>/.mcp.json <new-checkout>/
+cp <main-checkout>/.claude/hillclimb/coach-review/cases.local.json <new-checkout>/.claude/hillclimb/coach-review/
+cd <new-checkout> && GARMIN_DATA_DIR=$HOME/garmin_data/data node $F/run-eval.mjs --flow $F --variant v<N> …
+```
+
 **This spends Max usage (Claude Code login).** Every case is one headless session plus
 one judge call. The default is the 2-3 cases the change should affect, once each (`--only`), and a second
 run only for a case that failed (`--only <id> --reps 2`; the first run is reused). 20 runs (cases × reps) is the ceiling without asking (owner decision
@@ -193,6 +214,8 @@ Cloud threads have no `cases.local.json` and no garmin-db writes, so they ask th
 coordinator) with a request that names everything the run needs:
 
 - the PR or branch to check out, and the text it changes (contract, agent, skill or rule);
+- when it is checked out apart from the main checkout, the setup in **Running from a worktree** above
+  (`.mcp.json` and `cases.local.json` copied, `GARMIN_DATA_DIR` set), since a run without it is graded anyway;
 - the case kind (`run_note` or `conversation`, per `coach-incident-protocol.md` §3) and the case ids,
   normally the 2-3 the change should affect;
 - the run count, normally one per case plus a second for a case that failed;
