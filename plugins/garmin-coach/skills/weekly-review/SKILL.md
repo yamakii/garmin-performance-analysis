@@ -78,10 +78,13 @@ W に登録済みの処方（`prescriptions_current_week`）があれば、改�
 
 **体重・収支**は `energy_balance` と `weight_mode` で（目標帯の正本は `analysis/energy_balance.py`）。`window.status = ok`
 なら `target.verdict` を週平均の収支と目標帯の関係として一文で、体重の推移と食い違う `calibration.status` を添える。
-記録不足・途切れや null は「摂取記録が不足のため体重のみで判断」と、この節で 1 回だけ書く。窓内に
-`intake_status = "suspect_low"` の日があれば 1 つの質問にまとめて聞き、答えを日ごとに
-`save_intake_confirmation(date, status="complete"|"incomplete", note=<本人の言葉>)` で保存し、
-`get_energy_balance(end_date=<energy_balance.end_date>, window_days=7)` を読み直す。
+記録不足・途切れや null は「摂取記録が不足のため体重のみで判断」と、この節で 1 回だけ書く。
+- 窓内の `intake_source = "food_log"` かつ `intake_status = "provisional"` の日は、週次レビューの時点で確定する
+  （走者の決定）。聞かずに日ごとに `save_intake_confirmation(date, status="complete", note="週次レビューで確定")` を
+  保存し、確定した日と摂取 kcal を一行で示す（抜けに気づいたら後から足せる）
+- 窓内に `intake_status = "suspect_low"` の日があれば、確定せずに 1 つの質問にまとめて聞き、答えを日ごとに
+  `save_intake_confirmation(date, status="complete"|"incomplete", note=<本人の言葉>)` で保存する
+- どちらかを保存したら `get_energy_balance(end_date=<energy_balance.end_date>, window_days=7)` を読み直す
 
 **W の各日を処方する**（Garmin の予定を採点するのではない）。重点（`current_focus` / `focus_notes`）を最優先にし、
 重点が高強度の優先度を下げているならスピード偏重のセッションは慎重に扱う。
