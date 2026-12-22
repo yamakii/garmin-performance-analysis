@@ -17,6 +17,9 @@ from garmin_mcp.database.migrations.add_daily_energy_tables import (
     DAILY_ENERGY_DDL,
     INTAKE_CONFIRMATIONS_DDL,
 )
+from garmin_mcp.database.migrations.add_food_log_garmin_links import (
+    add_food_log_garmin_links,
+)
 from garmin_mcp.database.migrations.add_food_log_tables import add_food_log_tables
 from garmin_mcp.validation.pictographs import find_pictographs
 
@@ -275,6 +278,7 @@ class GarminDBWriter:
         - daily_energy: Daily intake / expenditure facts (issue #1433)
         - intake_confirmations: Athlete confirmation of a day's intake log
         - food_log_items / my_foods: The athlete's own food log (issue #1810)
+        - food_log_garmin_links: What of it was sent to Garmin (issue #1825)
         - activity_context: Athlete-stated per-activity facts (issue #1520)
         - coaching_rules: Athlete-specific coaching rules (issue #1520)
 
@@ -788,6 +792,8 @@ class GarminDBWriter:
             # Create food_log_items + my_foods (same DDL as
             # migrations/add_food_log_tables.py, issue #1810).
             add_food_log_tables(conn)
+            # ... and food_log_garmin_links (add_food_log_garmin_links.py, #1825).
+            add_food_log_garmin_links(conn)
 
             # Create activity_context + coaching_rules (same DDL as
             # migrations/add_activity_context_and_coaching_rules.py, #1520).

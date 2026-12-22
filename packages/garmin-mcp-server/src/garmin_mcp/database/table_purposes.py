@@ -45,6 +45,10 @@ TABLE_PURPOSES: dict[str, str] = {
         "Per day morning recovery: resting HR, overnight HRV and its baseline, "
         "sleep duration/score, training readiness, body battery, stress."
     ),
+    "food_log_garmin_links": (
+        "Which food_log_items were sent to the Garmin nutrition log (logId, "
+        "sent_at, removed_at)."
+    ),
     "food_log_items": (
         "The athlete's own food log, one row per food (kcal, PFC, meal); "
         "deleted_at marks removed rows and replaces_item_id links an edit."

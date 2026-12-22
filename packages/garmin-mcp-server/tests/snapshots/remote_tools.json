@@ -73,6 +73,7 @@
   "save_weekly_review",
   "schedule_custom_workout",
   "schedule_weekly_prescriptions",
+  "sync_food_log_to_garmin",
   "update_food_item",
   "update_prescription_status",
   "validate_section_json"

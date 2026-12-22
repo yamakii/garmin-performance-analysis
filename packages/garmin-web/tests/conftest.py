@@ -2035,6 +2035,9 @@ def energy_balance_db_path(tmp_path: Path) -> Path:
     from garmin_mcp.database.migrations.add_daily_energy_tables import (
         add_daily_energy_tables,
     )
+    from garmin_mcp.database.migrations.add_food_log_garmin_links import (
+        add_food_log_garmin_links,
+    )
     from garmin_mcp.database.migrations.add_food_log_tables import (
         add_food_log_tables,
     )
@@ -2053,6 +2056,7 @@ def energy_balance_db_path(tmp_path: Path) -> Path:
         conn.execute(_CREATE_TRAINING_BLOCKS)
         add_daily_energy_tables(conn)
         add_food_log_tables(conn)
+        add_food_log_garmin_links(conn)
         add_hiking_sessions(conn)
         add_strength_sessions(conn)
         conn.executemany(

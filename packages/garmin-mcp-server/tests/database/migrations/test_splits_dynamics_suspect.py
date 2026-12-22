@@ -47,4 +47,5 @@ def test_registry_has_version_39() -> None:
         (38, "add_form_baseline_dynamics_source"),
         (39, "add_splits_dynamics_suspect"),
         (40, "add_food_log_tables"),
+        (41, "add_food_log_garmin_links"),
     ]

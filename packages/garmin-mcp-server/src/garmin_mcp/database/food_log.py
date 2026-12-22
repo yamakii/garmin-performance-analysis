@@ -19,6 +19,7 @@ from typing import Any
 import duckdb
 
 from garmin_mcp.database.connection import get_connection, get_write_connection
+from garmin_mcp.database.food_log_garmin import FROM_SQL, STATE_SQL, count_pending
 from garmin_mcp.validation.pictographs import reject_pictographs
 
 MEALS: tuple[str, ...] = ("breakfast", "lunch", "dinner", "snack")
@@ -95,7 +96,7 @@ def _row_to_item(row: tuple[Any, ...]) -> dict[str, Any]:
     return item
 
 
-def _day_total(
+def day_total(
     conn: duckdb.DuckDBPyConnection, user_id: str, day: str
 ) -> dict[str, Any]:
     row = conn.execute(
@@ -203,7 +204,7 @@ def log_meal(
             for item in items
         ]
         saved = [_fetch_item(conn, item_id, user_id) for item_id in ids]
-        total = _day_total(conn, user_id, date)
+        total = day_total(conn, user_id, date)
     return {
         "saved": True,
         "date": date,
@@ -247,7 +248,7 @@ def update_food_item(
             replaces_item_id=item_id,
         )
         saved = _fetch_item(conn, new_id, user_id)
-        total = _day_total(conn, user_id, old["date"])
+        total = day_total(conn, user_id, old["date"])
     return {
         "saved": True,
         "item": saved,
@@ -266,7 +267,7 @@ def delete_food_item(
             "UPDATE food_log_items SET deleted_at = ? WHERE item_id = ?",
             (_now(), item_id),
         )
-        total = _day_total(conn, user_id, old["date"])
+        total = day_total(conn, user_id, old["date"])
     return {"deleted": True, "item_id": item_id, "day_total": total}
 
 
@@ -277,7 +278,11 @@ def get_food_log(
     user_id: str = "default",
     db_path: str,
 ) -> dict[str, Any]:
-    """Live items per day, grouped by meal, with each day's total."""
+    """Live items per day, grouped by meal, with each day's total.
+
+    Each item says whether Garmin has it (``garmin``), each day how many sends
+    and removals are still open (``garmin_unsent``).
+    """
     start = date_cls.fromisoformat(start_date)
     end = date_cls.fromisoformat(end_date) if end_date else start
     if end < start:
@@ -291,6 +296,16 @@ def get_food_log(
             (user_id, str(start), str(end)),
         ).fetchall()
         items = [_row_to_item(r) for r in rows]
+        states = dict(
+            conn.execute(
+                f"SELECT i.item_id, {STATE_SQL} FROM {FROM_SQL} "
+                "WHERE i.user_id = ? AND i.date BETWEEN ? AND ? "
+                "AND i.deleted_at IS NULL",
+                (user_id, str(start), str(end)),
+            ).fetchall()
+        )
+        for item in items:
+            item["garmin"] = states[item["item_id"]]
         days: list[dict[str, Any]] = []
         for day in sorted({i["date"] for i in items}):
             meals: dict[str, list[dict[str, Any]]] = {m: [] for m in MEALS}
@@ -301,7 +316,8 @@ def get_food_log(
                 {
                     "date": day,
                     "meals": meals,
-                    "total": _day_total(conn, user_id, day),
+                    "total": day_total(conn, user_id, day),
+                    "garmin_unsent": count_pending(conn, user_id, day),
                 }
             )
     return {"start_date": str(start), "end_date": str(end), "days": days}

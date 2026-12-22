@@ -8,7 +8,10 @@ from unittest.mock import patch
 import duckdb
 import pytest
 
+from garmin_mcp.database import food_log
+from garmin_mcp.ingest import api_client
 from garmin_mcp.scripts import scheduled_sync
+from tests.fakes_garmin_nutrition import FakeGarminNutrition
 from tests.support.schema import init_schema
 
 _ALL_OK = {
@@ -160,3 +163,32 @@ def test_sync_runs_migration_creates_table(tmp_path: Path) -> None:
     conn.close()
 
     assert rows == [(run_id, "running,wellness", "success")]
+
+
+@pytest.mark.integration
+def test_run_sync_sends_the_waiting_food_log(
+    initialized_db_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Unsent items go out with the daily run; leftovers make it partial (#1825)."""
+    garmin = FakeGarminNutrition()
+    monkeypatch.setattr(api_client, "_client", garmin)
+    monkeypatch.setenv("GARMIN_FOOD_LOG_PUSH", "1")
+    db_path = str(initialized_db_path)
+    food_log.log_meal(
+        date="2026-12-20",
+        meal="lunch",
+        items=[{"name": "うどん", "kcal": 400, "basis": "estimate"}],
+        db_path=db_path,
+    )
+
+    with patch.object(
+        scheduled_sync, "catch_up_ingest", side_effect=lambda **_: dict(_ALL_OK)
+    ):
+        garmin.offline = True
+        assert scheduled_sync.run_sync(db_path=db_path)["status"] == "partial"
+        garmin.offline = False
+        outcome = scheduled_sync.run_sync(db_path=db_path)
+
+    assert outcome["status"] == "success"
+    assert outcome["results"]["food_log_push"]["sent"] == 1
+    assert garmin.total("2026-12-20")["calories"] == 400

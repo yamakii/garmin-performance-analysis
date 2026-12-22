@@ -5,6 +5,9 @@ from __future__ import annotations
 import duckdb
 import pytest
 
+from garmin_mcp.database.migrations.add_food_log_garmin_links import (
+    add_food_log_garmin_links,
+)
 from garmin_mcp.database.migrations.add_food_log_tables import add_food_log_tables
 from garmin_mcp.database.migrations.registry import MIGRATIONS
 
@@ -38,5 +41,23 @@ def test_add_food_log_tables_idempotent() -> None:
 
 
 @pytest.mark.unit
-def test_food_log_migration_registered_last() -> None:
-    assert MIGRATIONS[-1][:2] == (40, "add_food_log_tables")
+def test_food_log_garmin_links_idempotent() -> None:
+    """Running the migration twice keeps the links already stored (#1825)."""
+    conn = duckdb.connect(":memory:")
+    try:
+        add_food_log_garmin_links(conn)
+        conn.execute("INSERT INTO food_log_garmin_links (item_id) VALUES (7)")
+        add_food_log_garmin_links(conn)
+        assert conn.execute(
+            "SELECT item_id, attempts, garmin_log_id FROM food_log_garmin_links"
+        ).fetchall() == [(7, 0, None)]
+    finally:
+        conn.close()
+
+
+@pytest.mark.unit
+def test_food_log_migrations_registered_last() -> None:
+    assert [m[:2] for m in MIGRATIONS[-2:]] == [
+        (40, "add_food_log_tables"),
+        (41, "add_food_log_garmin_links"),
+    ]

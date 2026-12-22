@@ -63,6 +63,9 @@ _ALLOWED_GARMIN_CALENDAR_WRITES = {
     "schedule_weekly_prescriptions",
     "schedule_custom_workout",
 }
+# Remote writes to the Garmin nutrition log: a copy of the own food log, limited
+# to records it created itself (#1825).
+_ALLOWED_GARMIN_NUTRITION_WRITES = {"sync_food_log_to_garmin"}
 _DENIED_NAMES = {
     # Renames a Garmin workout in place (cleanup is denied by prefix).
     "rename_workout",
@@ -114,6 +117,10 @@ class TestRemoteDefs:
     def test_remote_garmin_calendar_writes_limited(self) -> None:
         writes = {n for n in REMOTE_DEFS_BY_NAME if n.startswith("schedule_")}
         assert writes == _ALLOWED_GARMIN_CALENDAR_WRITES
+
+    def test_remote_garmin_nutrition_writes_limited(self) -> None:
+        writes = {n for n in REMOTE_DEFS_BY_NAME if n.startswith("sync_")}
+        assert writes == _ALLOWED_GARMIN_NUTRITION_WRITES
 
     def test_remote_schedule_week_defaults_to_dry_run(self) -> None:
         # None is read as True by the handler; the behaviour (no Garmin write

@@ -23,6 +23,10 @@ Status semantics:
   still completed; the error is preserved in the recorded ``results`` JSON).
 - ``error``   — the run itself raised before/while producing results.
 
+Food-log items that Garmin did not get yet are sent after the ingest (issue
+#1825), when ``GARMIN_FOOD_LOG_PUSH=1``; the outcome is recorded as
+``food_log_push`` and leftovers make the run ``partial``.
+
 Usage::
 
     uv run --directory packages/garmin-mcp-server \
@@ -43,6 +47,7 @@ from typing import Any
 from garmin_mcp.database.connection import get_db_path, get_write_connection
 from garmin_mcp.database.migrations.runner import ensure_schema_current
 from garmin_mcp.ingest.catch_up import DEFAULT_DOMAINS, catch_up_ingest
+from garmin_mcp.ingest.food_log_push import push_food_log
 
 logger = logging.getLogger(__name__)
 
@@ -119,6 +124,11 @@ def run_sync(
     started_at = datetime.now()
     try:
         results = catch_up_ingest(domains=resolved_domains, db_path=resolved_path)
+        push = push_food_log(resolved_path)
+        if push["status"] != "off":
+            results["food_log_push"] = push
+            if push["status"] == "pending":
+                push["error"] = push["reason"]
         status = _classify_status(results)
     except Exception as exc:  # noqa: BLE001 - record the failure, do not crash cron
         # Record the exception TYPE, never its text. This dict is printed to
