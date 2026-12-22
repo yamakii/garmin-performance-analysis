@@ -36,6 +36,7 @@ argument-hint: [YYYY-MM-DD]
 - 処方: `get_weekly_prescriptions(date)`（今日の行）、`get_weekly_review(week_start_date=<今週の開始日>)`
   （引数なしだと翌週分が返りうる）、`get_garmin_scheduled_workouts(対象日〜+6 日)`
 - 症状・収支・走者ルール・現在地: `get_symptom_status(date)`（記録の後に読む）、`get_energy_balance(end_date=<前日>)`、
+  `get_athlete_profile()`（`focus_notes` に量や質の減らし方があれば従う）、
   `get_coaching_rules(scopes=["checkin", "conversation"])`、`get_current_standing(on_date)`
 
 ## 判断で守ること
