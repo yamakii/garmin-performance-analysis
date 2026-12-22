@@ -1,10 +1,10 @@
 export const meta = {
   name: 'trend-narration',
   description:
-    'Prefetch a period-keyed longitudinal trend CONTEXT, generate coach narration (inline opus, medium effort), proofread, and save into trend_analyses',
+    'Prefetch a period-keyed longitudinal trend CONTEXT, generate coach narration (inline opus, medium effort), and save into trend_analyses',
   phases: [
     { title: 'Analyze', detail: 'inline opus/medium: prefetch CONTEXT to a file, narrate → trend.json' },
-    { title: 'Finalize', detail: 'proofread prose, save into trend_analyses' },
+    { title: 'Finalize', detail: 'save into trend_analyses' },
   ],
 }
 
@@ -122,13 +122,6 @@ function narrationPrompt(ctx) {
   )
 }
 
-function proofreadTrendPrompt(ctx) {
-  return (
-    `${ctx.tempDir}/trend.json の日本語散文フィールド（narrative / key_learnings / recommendations）を校正してください。` +
-    `崩れ（誤字・誤変換・活用崩れ）のみを Edit で最小修正し、数値・キー・構造・意味は変えないでください。`
-  )
-}
-
 function mergeTrendPrompt(ctx) {
   return (
     `トレンド解説を DuckDB の trend_analyses に登録します。Bash で次を実行し、その JSON 出力をそのまま schema で返してください:\n` +
@@ -173,9 +166,8 @@ await agent(narrationPrompt(ctx), {
   effort: 'medium',
 })
 
-// ── Phase Finalize: proofread prose, then save into trend_analyses ──
+// ── Phase Finalize: save into trend_analyses ──
 phase('Finalize')
-await agent(proofreadTrendPrompt(ctx), { label: 'proofread', phase: 'Finalize', agentType: 'proofreader' })
 // pure orchestration (reads trend.json, calls save tool) — haiku suffices.
 const saved = await agent(mergeTrendPrompt(ctx), {
   label: 'save',

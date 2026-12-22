@@ -39,8 +39,8 @@ model 未宣言 or def 不在 or 許可リスト外 or inherit）→ **違反**�
 
 例:
 ```js
-// OK: 静的に run-note-analyst / proofreader のいずれか
-agentType: phase === 'write' ? 'run-note-analyst' : 'proofreader'
+// OK: 静的に run-note-analyst / reviewer のいずれか
+agentType: phase === 'write' ? 'run-note-analyst' : 'reviewer'
 ```
 どちらの def も**許可モデルの** `model:` を宣言していれば実質安全。gate は静的解決不能として素通しする。
 

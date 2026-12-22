@@ -166,3 +166,9 @@ test('test_workflow_has_no_fetch_agent', () => {
   assert.doesNotMatch(src, /FETCH_SCHEMA/)
   assert.doesNotMatch(src, /phase\('Fetch'\)/)
 })
+
+test('test_no_proofread_stage', () => {
+  // The proofreading stage was removed (#1822): the written JSON goes straight to the save agent.
+  assert.doesNotMatch(src, /proofread/i)
+  assert.equal(src.match(/phase: 'Finalize'/g).length, 1)
+})

@@ -200,3 +200,9 @@ test('test_mergePrompt_uses_the_gated_mcp_tool', () => {
   assert.doesNotMatch(p, /uv run/)
   assert.doesNotMatch(p, /merge_section_analyses/)
 })
+
+test('test_no_proofread_stage', () => {
+  // The proofreading stage was removed (#1822): the written JSON goes straight to the merge agent.
+  assert.doesNotMatch(src, /proofread/i)
+  assert.equal(src.match(/phase: 'Finalize'/g).length, 1)
+})

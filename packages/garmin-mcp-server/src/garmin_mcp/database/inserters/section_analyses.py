@@ -127,8 +127,8 @@ def insert_gated_section_analysis(
     tool go through, so a section reaching the page from home or from the remote
     MCP has been checked the same way:
 
-    1. the section schema (a proofreader may have edited the JSON after the
-       analyst validated it, and a stray legacy section type is refused);
+    1. the section schema (the JSON may differ from what the analyst
+       validated, and a stray legacy section type is refused);
     2. no emoji in the prose (the web app shows none, #1428);
     3. for ``run_note``: the run report exists and every claim resolves against
        it (grounding gate, #1253). The report's scenes are stored with the note
