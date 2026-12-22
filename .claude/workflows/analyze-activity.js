@@ -1,11 +1,11 @@
 export const meta = {
   name: 'analyze-activity',
   description:
-    'Ingest one activity, write the single coach-review section (run_note) from the deterministic run report + CONTEXT, proofread it, then merge into DuckDB',
+    'Ingest one activity, write the single coach-review section (run_note) from the deterministic run report + CONTEXT, then merge into DuckDB',
   phases: [
     { title: 'Fetch', detail: 'catch-up ingest + ingest activity' },
     { title: 'Analyze', detail: 'run-note-analyst reads get_run_note_inputs and writes the one run_note section' },
-    { title: 'Finalize', detail: 'proofread run_note.json, register it through the gated insert_section_analysis_dict' },
+    { title: 'Finalize', detail: 'register run_note.json through the gated insert_section_analysis_dict' },
   ],
 }
 
@@ -144,14 +144,6 @@ function buildRunNotePrompt(ctx) {
   )
 }
 
-function proofreadPrompt(ctx) {
-  return (
-    `${ctx.tempDir}/run_note.json の日本語散文フィールドを校正してください。` +
-    `崩れ（誤字・誤変換・活用崩れ）のみを Edit で最小修正し、数値・キー・構造・意味、` +
-    `および evidence / moment_id / signal の値は変えないでください。`
-  )
-}
-
 // The merge goes through the gated MCP tool rather than a local script, so the
 // same path registers a run at home and from a cloud session over the remote
 // MCP, where there is no DuckDB on disk (#1687). The tool runs the schema /
@@ -236,8 +228,8 @@ async function runOneDay(date) {
     return { status: 'no_run', activity_date: fetched?.activity_date ?? date ?? null, catch_up_summary: fetched?.catch_up_summary ?? null }
   }
 
-  // Path is derived here (not taken from the agent) so the analyst, the
-  // proofreader and the merge all address the exact same directory (#871).
+  // Path is derived here (not taken from the agent) so the analyst
+  // and the merge both address the exact same directory (#871).
   const ctx = {
     tempDir: buildTempDir(fetched.activity_id, fetched.temp_suffix),
     activityId: fetched.activity_id,
@@ -254,9 +246,8 @@ async function runOneDay(date) {
     effort: RUN_NOTE_EFFORT,
   })
 
-  // ── Phase Finalize: proofread Japanese prose, then merge into DuckDB ──
+  // ── Phase Finalize: merge into DuckDB ──
   phase('Finalize')
-  await agent(proofreadPrompt(ctx), { label: 'proofread', phase: 'Finalize', agentType: 'proofreader' })
   // Re-sends run_note.json verbatim through one MCP call. Not haiku: haiku has
   // skipped declared MCP calls before (#1366), and the payload must not change.
   const merge = await agent(mergePrompt(ctx), {
