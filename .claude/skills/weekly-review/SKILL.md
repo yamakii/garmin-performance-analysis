@@ -54,27 +54,31 @@ W に登録済みの処方（`prescriptions_current_week`）があれば、改�
 戦略判断で起動したらレース当日のペース配分も求める。選手が選ぶまで W の処方は確定しない（ブロックが変わるなら
 登録は `/plan-block`）。
 
-**積み上げか deload かは 2 つのゲートで決める**。
+**積み上げか deload かは、2 つのゲートと、回復・痛みで決める**。
 - 進行ゲート: `load_trend.long_run.gate` と `recovery.long_run_recovery_cost.cost_flag`。`cost_flag = true` なら
   ロングを伸ばさず同距離で反復する。`insufficient_data` は「翌朝コストは未評価」
-- カットバック: `cutback_due_long_run`・`cutback_due_event_window`（主ゲート）、`load_trend.volume.consecutive_build_weeks`
-  が 3 以上、`acwr.status` が caution / high_risk で週量か最長ロングがピークを更新した直後、のどれかで `cutback_due`。
+- カットバック: `cutback_due_long_run`・`cutback_due_event_window` のどちらかで `cutback_due`。
   これは回復や進行ゲートの指標では覆さず、理由を `gate_counterweight` と並べて推奨を 1 つにする。覆すのは
   `cutback_override` だけ（reason を引用）
+- 回復・痛み: 朝の回復指標の崩れが続いている（HRV ベースライン割れの連続 `under_recovery` か
+  RHR `fatigued`）か、症状ゲートが点いていれば、`cutback_due` や `cutback_override` の有無によらず抑える
+- 週量の連続増（`load_trend.volume.consecutive_build_weeks`）と `acwr.status` は負荷の参考として値を示すだけで、
+  それだけを理由に `cutback_due` や減量にしない
+- 何をどの順で減らすかを `focus_notes` が定めていればそれに従い、無ければ次の deload にする
 - deload はロングを直近ピーク比 −30〜40%、週量 −20〜30%、質ゼロ、休養 +1 日。`cutback_due = false` なら進行ゲート
   GREEN を条件に小刻みな漸進（時間 +5〜10%、上限 +10〜15%）。保護期間中（`event_window.in_window`）はロングを
   `ceiling_km` 以下に（deload と競合したら小さい方）。`insufficient_data` なら直近の確定ピーク以内
 
-**負荷と回復は掛け合わせて読む**（RHR・HRV・睡眠・training readiness）。ACWR caution 以上 × HRV `under_recovery`
-か RHR `fatigued` は「積み過ぎ・回復不足」で deload を強く推す。ACWR optimal × RHR `improving`（または HRV 正常）は
-「順調に吸収」で漸進の根拠になる。optimal なのに回復が追いつかなければ睡眠・生活要因を疑い、質練を前倒ししない。
+**負荷と回復は掛け合わせて読む**（RHR・HRV・睡眠・training readiness）。HRV `under_recovery` か
+RHR `fatigued` のとき、ACWR が caution 以上なら「積み過ぎ・回復不足」、optimal なら睡眠・生活要因を疑い、どちらも
+抑える。HRV も RHR も崩れていなければ、ACWR が高くても「順調に吸収」で漸進の根拠になる。
 睡眠スコアが低い週（おおむね 60 未満）は主因の候補として触れる。回復データが欠けた週は
 「回復データ不足のため負荷ベースで講評」と書く。
 - 症状: `symptoms.status.flag = true` は `cutback_due` と同格で、回復が緑でも優先する（該当部位に負荷が乗る種別を
   落とし、ロングは直近のクリーンな距離まで、質練ゼロ。`reason_ja` を引用）。記録が無ければ「症状記録なし」と書く
   （省かず、記録を促さない）
-- early-warning: 個人ベースライン逸脱（`baseline_deviation`）か HRV ベースライン割れ（`under_recovery`）があれば、
-  その帰結と予防（質練を 1〜2 週見送る、deload を推す、高強度を前倒ししない）を 1〜2 文で。無ければ「ベースライン内」
+- early-warning: 個人ベースライン逸脱（`baseline_deviation`）があれば、続くかどうかを見る対象として 1〜2 文で
+  触れる（1 日だけの逸脱は質練を外す理由にしない）。無ければ「ベースライン内」
 
 **体重・収支**は `energy_balance` と `weight_mode` で（目標帯の正本は `analysis/energy_balance.py`）。`window.status = ok`
 なら `target.verdict` を週平均の収支と目標帯の関係として一文で、体重の推移と食い違う `calibration.status` を添える。
@@ -117,7 +121,7 @@ W に登録済みの処方（`prescriptions_current_week`）があれば、改�
 1. 実績サマリー（W-1 主軸、W 進行中分は補足）
 2. W のブロックとラダー段（`previous → current → next`、質練枠）と W-1 の処方遵守（ずれの理由を一文）
 3. 目標逆算フェーズと登録ブロックのギャップ（対案を出した週はその直後に「2 つの案の違い」表）
-4. 負荷トレンドと積み上げ / deload の判定（ロング連続伸長週数を主軸に、週量ランプ・ACWR、保護期間は上限 km）
+4. 負荷トレンドと積み上げ / deload の判定（ロング連続伸長週数を主軸に、週量ランプ・ACWR は参考、保護期間は上限 km）
 5. 先週の回復の質（負荷×回復、症状、ロングの翌朝コスト、early-warning）と体重・収支、W の天気
 6. 対象週 W の処方表（日付 / セッション / 判定 / コメント。各行が保存する処方 1 件。判定は ✅ ブロック通り /
    🟡 条件付き / 🔴 ブロックと矛盾するので置き換えた）
