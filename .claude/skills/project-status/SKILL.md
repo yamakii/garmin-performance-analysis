@@ -26,66 +26,33 @@ gh api "repos/yamakii/garmin-performance-analysis/issues?state=open&labels=epic&
 #### 引数ありの場合: 指定 Epic を取得
 
 ```bash
-gh api repos/yamakii/garmin-performance-analysis/issues/$ARGUMENTS --jq '{number,title,state,body}'
+gh api repos/yamakii/garmin-performance-analysis/issues/$ARGUMENTS --jq '{number,title,state}'
 ```
 
-### Step 2: Sub-issue 番号の収集 + live state 取得
+### Step 2: Sub-issue と state の取得
 
-> **本文の checkbox (`- [ ] #N` / `- [x] #N`) は state ソースとして読まない**（#516）。
-> 本文 checkbox は drift する。完了判定は常に各 issue の **live state** を権威とする。
-
-#### 2a: Sub-issue 番号の和集合を作る
-
-ネイティブ sub-issue リンク（権威）と本文の `#N` 参照（移行期の旧 epic フォールバック）の
-**和集合**を取る:
+Epic にネイティブリンクされた sub-issue を取る。完了判定はこの `state` で行う（`closed` → 完了）。
 
 ```bash
-# ネイティブ sub-issue（権威）— 新しい epic はこれで全件返る
-gh api "repos/yamakii/garmin-performance-analysis/issues/{Epic番号}/sub_issues?per_page=100" --jq '.[] | {number,title,state}'
-
-# 本文の #N 参照（移行期: ネイティブ未リンクの旧 epic フォールバック）
-# Epic body から #番号 を抽出（checkbox の有無は問わない。プレーン参照 `#N` も拾う）
+gh api "repos/yamakii/garmin-performance-analysis/issues/{Epic番号}/sub_issues?per_page=100" --jq '.[] | {number,title,state,state_reason,closed_at,labels:[.labels[].name]}'
 ```
 
-両者を **issue 番号で和集合**にする（重複は1件に統合）。これで:
-- 新 epic: `sub_issues` が全件返す
-- 旧 epic（本文参照のみ・未リンク）: 本文 `#N` フォールバックで拾う
-
-#### 2b: 各 issue を live fetch して state 判定
-
-和集合の各番号を **毎回 `gh api .../issues/{番号}` で live fetch** し、`state` / `state_reason`
-で完了判定する（`state="closed"` → 完了）。**本文 checkbox は読まない。**
-
-```bash
-gh api repos/yamakii/garmin-performance-analysis/issues/{番号} --jq '{number,title,state,state_reason,labels:[.labels[].name]}'
-```
-
-#### 2c: 移行期の drift 検出
-
-旧 epic で**本文 checkbox** と **live state** が食い違う場合は `⚠️ drift` を付す
-（本文は参考、live state が正）:
-- 本文 `- [ ] #N`（未チェック）だが live `state="closed"` → `⚠️ drift (body stale)`
-- 本文 `- [x] #N`（チェック済）だが live `state="open"` → `⚠️ drift (body stale)`
+0 件なら「リンクされた sub-issue なし」と表示する（リンク導入前に閉じた古い Epic が当たる）。
 
 ### Step 3: 進捗表示
 
-完了数/総数は **live state** で算出する（本文 checkbox からは数えない）。
-以下の形式で表示:
+完了数/総数は Step 2 の `state` で算出し、以下の形式で表示:
 
 ```
-## #{Epic番号} {Epic タイトル} [{完了数}/{総数} complete] (live state)
+## #{Epic番号} {Epic タイトル} [{完了数}/{総数} complete]
 
   [x] #{番号} {タイトル} (closed {日付})
   [x] #{番号} {タイトル} (closed {日付})
   [ ] #{番号} {タイトル} (open — in progress)
   [ ] #{番号} {タイトル} (open)
-  [x] #{番号} {タイトル} (closed {日付}) ⚠️ drift (body stale)
 
 Progress: ████████░░░░ 50%
 ```
-
-> 表示の `[x]`/`[ ]` は **live state を反映した派生表示**であり、Epic 本文の checkbox では
-> ない。本文に checkbox が無い（新 epic）でも live state から `[x]`/`[ ]` を導出する。
 
 複数 Epic がある場合は、各 Epic を上記形式で順に表示。
 
