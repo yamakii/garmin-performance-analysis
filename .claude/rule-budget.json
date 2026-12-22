@@ -33,7 +33,7 @@
         ".claude/skills/set-goal/SKILL.md",
         ".claude/skills/log-meal/SKILL.md"
       ],
-      "reference_bytes": 75983
+      "reference_bytes": 77264
     },
     "dev_rules": {
       "kind": "files",

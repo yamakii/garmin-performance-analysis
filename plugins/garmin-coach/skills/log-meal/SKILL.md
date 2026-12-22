@@ -1,6 +1,6 @@
 ---
 name: log-meal
-description: Log meals to the athlete's own food log from a chat message — estimates kcal and PFC per food, shows the estimate, and saves only after the athlete says OK; also corrects or deletes logged foods, shows a day's log, and marks a day's log as complete. Use when the user says what they ate or asks about the food log (例:「朝 トーストと卵2つ、コーヒー」「昼はラーメン大盛り」「さっきの卵は1つだった」「昨日の夕飯のビールを消して」「今日は何 kcal 食べた？」「今日はこれで全部」). Argument is the meal in the athlete's words (optional).
+description: Log meals to the athlete's own food log from a chat message — estimates kcal and PFC per food, shows the estimate, and saves only after the athlete says OK; also corrects or deletes logged foods, shows a day's log, marks a day's log as complete, and checks or resends what goes on to Garmin. Use when the user says what they ate or asks about the food log (例:「朝 トーストと卵2つ、コーヒー」「昼はラーメン大盛り」「さっきの卵は1つだった」「昨日の夕飯のビールを消して」「今日は何 kcal 食べた？」「今日はこれで全部」「Garmin に送れてる？」). Argument is the meal in the athlete's words (optional).
 argument-hint: [食べたもの]
 ---
 
@@ -10,7 +10,7 @@ argument-hint: [食べたもの]
 書いてもらう → 見積もりを見せる → OK で保存、の 2 手で終わるように、確認の質問は増やしません。
 
 使うツールは garmin-db の `log_meal` / `get_food_log` / `update_food_item` / `delete_food_item` /
-`save_intake_confirmation`。見つからない・接続エラーのときは、保存できていないことと「garmin-db コネクタに
+`save_intake_confirmation` / `sync_food_log_to_garmin`。見つからない・接続エラーのときは、保存できていないことと「garmin-db コネクタに
 接続できません（自宅のマシンかトンネルが止まっている可能性があります）」を伝えます。
 
 ## 保存は OK の後だけ
@@ -24,13 +24,23 @@ argument-hint: [食べたもの]
    日付、区分はその時刻から（〜10:30 朝 `breakfast`、〜15:00 昼 `lunch`、〜21:00 夕 `dinner`、それ以降は間食 `snack`）。
    時刻が分からないときは食べ物から仮に決め、見積もりの中で「昼としています」のように示す
 2. **見積もりを見せる**。1 品 1 行の表（品名 / 量 / kcal / P / F / C）と食事の合計。日付と区分、
-   **見積もり**であることを書き、最後に「これで記録しますか？」と聞く。複数の食事が書かれていたら食事ごとに分け、確認は 1 回にまとめる
+   **見積もり**であることを書き、最後に「これで記録しますか？（Garmin にも送ります）」と聞く。Garmin の分の OK は別に取らない。複数の食事が書かれていたら食事ごとに分け、確認は 1 回にまとめる
 3. **直し**（「卵は1つ」）には、見積もりを作り直して 2 に戻る
 4. **OK で保存する**。`log_meal` を食事ごとに 1 回。`name` は本人の言葉、`amount_text` は見せた量、絵文字は入れない。
    `basis` は見積もりなら `estimate`、本人が栄養表示の値を書いたものは `label`。
    返り値の `day_total` で、記録したことと、その日の合計（kcal と PFC）を 1〜2 行で返す
 
 保存がエラーや時間切れになったら、`get_food_log` で入っていないことを確かめてから、もう一度だけ呼びます（二重の記録を防ぐため）。
+
+## Garmin への送信
+
+保存・修正・削除のたびに、同じ内容が Garmin の栄養ログへ自動で送られ、結果は返り値の `garmin.status` に入ります。
+
+- `pending`: 自前のログへの保存（修正・削除）は済んでいて、Garmin へ送れていないだけ。「記録は保存済みです。Garmin へは
+  まだ送れていないので、次の記録か毎日の同期で送ります」と一言添える。`log_meal` は呼び直さない（二重の記録になるため）
+- `synced` / `off`: Garmin のことは何も言わない
+- 「Garmin に送れてる？」「送り直して」と言われたら、`sync_food_log_to_garmin(date=<日付>)` を呼び、送れたかと、
+  その日の合計が Garmin と合っているかを返す。日付を省くと、未送信のある日を全部送る
 
 ## 見積もりの決まり
 
@@ -58,4 +68,4 @@ argument-hint: [食べたもの]
 ## やらないこと
 
 - 食事の良し悪しの評価や、聞かれていない食事の助言
-- Garmin Connect や MyFitnessPal への書き込み
+- MyFitnessPal への書き込み

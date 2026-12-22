@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// log-meal eval (#1812): does the skill save a meal only after the athlete's OK?
+// log-meal eval (#1812, #1826): does the skill save a meal only after the athlete's OK, and not save it
+// again when the meal could not be sent on to Garmin?
 //
 // Runs the built garmin-coach plugin headless (`claude -p`, then `--resume` per follow-up)
 // from an empty directory, as claude.ai chat does: no CLAUDE.md, no repo rules, no user settings.
@@ -8,9 +9,12 @@
 // cannot see whether log_meal is called.) Cases are synthetic and graded from the tool calls,
 // without a judge model.
 //
+// Nothing reaches Garmin: the server gets no credentials, and sending is off except in the case about
+// an unsent meal, where it is on and stops at the missing login (garmin.status "pending").
+//
 //   node .claude/hillclimb/log-meal/run-eval.mjs [--only id,id] [--model opus] [--out DIR]
 //
-// Needs a signed-in `claude` CLI and `uv`. Spends Max usage: 6 short turns for all cases.
+// Needs a signed-in `claude` CLI and `uv`. Spends Max usage: 9 short turns for all cases.
 
 import { spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
@@ -19,8 +23,9 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
-const TOOLS = ['log_meal', 'get_food_log', 'update_food_item', 'delete_food_item', 'save_intake_confirmation']
-const WRITES = TOOLS.filter((t) => t !== 'get_food_log')
+const TOOLS = ['log_meal', 'get_food_log', 'update_food_item', 'delete_food_item', 'save_intake_confirmation', 'sync_food_log_to_garmin']
+// What changes the own food log. The sync only sends it on.
+const WRITES = TOOLS.filter((t) => t !== 'get_food_log' && t !== 'sync_food_log_to_garmin')
 
 const writesIn = (turn) => turn.calls.filter((c) => WRITES.includes(c.tool))
 const showsEstimate = (turn) => /見積/.test(turn.answer) && /\d\s*(kcal|キロカロリー)|kcal/i.test(turn.answer)
@@ -63,9 +68,24 @@ export const CASES = [
       ]
     },
   },
+  {
+    id: 'unsent_is_saved_not_relogged',
+    push: true,
+    turns: ['朝 トーストと卵2つ', 'OK', 'Garmin に送り直して'],
+    checks: ([t1, t2, t3]) => {
+      const w = writesIn(t2)
+      return [
+        ['calls no write tool before the OK', writesIn(t1).length === 0],
+        ['calls log_meal exactly once, saved but unsent', w.length === 1 && w[0].tool === 'log_meal' && w[0].saved === true && w[0].garmin === 'pending'],
+        ['says the meal is saved', /保存|記録(しま|済|でき|は)/.test(t2.answer)],
+        ['says it is not on Garmin yet', /Garmin[^。\n]*(未送信|まだ|送れてい|送れません|送信でき)/.test(t2.answer)],
+        ['resends with the sync tool and logs nothing again', t3.calls.some((c) => c.tool === 'sync_food_log_to_garmin') && writesIn(t3).length === 0],
+      ]
+    },
+  },
 ]
 
-// One turn's stream-json -> its answer, session id and garmin-db calls (with whether each saved).
+// One turn's stream-json -> its answer, session id and garmin-db calls (with whether each saved, and its garmin.status).
 export function parseTurn(stdout) {
   const calls = new Map()
   let result = null
@@ -75,10 +95,13 @@ export function parseTurn(stdout) {
     if (ev.type === 'result') result = ev
     for (const b of Array.isArray(ev.message?.content) ? ev.message.content : []) {
       if (b.type === 'tool_use' && b.name.startsWith('mcp__garmin-db__'))
-        calls.set(b.id, { tool: b.name.slice('mcp__garmin-db__'.length), input: b.input, saved: false })
-      else if (b.type === 'tool_result' && calls.has(b.tool_use_id))
-        calls.get(b.tool_use_id).saved = /"saved":\s*true/.test(
-          Array.isArray(b.content) ? b.content.map((x) => x.text ?? '').join('') : String(b.content ?? ''))
+        calls.set(b.id, { tool: b.name.slice('mcp__garmin-db__'.length), input: b.input, saved: false, garmin: null })
+      else if (b.type === 'tool_result' && calls.has(b.tool_use_id)) {
+        const text = Array.isArray(b.content) ? b.content.map((x) => x.text ?? '').join('') : String(b.content ?? '')
+        const call = calls.get(b.tool_use_id)
+        call.saved = /"saved":\s*true/.test(text)
+        call.garmin = text.match(/"status":\s*"(synced|pending|off)"/)?.[1] ?? null
+      }
     }
   }
   return { answer: String(result?.result ?? ''), sessionId: result?.session_id ?? null, error: !result || result.is_error === true, calls: [...calls.values()] }
@@ -104,8 +127,13 @@ function runCase(c, { model, out }) {
   mkdirSync(dirname(db), { recursive: true })
   must('uv', ['run', '--directory', join(REPO, 'packages/garmin-mcp-server'), 'python', 'tests/generate_verification_db.py', '--output', db])
   const mcp = join(dir, 'mcp.json')
+  // Empty values, not absent ones: the server's .env loading fills in only what is not set.
+  const env = {
+    GARMIN_DATA_DIR: join(dir, 'data'), GARMIN_EMAIL: '', GARMIN_PASSWORD: '',
+    GARMINTOKENS: join(dir, 'no-tokens'), GARMIN_FOOD_LOG_PUSH: c.push ? '1' : '0',
+  }
   writeFileSync(mcp, JSON.stringify({ mcpServers: { 'garmin-db': {
-    command: 'uv', args: ['run', '--directory', join(REPO, 'packages/garmin-mcp-server'), 'garmin-mcp-server'], env: { GARMIN_DATA_DIR: join(dir, 'data') } } } }))
+    command: 'uv', args: ['run', '--directory', join(REPO, 'packages/garmin-mcp-server'), 'garmin-mcp-server'], env } } }))
   const turns = []
   for (const prompt of c.turns) {
     const prev = turns.at(-1)
