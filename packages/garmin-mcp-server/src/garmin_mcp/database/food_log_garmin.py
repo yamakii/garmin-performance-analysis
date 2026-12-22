@@ -7,6 +7,9 @@ derived from its log row and its link:
 - ``sent`` / ``unsent`` -- a live item with / without a Garmin ``logId``.
 - a deleted item is still to be removed while it has a ``logId`` without
   ``removed_at``, or while a send was tried whose outcome is unknown.
+
+``last_attempt_at`` is set while a send may have reached Garmin; a definite
+refusal clears it, so such an item never counts as sent.
 """
 
 from __future__ import annotations
@@ -34,6 +37,7 @@ STATE_SQL = (
     f"CASE WHEN NOT {_SENDABLE} THEN 'not_applicable' "
     "WHEN l.garmin_log_id IS NULL THEN 'unsent' ELSE 'sent' END"
 )
+MAY_BE_ON_GARMIN_SQL = "(l.garmin_log_id IS NOT NULL OR l.last_attempt_at IS NOT NULL)"
 FROM_SQL = "food_log_items i LEFT JOIN food_log_garmin_links l ON l.item_id = i.item_id"
 
 
@@ -52,6 +56,8 @@ class PendingItem:
     carbs_g: float
     deleted: bool
     garmin_log_id: str | None
+    attempts: int
+    last_attempt_at: datetime | None
 
 
 def count_pending(
@@ -92,7 +98,8 @@ def load_day(
         rows = conn.execute(
             "SELECT i.item_id, i.meal, i.eaten_at, i.created_at, i.name, i.kcal, "
             "COALESCE(i.protein_g, 0), COALESCE(i.fat_g, 0), COALESCE(i.carbs_g, 0), "
-            f"i.deleted_at IS NOT NULL, l.garmin_log_id FROM {FROM_SQL} "
+            "i.deleted_at IS NOT NULL, l.garmin_log_id, COALESCE(l.attempts, 0), "
+            f"l.last_attempt_at FROM {FROM_SQL} "
             f"WHERE i.user_id = ? AND i.date = ? AND {PENDING_SQL} ORDER BY i.item_id",
             (user_id, day),
         ).fetchall()
@@ -127,6 +134,11 @@ def record_attempt(db_path: str, item_id: int, now: datetime) -> None:
 def record_error(db_path: str, item_id: int, error_type: str) -> None:
     """Keep the exception's type name; its text may carry account details."""
     _upsert(db_path, item_id, "last_error = ?", (error_type,))
+
+
+def record_not_applied(db_path: str, item_id: int) -> None:
+    """Garmin surely does not have the item from the last attempt."""
+    _upsert(db_path, item_id, "last_attempt_at = NULL", ())
 
 
 def record_sent(db_path: str, item_id: int, log_id: str, now: datetime) -> None:

@@ -12,6 +12,7 @@ every id, goal and food here is made up. Notable details kept on purpose:
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from typing import Any
 
 from garminconnect import GarminConnectConnectionError
@@ -86,6 +87,7 @@ class FakeGarminNutrition:
         fault = self._write_fault()
         record = {
             "logId": f"{self._next_id:032x}",
+            "logTimestamp": datetime.now(UTC).isoformat().replace("+00:00", "Z"),
             "name": name,
             "mealId": int(meal_id),
             "mealTime": meal_time,
@@ -175,6 +177,7 @@ class FakeGarminNutrition:
         content = {k: food[k] for k in _NUTRIENTS if food[k] is not None}
         return {
             "logId": food["logId"],
+            "logTimestamp": food["logTimestamp"],
             "logSource": "GCW",
             "logCategory": "QUICK_ADD",
             "foodMetaData": {"foodName": food["name"], "customFoodType": "FOOD"},

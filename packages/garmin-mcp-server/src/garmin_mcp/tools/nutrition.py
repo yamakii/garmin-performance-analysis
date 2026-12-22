@@ -245,7 +245,7 @@ NUTRITION_TOOLS: list[ToolDef] = [
             "deleted ones there, then compare the day totals. Use when the "
             "athlete asks whether Garmin is up to date or to send again; "
             "logging a meal already sends it. The own food log is never "
-            "changed, and food entered in the Garmin app is never touched. "
+            "changed, and other food in the Garmin log is never touched. "
             "Returns {status synced / pending / off, unsent, reason, sent, "
             "removed, days:[{date, own_total, garmin_total, match}]}."
         ),

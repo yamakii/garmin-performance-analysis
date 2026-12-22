@@ -15,6 +15,7 @@ from garminconnect import (
 )
 
 from garmin_mcp.database import food_log
+from garmin_mcp.database.db_reader import GarminDBReader
 from garmin_mcp.ingest import api_client, food_log_push
 from tests.fakes_garmin_nutrition import MEAL_IDS, FakeGarminNutrition
 
@@ -173,3 +174,100 @@ def test_meal_time(
     (record,) = garmin.days[DAY]
     assert record["mealTime"] == expected
     assert len(record["name"]) == 100  # Garmin's limit
+
+
+@pytest.mark.integration
+def test_values_changed_by_garmin_do_not_pile_up_records(
+    garmin: FakeGarminNutrition, db_path: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Garmin may store other values than it was sent; the link must still hold."""
+    send = garmin.quick_add_food
+    monkeypatch.setattr(
+        garmin, "quick_add_food", lambda d, m, kcal, **kw: send(d, m, kcal + 1, **kw)
+    )
+    _log(db_path, "おにぎり")
+    for _ in range(3):
+        assert food_log_push.push_food_log(db_path)["status"] == "synced"
+    assert len(garmin.foods(DAY)) == 1
+
+
+@pytest.mark.integration
+def test_unreadable_answers_stop_after_a_few_attempts(
+    garmin: FakeGarminNutrition, db_path: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    send = garmin.quick_add_food
+
+    def odd(d: str, m: int, kcal: int, **kw: Any) -> Any:
+        send(d, m, kcal + 1, **kw)
+        return {}
+
+    monkeypatch.setattr(garmin, "quick_add_food", odd)
+    _log(db_path, "おにぎり")
+    for _ in range(9):
+        out = food_log_push.push_food_log(db_path)
+    assert out["reason"] == "TooManyAttemptsError"
+    assert len(garmin.foods(DAY)) == food_log_push.MAX_ATTEMPTS
+
+
+@pytest.mark.integration
+def test_food_typed_in_by_hand_after_a_failed_send_survives_the_delete(
+    garmin: FakeGarminNutrition, db_path: str
+) -> None:
+    item_id = _log(db_path, "おにぎり")
+    garmin.fail_next = ["down"]
+    food_log_push.push_food_log(db_path)
+    garmin.quick_add_food(DAY, MEAL_IDS["BREAKFAST"], 100, name="おにぎり")
+    garmin.days[DAY][0]["logTimestamp"] = "2099-01-01T00:00:00.000Z"
+    food_log.delete_food_item(item_id=item_id, db_path=db_path)
+
+    assert food_log_push.push_food_log(db_path)["status"] == "synced"
+    assert len(garmin.foods(DAY)) == 1
+
+
+@pytest.mark.integration
+def test_refused_send_does_not_mark_the_day_as_a_copy(
+    garmin: FakeGarminNutrition, db_path: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Garmin's own intake stays usable on a day nothing of ours reached."""
+    with duckdb.connect(db_path) as conn:
+        conn.execute(
+            "INSERT INTO daily_energy (date, consumed_kcal, includes_consumed, "
+            "fetched_at, first_fetched_at, post_close_revisions) VALUES "
+            "(?, 1500, TRUE, '2026-12-28', '2026-12-28', 0)",
+            [DAY],
+        )
+
+    def refuse(*_: Any, **__: Any) -> Any:
+        err = GarminConnectConnectionError("400")
+        err.response = SimpleNamespace(status_code=400)  # type: ignore[assignment]
+        raise err
+
+    monkeypatch.setattr(garmin, "quick_add_food", refuse)
+    item_id = _log(db_path, "おにぎり")
+    food_log_push.push_food_log(db_path)
+    food_log.delete_food_item(item_id=item_id, db_path=db_path)
+    food_log_push.push_food_log(db_path)
+
+    out = GarminDBReader(db_path=db_path).get_energy_balance(
+        end_date=DAY, as_of="2026-12-28"
+    )
+    day = next(d for d in out["days"] if d["date"] == DAY)
+    assert (day["intake_kcal"], day["intake_source"]) == (1500, "garmin")
+
+
+@pytest.mark.integration
+def test_counts_what_was_sent_before_a_failure(
+    garmin: FakeGarminNutrition, db_path: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for name in ("おにぎり", "味噌汁"):
+        _log(db_path, name)
+    send = garmin.quick_add_food
+
+    def second_fails(d: str, m: int, kcal: int, **kw: Any) -> Any:
+        if garmin.days.get(d):
+            raise GarminConnectConnectionError("503")
+        return send(d, m, kcal, **kw)
+
+    monkeypatch.setattr(garmin, "quick_add_food", second_fails)
+    out = food_log_push.push_food_log(db_path)
+    assert (out["sent"], out["unsent"]) == (1, 1)

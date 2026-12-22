@@ -1145,7 +1145,7 @@ CLI: `garmin-db nutrition sync-garmin`
 
 Remote: yes (served to cloud sessions, see remote-mcp.md)
 
-Send unsent food-log items to the Garmin nutrition log and remove deleted ones there, then compare the day totals. Use when the athlete asks whether Garmin is up to date or to send again; logging a meal already sends it. The own food log is never changed, and food entered in the Garmin app is never touched. Returns {status synced / pending / off, unsent, reason, sent, removed, days:[{date, own_total, garmin_total, match}]}.
+Send unsent food-log items to the Garmin nutrition log and remove deleted ones there, then compare the day totals. Use when the athlete asks whether Garmin is up to date or to send again; logging a meal already sends it. The own food log is never changed, and other food in the Garmin log is never touched. Returns {status synced / pending / off, unsent, reason, sent, removed, days:[{date, own_total, garmin_total, match}]}.
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|

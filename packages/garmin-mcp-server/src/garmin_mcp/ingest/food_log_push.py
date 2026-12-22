@@ -9,7 +9,10 @@ remove the ones whose item was deleted, then send the live items that have no
 record. An edit is a delete plus a new item, because Garmin cannot update a
 quick add. Before sending, a record that already looks exactly like the item
 and belongs to no other item is adopted: that is how a write whose answer got
-lost is not repeated.
+lost is not repeated. The Garmin web app marks its quick adds the same way, so an
+equal one typed in there is adopted too (it is the same food, not a second one).
+A record is only ever deleted when it is linked to a deleted item, or when its
+timestamp shows that it came from our own unanswered send.
 
 Nothing is sent unless ``GARMIN_FOOD_LOG_PUSH=1``, so that tests and evals on a
 throwaway database never write to a real account.
@@ -24,20 +27,25 @@ import time
 from collections.abc import Generator
 from contextlib import contextmanager
 from datetime import date as date_cls
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 
 from garmin_mcp.database import food_log_garmin as links
 from garmin_mcp.database.connection import get_connection, is_memory_db_path
 from garmin_mcp.database.food_log import day_total
 from garmin_mcp.ingest.api_client import get_garmin_client, reset_client
-from garmin_mcp.ingest.retry import is_auth_error
+from garmin_mcp.ingest.retry import is_auth_error, is_rate_limit_error
 
 logger = logging.getLogger(__name__)
 
 PUSH_ENV = "GARMIN_FOOD_LOG_PUSH"
 # How long one call may keep starting new work; the rest waits for the next one.
 BUDGET_SECONDS = 30.0
+# An item that keeps failing after this many sends waits for a sync of its own
+# day, so that an unforeseen answer can never pile up records on Garmin.
+MAX_ATTEMPTS = 5
+# Our send stamps the record itself, right after the attempt is noted.
+_OWN_SEND_WINDOW = timedelta(minutes=2)
 MAX_NAME = 100  # Garmin's limit for a quick add
 _GARMIN_MEALS = {
     "breakfast": "BREAKFAST",
@@ -57,6 +65,10 @@ class PushBusyError(RuntimeError):
 
 class PushBudgetError(RuntimeError):
     """The time for one call is used up."""
+
+
+class TooManyAttemptsError(RuntimeError):
+    """The item failed too often to be sent again on its own."""
 
 
 class UnreadableFoodLogError(RuntimeError):
@@ -85,12 +97,38 @@ def _single_push(db_path: str) -> Generator[None]:
         yield
 
 
+def _status_code(exc: Exception) -> int | None:
+    status = getattr(getattr(exc, "response", None), "status_code", None)
+    return status if isinstance(status, int) else None
+
+
 def _is_refused(exc: Exception) -> bool:
     """Garmin refused this one record; the others may still go through."""
-    status = getattr(getattr(exc, "response", None), "status_code", None)
-    if isinstance(status, int):
+    status = _status_code(exc)
+    if status is not None:
         return 400 <= status < 500 and status not in (401, 403, 429)
     return isinstance(exc, ValueError)
+
+
+def _is_not_applied(exc: Exception) -> bool:
+    """The write surely did not happen (a timeout or a 5xx may have)."""
+    return (
+        _is_refused(exc)
+        or 400 <= (_status_code(exc) or 0) < 500
+        or is_auth_error(exc)
+        or is_rate_limit_error(exc)
+    )
+
+
+@contextmanager
+def _no_retries(client: Any) -> Generator[None]:
+    """One try per request: the library would repeat a timed-out read for a minute."""
+    before = getattr(client, "retry_attempts", None)
+    client.retry_attempts = 0
+    try:
+        yield
+    finally:
+        client.retry_attempts = before if before is not None else 3
 
 
 # ----------------------------------------------------------------------------
@@ -128,8 +166,7 @@ class _GarminDay:
     def find(self, item: links.PendingItem) -> str | None:
         """A record equal to the item that belongs to no item yet.
 
-        Only quick adds from this library's own source count, so food entered
-        in the Garmin app is never taken for ours.
+        Food entered in the Garmin phone app has another source and never counts.
         """
         meal_id = self._meal(item)["mealId"]
         for log_id, record in self.records.items():
@@ -143,6 +180,18 @@ class _GarminDay:
                 return log_id
         return None
 
+    def find_own_send(self, item: links.PendingItem) -> str | None:
+        """The record our own unanswered send of ``item`` left, if it did."""
+        if item.last_attempt_at is None:
+            return None
+        log_id = self.find(item)
+        if log_id is None:
+            return None
+        stamp = _local_time(self.records[log_id].get("logTimestamp"))
+        if stamp is None or abs(stamp - item.last_attempt_at) > _OWN_SEND_WINDOW:
+            return None
+        return log_id
+
     def remove(self, log_id: str) -> None:
         if log_id in self.records:
             self.client.delete_food_logs(self.day, log_id)
@@ -151,6 +200,7 @@ class _GarminDay:
 
     def add(self, item: links.PendingItem) -> str:
         meal = self._meal(item)
+        before = set(self.records)
         answer = self.client.quick_add_food(
             self.day,
             meal["mealId"],
@@ -161,12 +211,23 @@ class _GarminDay:
             carbs=round(item.carbs_g, 2),
             meal_time=_meal_time(item, meal, self.day),
         )
-        # The answer is the whole day in no particular order.
+        # The answer is the whole day in no particular order. What is new in it is
+        # ours, whatever Garmin made of the values; only if something else came
+        # in at the same moment do the values have to tell them apart.
         self._load(answer)
-        log_id = self.find(item)
-        if log_id is None:
+        new = self.records.keys() - before
+        log_id = next(iter(new)) if len(new) == 1 else self.find(item)
+        if log_id is None or log_id in before:
             raise UnreadableFoodLogError("the new record is not in the answer")
         return log_id
+
+
+def _local_time(stamp: Any) -> datetime | None:
+    """Garmin's UTC timestamp as naive local time, like the link's own times."""
+    try:
+        return datetime.fromisoformat(stamp).astimezone().replace(tzinfo=None)
+    except (TypeError, ValueError):
+        return None
 
 
 def _garmin_name(item: links.PendingItem) -> str:
@@ -212,13 +273,22 @@ def _meal_time(item: links.PendingItem, meal: dict[str, Any], day: str) -> str:
 
 
 def _sync_day(
-    client: Any, db_path: str, user_id: str, day: str, deadline: float
-) -> dict[str, Any]:
-    """Even out one day. Raises on the first failure that is not one item's."""
+    client: Any,
+    db_path: str,
+    user_id: str,
+    day: str,
+    *,
+    deadline: float,
+    force: bool,
+    result: dict[str, Any],
+) -> None:
+    """Even out one day, counting into ``result`` as it goes.
+
+    Raises on the first failure that is not one item's own.
+    """
     items, linked = links.load_day(db_path, user_id, day)
-    counts: dict[str, Any] = {"sent": 0, "removed": 0, "refused": None}
     if not items:
-        return counts
+        return
     garmin = _GarminDay(client, day, linked)
 
     # Removals first, so a record left by a deleted item is not adopted.
@@ -227,26 +297,39 @@ def _sync_day(
             raise PushBudgetError("time for one call is used up")
         try:
             if item.deleted:
-                # Without a logId the send had no answer: look for its record.
-                log_id = item.garmin_log_id or garmin.find(item)
+                log_id = item.garmin_log_id or garmin.find_own_send(item)
                 if log_id is not None:
                     garmin.remove(log_id)
+                else:
+                    links.record_not_applied(db_path, item.item_id)
                 links.record_removed(db_path, item.item_id, _now())
-                counts["removed"] += 1
+                result["removed"] += 1
                 continue
             log_id = garmin.find(item)
             if log_id is None:
-                links.record_attempt(db_path, item.item_id, _now())
-                log_id = garmin.add(item)
+                if item.attempts >= MAX_ATTEMPTS and not force:
+                    result["reason"] = TooManyAttemptsError.__name__
+                    continue
+                log_id = _send(garmin, db_path, item)
             garmin.linked.add(log_id)
             links.record_sent(db_path, item.item_id, log_id, _now())
-            counts["sent"] += 1
+            result["sent"] += 1
         except Exception as exc:
             links.record_error(db_path, item.item_id, type(exc).__name__)
             if not _is_refused(exc):
                 raise
-            counts["refused"] = type(exc).__name__
-    return counts
+            result["reason"] = type(exc).__name__
+
+
+def _send(garmin: _GarminDay, db_path: str, item: links.PendingItem) -> str:
+    """Write the item, with the attempt on record before the outcome is known."""
+    links.record_attempt(db_path, item.item_id, _now())
+    try:
+        return garmin.add(item)
+    except Exception as exc:
+        if _is_not_applied(exc):
+            links.record_not_applied(db_path, item.item_id)
+        raise
 
 
 def _compare_day(client: Any, db_path: str, user_id: str, day: str) -> dict[str, Any]:
@@ -322,11 +405,20 @@ def push_food_log(
             while dates:
                 try:
                     client = get_garmin_client()
-                    counts = _sync_day(client, db_path, user_id, dates[0], deadline)
-                    if compare:
-                        result["days"].append(
-                            _compare_day(client, db_path, user_id, dates[0])
+                    with _no_retries(client):
+                        _sync_day(
+                            client,
+                            db_path,
+                            user_id,
+                            dates[0],
+                            deadline=deadline,
+                            force=day is not None,
+                            result=result,
                         )
+                        if compare:
+                            result["days"].append(
+                                _compare_day(client, db_path, user_id, dates[0])
+                            )
                 except Exception as exc:
                     if not is_auth_error(exc) or reauthed:
                         raise
@@ -335,9 +427,6 @@ def push_food_log(
                     reauthed = True
                     reset_client()
                     continue
-                result["sent"] += counts["sent"]
-                result["removed"] += counts["removed"]
-                result["reason"] = counts["refused"] or result["reason"]
                 dates = dates[1:]
     except Exception as exc:  # noqa: BLE001 - the meal is saved; report and go on
         logger.warning("food log push stopped: %s", type(exc).__name__)

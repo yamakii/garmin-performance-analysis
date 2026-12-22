@@ -56,9 +56,10 @@ write keeps history (append-only rows, profile / training-block snapshots, deact
 rows) or only sets prescription fields; a run_note goes through
 `insert_section_analysis_dict`, which runs the schema / emoji / grounding gate first.
 Garmin calendar writes (`schedule_weekly_prescriptions`, dry run first; `schedule_custom_workout`)
-touch `[MCP]` workouts only. The food-log
-writes and `sync_food_log_to_garmin` add and delete quick adds in the Garmin nutrition log, only
-the records they created, and only with `GARMIN_FOOD_LOG_PUSH=1` (`~/.config/garmin-remote/env`). Not exposed: `export` (files on the home machine),
+touch `[MCP]` workouts only. The food-log writes and
+`sync_food_log_to_garmin` add quick adds to the Garmin nutrition log and delete only those linked
+to a food-log item, and only with `GARMIN_FOOD_LOG_PUSH=1` in `~/.config/garmin-remote/env`.
+Not exposed: `export` (files on the home machine),
 `rename_workout` and `cleanup_generated_workouts` (rename / delete Garmin workouts), and the
 server tools `reload_server` / `get_server_info`.
 

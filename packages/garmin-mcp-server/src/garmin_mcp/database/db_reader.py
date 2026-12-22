@@ -12,6 +12,7 @@ from typing import Any, Literal
 import duckdb
 
 from garmin_mcp.database.connection import db_path_from_connection
+from garmin_mcp.database.food_log_garmin import FROM_SQL, MAY_BE_ON_GARMIN_SQL
 from garmin_mcp.database.readers import (
     DurabilityReader,
     ExportReader,
@@ -1551,9 +1552,7 @@ class GarminDBReader:
         for day_val, kcal, changed_at, was_sent in self.execute_read_query(
             "SELECT i.date, SUM(i.kcal) FILTER (WHERE i.deleted_at IS NULL), "
             "MAX(GREATEST(i.created_at, COALESCE(i.deleted_at, i.created_at))), "
-            "COUNT(l.item_id) > 0 "
-            "FROM food_log_items i "
-            "LEFT JOIN food_log_garmin_links l ON l.item_id = i.item_id "
+            f"COUNT(*) FILTER (WHERE {MAY_BE_ON_GARMIN_SQL}) > 0 FROM {FROM_SQL} "
             "WHERE i.user_id = ? AND i.date <= ? GROUP BY i.date ORDER BY i.date",
             (user_id, str(last_day)),
         ):
