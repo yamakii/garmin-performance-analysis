@@ -1,9 +1,9 @@
 # DuckDB Schema Mapping Specification
 
-**Version**: 2.19
+**Version**: 2.20
 **Last Updated**: 2026-12-22
 **Database**: `garmin_performance.duckdb`
-**Total Tables**: 34 domain tables (+ `schema_version` migration bookkeeping)
+**Total Tables**: 35 domain tables (+ `schema_version` migration bookkeeping)
 
 This document provides comprehensive schema documentation for all DuckDB tables in the Garmin performance analysis system. Every column name, type, and primary key below is verified against the live schema (`PRAGMA table_info`). Where prose describes derived/calculated logic, that logic lives in the inserters / form-baseline modules and is documented here because it is not otherwise discoverable from the column definitions.
 
@@ -23,6 +23,9 @@ This document provides comprehensive schema documentation for all DuckDB tables 
 > **Schema bookkeeping**: a 33rd table, `schema_version` (`version INTEGER PK`, `name`, `applied_at`), tracks applied migrations and is **not** a domain table. The migration runner (`database/migrations/registry.py`) applies numbered migrations after `_ensure_tables()` and records them there.
 
 ## Change History
+
+### Version 2.20 (2026-12-22)
+- **`food_log_garmin_links` table added** (migration `add_food_log_garmin_links`, version 41; also created in `_ensure_tables()`). Which food-log items were sent to the Garmin nutrition log, so edits and deletes can follow (issue #1825, Epic #1824).
 
 ### Version 2.19 (2026-12-22)
 - **`food_log_items` and `my_foods` tables added** (migration `add_food_log_tables`, version 40; also created in `_ensure_tables()`). The athlete's own food log becomes the source of truth for intake (Epic #1809): one row per food with kcal and PFC, written from chat through `log_meal` / `update_food_item` / `delete_food_item`, with soft deletes and replacement rows instead of removal. `my_foods` holds registered foods for M3 (issue #1810).
@@ -133,6 +136,7 @@ This document provides comprehensive schema documentation for all DuckDB tables 
 | 34 | [coaching_rules](#34-coaching_rules) | Athlete | `rule_id` | per athlete-specific rule |
 | 35 | [food_log_items](#35-food_log_items) | Athlete | `item_id` | per food eaten (+ edits) |
 | 36 | [my_foods](#36-my_foods) | Athlete | `my_food_id` | per registered food |
+| 37 | [food_log_garmin_links](#37-food_log_garmin_links) | Athlete | `item_id` | per food sent to Garmin |
 
 ---
 
@@ -1301,6 +1305,30 @@ Rows of the five section types written before the run note — `split`, `phase`,
 <!-- END GENERATED: schema:my_foods -->
 
 **Units & notes**: `source` is `label` / `estimate` / `user`; `active = false` hides a food without removing it. Created with `food_log_items` (issue #1810); the tools that write it come with M3.
+
+---
+
+## 37. food_log_garmin_links
+
+**Purpose**: Which food-log items the Garmin nutrition log has (Epic #1824)
+**Primary Key**: `item_id` (a `food_log_items` row; no FOREIGN KEY)
+**Source**: Written while sending the food log to Garmin (`ingest/food_log_push.py`)
+
+### Schema
+
+<!-- BEGIN GENERATED: schema:food_log_garmin_links -->
+| Column | Type |
+|--------|------|
+| item_id (PK) | INTEGER |
+| garmin_log_id | VARCHAR |
+| sent_at | TIMESTAMP |
+| removed_at | TIMESTAMP |
+| last_attempt_at | TIMESTAMP |
+| attempts | INTEGER |
+| last_error | VARCHAR |
+<!-- END GENERATED: schema:food_log_garmin_links -->
+
+**Units & notes**: `garmin_log_id` is Garmin's `logId`; `removed_at` is set once the record of a deleted item is gone from Garmin. `last_error` is an exception type name only. What is unsent is derived, not stored: a live item with energy and no `garmin_log_id`, or a deleted item whose link has no `removed_at`. Losing this table does not duplicate records on the next send: equal records are adopted (issue #1825).
 
 ---
 

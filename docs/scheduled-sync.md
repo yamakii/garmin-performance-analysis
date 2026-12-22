@@ -25,6 +25,10 @@ The `energy` domain (daily intake / expenditure, issue #1433) always reaches bac
 at least 7 days, because a day keeps changing (partial coverage, late food-log
 edits) until it settles; each date is re-fetched until its cache is 7 days old.
 
+With `GARMIN_FOOD_LOG_PUSH=1` in the environment, the run then sends food-log items
+that Garmin does not have yet (issue #1825). The outcome is stored in `results` as
+`food_log_push`; items still unsent make the run `partial`.
+
 > **Athlete input is not re-fetchable.** `intake_confirmations` (the athlete's
 > confirmation that a day's intake log is complete) is written by the athlete,
 > not ingested from Garmin. Deleting the DB file and regenerating it from raw

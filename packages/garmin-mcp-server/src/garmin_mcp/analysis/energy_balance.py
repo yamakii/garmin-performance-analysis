@@ -8,7 +8,9 @@ reason -- a missing or doubtful day is never imputed.
 Intake source (#1811): a day with live items in the athlete's own food log uses
 their sum (``food_log``) and never adds Garmin's value to it, so items sent on
 to Garmin cannot count twice. Any other day uses Garmin's ``consumed_kcal``
-(``garmin``, MyFitnessPal). The own log has no sync to wait for, so such a day
+(``garmin``, MyFitnessPal), unless food of the own log was ever sent to Garmin
+for that day (#1825): then Garmin's value is a copy of the own log and is not
+intake, even after every own item was deleted. The own log has no sync to wait for, so such a day
 is settled by the athlete's ``complete`` confirmation instead of by time.
 
 Intake status (first match wins):
@@ -100,7 +102,8 @@ class EnergyDay:
 
     ``food_log_kcal`` is the sum of the day's live ``food_log_items`` (``None``
     when there are none); ``food_log_changed_at`` is the last time an item was
-    added or deleted, kept even when every item is deleted.
+    added or deleted, kept even when every item is deleted. ``garmin_is_copy``
+    is true once any item of the day was sent to Garmin.
     """
 
     date: date
@@ -116,6 +119,7 @@ class EnergyDay:
     consumed_changed_at: datetime | None
     food_log_kcal: int | None = None
     food_log_changed_at: datetime | None = None
+    garmin_is_copy: bool = False
 
 
 @dataclass(frozen=True)
@@ -165,7 +169,7 @@ def _intake_value(day: EnergyDay) -> int | None:
     """
     if day.food_log_kcal is not None:
         return day.food_log_kcal
-    if day.includes_consumed is False:
+    if day.garmin_is_copy or day.includes_consumed is False:
         return None
     if day.consumed_kcal is None or day.consumed_kcal <= 0:
         return None

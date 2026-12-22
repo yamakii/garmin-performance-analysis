@@ -1548,11 +1548,13 @@ class GarminDBReader:
         # still shows its logged intake; one whose items are all deleted keeps
         # only the time of the last edit.
         by_date = {d.date: d for d in days}
-        for day_val, kcal, changed_at in self.execute_read_query(
-            "SELECT date, SUM(kcal) FILTER (WHERE deleted_at IS NULL), "
-            "MAX(GREATEST(created_at, COALESCE(deleted_at, created_at))) "
-            "FROM food_log_items WHERE user_id = ? AND date <= ? "
-            "GROUP BY date ORDER BY date",
+        for day_val, kcal, changed_at, was_sent in self.execute_read_query(
+            "SELECT i.date, SUM(i.kcal) FILTER (WHERE i.deleted_at IS NULL), "
+            "MAX(GREATEST(i.created_at, COALESCE(i.deleted_at, i.created_at))), "
+            "COUNT(l.item_id) > 0 "
+            "FROM food_log_items i "
+            "LEFT JOIN food_log_garmin_links l ON l.item_id = i.item_id "
+            "WHERE i.user_id = ? AND i.date <= ? GROUP BY i.date ORDER BY i.date",
             (user_id, str(last_day)),
         ):
             key = _as_date(day_val)
@@ -1577,6 +1579,7 @@ class GarminDBReader:
                 base,
                 food_log_kcal=None if kcal is None else int(kcal),
                 food_log_changed_at=_as_ts(changed_at),
+                garmin_is_copy=bool(was_sent),
             )
         days = [by_date[d] for d in sorted(by_date)]
 
