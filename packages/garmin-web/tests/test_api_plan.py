@@ -90,7 +90,7 @@ def test_month_plan_prescription_has_rating_and_rationale(plan_conn) -> None:
 
 
 @pytest.mark.integration
-def test_month_plan_prescription_carries_created_on(plan_conn) -> None:
+def test_month_plan_prescription_carries_revised_on(plan_conn) -> None:
     """The home page tells a plan revised this morning from an older one (#1837)."""
     plan_conn.execute(
         "UPDATE weekly_prescriptions SET created_at = TIMESTAMP '2026-09-06 22:10:29'"
@@ -98,7 +98,14 @@ def test_month_plan_prescription_carries_created_on(plan_conn) -> None:
     plan = get_month_plan(plan_conn, "2026-09")
 
     row = _day(plan, "2026-09-13")["prescriptions"][0]
-    assert row["created_on"] == "2026-09-06"
+    assert row["revised_on"] == "2026-09-06"
+
+    # The daily check-in rewrites the row in place instead of saving a batch.
+    plan_conn.execute(
+        "UPDATE weekly_prescriptions SET updated_at = TIMESTAMP '2026-09-13 06:30:00'"
+    )
+    plan = get_month_plan(plan_conn, "2026-09")
+    assert _day(plan, "2026-09-13")["prescriptions"][0]["revised_on"] == "2026-09-13"
 
 
 @pytest.mark.integration

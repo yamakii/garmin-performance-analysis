@@ -80,6 +80,20 @@ describe("sessionSteps", () => {
     expect(entry.target).toBe("30分");
   });
 
+  it("gives the effort of every part of a round", () => {
+    const [line] = sessionStepLines([
+      {
+        repeat_count: 3,
+        steps: [
+          { step_type: "run", duration_minutes: 4, pace_low_s_per_km: 300 },
+          { step_type: "run", duration_minutes: 1, pace_low_s_per_km: 270 },
+        ],
+      },
+    ]);
+    expect(line.amount).toBe("（4分＋1分）×3本");
+    expect(line.detail).toBe("5:00/km、4:30/km");
+  });
+
   it("draws no steps for a session of a single step", () => {
     expect(
       sessionStepLines([{ step_type: "run", duration_minutes: 50 }]),

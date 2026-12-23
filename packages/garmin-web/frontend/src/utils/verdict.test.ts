@@ -66,7 +66,7 @@ describe("homeVerdict", () => {
   });
 
   it("test_home_asks_for_a_review_when_recovery_is_low_and_the_plan_is_older", () => {
-    const older = prescription({ created_on: DAY_BEFORE });
+    const older = prescription({ revised_on: DAY_BEFORE });
     expect(homeVerdict(status("rest"), older, [], DAY)).toEqual({
       verdict: "走る前に見直し。",
       tone: "warn",
@@ -87,7 +87,7 @@ describe("homeVerdict", () => {
     expect(
       homeVerdict(
         status("rest"),
-        prescription({ created_on: DAY }),
+        prescription({ revised_on: DAY }),
         [],
         DAY,
       ).verdict,
@@ -95,7 +95,7 @@ describe("homeVerdict", () => {
   });
 
   it("test_easy_recovery_does_not_question_an_easy_run", () => {
-    const older = { created_on: DAY_BEFORE };
+    const older = { revised_on: DAY_BEFORE };
     expect(needsReview(status("easy"), prescription(older), DAY)).toBe(false);
     for (const session_type of ["long", "threshold"]) {
       expect(
@@ -148,7 +148,7 @@ describe("homeVerdict", () => {
     expect(
       homeVerdict(
         status("rest"),
-        prescription({ session_type: "long", created_on: DAY_BEFORE }),
+        prescription({ session_type: "long", revised_on: DAY_BEFORE }),
         [run(1, 2.0), run(2, 10.04)],
         DAY,
       ),
@@ -168,6 +168,16 @@ describe("homeVerdict", () => {
     expect(say(prescription({ status: "skipped" }))).toBe(
       "今日のイージーはやめました。",
     );
+    expect(say(prescription({ status: "replaced" }))).toBe(
+      "今日のイージーは別の内容に替えました。",
+    );
+    expect(
+      needsReview(
+        status("rest"),
+        prescription({ status: "replaced", revised_on: DAY_BEFORE }),
+        DAY,
+      ),
+    ).toBe(false);
     expect(say(null)).toBe("今日の予定はありません。");
   });
 });

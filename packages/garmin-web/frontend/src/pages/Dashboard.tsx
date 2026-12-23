@@ -41,6 +41,7 @@ import { formatNumber } from "../utils/formatNumber";
 import {
   bodyState,
   homeVerdict,
+  isAhead,
   needsReview,
   prescriptionOn,
   todayActivities,
@@ -172,7 +173,7 @@ function Today({
   const ahead =
     prescription != null &&
     activities.length === 0 &&
-    prescription.status !== "skipped"
+    isAhead(prescription)
       ? prescription
       : null;
   return (
@@ -184,8 +185,8 @@ function Today({
         lead={
           review ? (
             <>
-              回復が低く、今日の計画はその前に決めたままです。
-              <CliCommand>/daily-checkin</CliCommand> で決め直せます。
+              回復が低く、今日の計画はその前に決めたものです。
+              <CliCommand>/daily-checkin</CliCommand> で相談できます。
             </>
           ) : (
             (ahead?.rationale ?? null)
@@ -227,6 +228,13 @@ function SessionSummary({
   prescription: Prescription;
 }): JSX.Element {
   const rest = prescription.session_type === "rest";
+  if (prescription.status === "skipped") {
+    return (
+      <p className="text-[17px] text-ink-muted">
+        {sessionName(prescription)}はやめました
+      </p>
+    );
+  }
   return (
     <div className="flex flex-col gap-2">
       <p className="text-[17px] text-ink">
@@ -356,9 +364,19 @@ export default function Dashboard() {
     : null;
 
   const tomorrowIso = dayAfter(todayIso);
-  const tomorrow = Array.isArray(weeks)
-    ? prescriptionOn(weeks, tomorrowIso)
-    : null;
+  // A month's plan ends with the week of its last day, so on a week's last day
+  // tomorrow can sit in the next month's.
+  const tomorrowElsewhere =
+    weeks !== undefined &&
+    !weeks.some((week) => week.days.some((day) => day.date === tomorrowIso));
+  const nextMonthQuery = useMonthPlan(
+    tomorrowIso.slice(0, 7),
+    tomorrowElsewhere,
+  );
+  const tomorrow = prescriptionOn(
+    (tomorrowElsewhere ? nextMonthQuery.data?.weeks : weeks) ?? [],
+    tomorrowIso,
+  );
 
   // The heading is the plan's, so only a missing plan fails it; a recovery
   // reading that did not load leaves out the reason under it. It waits for

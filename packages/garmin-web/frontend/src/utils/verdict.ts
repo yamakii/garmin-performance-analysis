@@ -15,6 +15,13 @@ import { isRun, sessionKind, sessionName } from "./planDay";
 import { purposeLabel } from "./planLabels";
 import { daysUntil, formatTargetTime } from "./race";
 
+/** What the plan says became of a session, when no run recorded today does. */
+const SETTLED_TEXT = new Map([
+  ["skipped", "はやめました。"],
+  ["replaced", "は別の内容に替えました。"],
+  ["done", "は実施済みです。"],
+]);
+
 /** A page's opening sentence, as data (Morning Brief, #1117). */
 export interface Verdict {
   /** Bold half, with its full stop. */
@@ -58,11 +65,17 @@ export function bodyState(
   };
 }
 
+/** True while the session is still to be run, by the plan's own account. */
+export function isAhead(prescription: Prescription): boolean {
+  return !SETTLED_TEXT.has(prescription.status);
+}
+
 /**
  * Whether today's session was planned before this morning's low recovery and
  * still asks for more than the body is ready for (#1837).
  *
- * A plan saved today was made with the reading at hand, so it stands. On an
+ * A session saved or changed today was settled with the reading at hand, so it
+ * stands. On an
  * `easy` morning an easy run is what the reading asks for already.
  */
 export function needsReview(
@@ -72,9 +85,10 @@ export function needsReview(
 ): boolean {
   if (
     status?.date !== todayIso ||
-    prescription?.created_on == null ||
-    prescription.created_on >= todayIso ||
-    !isRun(prescription)
+    prescription?.revised_on == null ||
+    prescription.revised_on >= todayIso ||
+    !isRun(prescription) ||
+    !isAhead(prescription)
   ) {
     return false;
   }
@@ -126,8 +140,9 @@ export function homeVerdict(
   if (prescription.session_type === "rest") {
     return plain("今日は休養日。");
   }
-  if (prescription.status === "skipped") {
-    return plain(`今日の${purposeLabel(prescription)}はやめました。`);
+  const settled = SETTLED_TEXT.get(prescription.status);
+  if (settled != null) {
+    return plain(`今日の${purposeLabel(prescription)}${settled}`);
   }
   if (needsReview(status, prescription, todayIso)) {
     return { verdict: "走る前に見直し。", tone: "warn", rest: "" };
@@ -175,7 +190,7 @@ export function conditionVerdict(
 
 /**
  * The session a day is about, or null when it carries none: the run before the
- * strength work beside it, a run still on before one written off.
+ * strength work beside it, and a rest day before a run written off for it.
  */
 export function prescriptionOn(
   weeks: PlanWeek[],
@@ -187,7 +202,11 @@ export function prescriptionOn(
       .find((planDay) => planDay.date === dateIso)?.prescriptions ?? [];
   const runs = rows.filter(isRun);
   return (
-    runs.find((row) => row.status !== "skipped") ?? runs[0] ?? rows[0] ?? null
+    runs.find((row) => row.status !== "skipped") ??
+    rows.find((row) => row.session_type === "rest") ??
+    runs[0] ??
+    rows[0] ??
+    null
   );
 }
 

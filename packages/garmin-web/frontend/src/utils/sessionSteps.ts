@@ -93,14 +93,10 @@ function effortText(step: PrescriptionStep): string {
     .join(" · ");
 }
 
-function firstEffort(group: PrescriptionRepeatGroup): PrescriptionStep | null {
-  for (const item of group.steps) {
-    const step = isGroup(item) ? firstEffort(item) : isPause(item) ? null : item;
-    if (step != null) {
-      return step as PrescriptionStep;
-    }
-  }
-  return null;
+function effortsOf(group: PrescriptionRepeatGroup): PrescriptionStep[] {
+  return group.steps
+    .filter((step) => !isPause(step))
+    .flatMap((step) => (isGroup(step) ? effortsOf(step) : [step]));
 }
 
 export interface SessionStepLine {
@@ -132,13 +128,15 @@ export function sessionStepLines(
         detail: effortText(item),
       };
     }
-    const effort = firstEffort(item);
+    const efforts = effortsOf(item);
     const pause = item.steps.find(isPause);
     return {
-      name: effort?.label ?? STEP_NAME.run,
+      name: efforts[0]?.label ?? STEP_NAME.run,
       amount: lengthText(item),
       detail: [
-        effort != null ? effortText(effort) : "",
+        [...new Set(efforts.map(effortText))]
+          .filter((text) => text !== "")
+          .join("、"),
         pause != null ? `つなぎ ${lengthText(pause)}` : "",
       ]
         .filter((part) => part !== "")

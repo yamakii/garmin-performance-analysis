@@ -437,6 +437,55 @@ describe("Dashboard", () => {
     expect(tomorrow).toHaveTextContent("脚が重ければ2本で終える");
   });
 
+  it("finds tomorrow in the next month's plan, and says when it is off", async () => {
+    mockAll();
+    const next = new Date();
+    next.setDate(next.getDate() + 1);
+    const tomorrowIso = toIsoDate(next);
+    const long = {
+      prescription_id: 3,
+      session_type: "long",
+      title: "ロング",
+      target_km: 20,
+      target_minutes: null,
+      hr_high: 150,
+      status: "skipped",
+    };
+    const thisMonth = {
+      ...MONTH_PLAN,
+      weeks: [
+        {
+          ...CURRENT_WEEK,
+          days: CURRENT_WEEK.days.filter((day) => day.date < tomorrowIso),
+        },
+      ],
+    };
+    const nextMonth = {
+      ...MONTH_PLAN,
+      weeks: [
+        {
+          ...CURRENT_WEEK,
+          days: [
+            {
+              date: tomorrowIso,
+              in_month: true,
+              prescriptions: [long],
+              activities: [],
+            },
+          ],
+        },
+      ],
+    };
+    vi.mocked(fetchMonthPlan).mockImplementation((month) =>
+      Promise.resolve((month == null ? thisMonth : nextMonth) as never),
+    );
+    renderDashboard();
+
+    const tomorrow = await screen.findByRole("region", { name: "明日" });
+    expect(tomorrow).toHaveTextContent("ロング 20kmはやめました");
+    expect(tomorrow).not.toHaveTextContent("150 以下");
+  });
+
   it("keeps the older session in view while it asks for a review", async () => {
     mockAll();
     const todayIso = toIsoDate(new Date());
@@ -449,7 +498,7 @@ describe("Dashboard", () => {
       ...day,
       prescriptions: day.prescriptions.map((row) => ({
         ...row,
-        created_on: "2020-01-01",
+        revised_on: "2020-01-01",
       })),
     }));
     vi.mocked(fetchMonthPlan).mockResolvedValue({
