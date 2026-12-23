@@ -1,16 +1,17 @@
 import { useState } from "react";
 import { useTrendNarration, useTrendNarrationVersions } from "../api/hooks";
-import type { Granularity, TrendNarration } from "../api/trends";
+import type { Granularity } from "../api/trends";
 import Disclosure from "./Disclosure";
+import { shortDay } from "./timeAxis";
 import VersionSelect from "./VersionSelect";
 
 /**
  * The coach's longitudinal write-up, folded away (#791, restyled in #1121).
  *
- * `/performance` now opens with the verdict and the narration's first
- * paragraph as its lead (see {@link narrationLead}); the rest of the write-up —
- * and the picker for past versions of it — lives behind this disclosure, so the
- * page leads with the judgement instead of a wall of prose. The free-form
+ * `/performance` opens with the verdict and the numbers behind it; the whole
+ * write-up, and the picker for past versions of it, lives behind this
+ * disclosure. Its trigger names the period, because the text says 今週 about a
+ * week that trails the charts (#1758). The free-form
  * `analysis_data` payload is rendered as it comes: string values become
  * paragraphs, string arrays become bullet lists. Renders nothing until a
  * narration exists (a 404 / empty table simply hides it).
@@ -18,33 +19,6 @@ import VersionSelect from "./VersionSelect";
 
 interface TrendNarrationCardProps {
   granularity: Granularity;
-}
-
-/** The disclosure's trigger; the arrow is appended by `Disclosure`. */
-const FULL_TEXT_LABEL = "コーチ解説の全文";
-
-/**
- * The narration's opening paragraph — the one sentence-or-two the page uses as
- * the rationale under its verdict.
- *
- * The payload is free-form, so the lead is the first non-empty string value in
- * it, cut at its first line break: these write-ups are stored one paragraph per
- * line, and the opening paragraph is the summary the coach wrote first.
- */
-export function narrationLead(narration: TrendNarration): string {
-  for (const value of Object.values(narration.analysis_data)) {
-    if (typeof value !== "string") {
-      continue;
-    }
-    const paragraph = value
-      .split(/\n+/)
-      .map((part) => part.trim())
-      .find((part) => part !== "");
-    if (paragraph != null) {
-      return paragraph;
-    }
-  }
-  return "";
 }
 
 function NarrativeBody({ data }: { data: Record<string, unknown> }) {
@@ -109,7 +83,7 @@ export default function TrendNarrationCard({
 
   return (
     <section aria-label="トレンド解説">
-      <Disclosure title={FULL_TEXT_LABEL}>
+      <Disclosure title={`${shortDay(selected.period_start)}〜${shortDay(selected.period_end)} のコーチ解説`}>
         <div className="flex flex-col gap-4">
           {versions.length > 1 && (
             <VersionSelect

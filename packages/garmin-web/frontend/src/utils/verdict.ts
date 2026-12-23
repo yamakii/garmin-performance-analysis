@@ -242,7 +242,7 @@ export interface PerformanceKpis {
  * between two months of the same training.
  */
 const VDOT_MOVE = 0.3;
-const EASY_PACE_MOVE_PCT = 2;
+export const EASY_PACE_MOVE_PCT = 2;
 
 type Move = "up" | "down" | "flat" | null;
 

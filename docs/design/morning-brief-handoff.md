@@ -178,7 +178,7 @@ Layout: `flex flex-col gap-12`。
 5. `lg` で 2 列。左: いつもと比べて（範囲を外れた項目だけ図にし、残りは名前。図と数値は Disclosure。1 つも比べられないときは名前を並べず 1 文）。右: コースと条件（条件 1 行、Leaflet 高 280、タイル grayscale、トラック ink 2px）。
 6. 次のセッション（計画に名前があるときだけ）、フェーズ別の平均と旧形式の分析の Disclosure。
 
-**レースの日**（登録したレースと日付が同じで、距離の差が 5% 以内。#1840）は、題名を大会名、判定の行をゴールタイムと目標との差にする。数字は距離・平均ペース・平均心拍の 3 つ。続けて「ペースの運び」（10km ごと、15km 未満は 5km ごと）と「同じ距離のこれまで」（距離の差 2% 以内、最大 3 件）。計画との照合といつもと比べては 1 つの Disclosure に入れる。
+**レースの日**（登録したレースと日付が同じで、距離の差が 5% 以内。#1840）は、題名を大会名、判定の行をゴールタイムと目標との差にする。数字は距離・平均ペース・平均心拍の 3 つ。続けて「ペースの運び」（10km ごと、15km 未満は 5km ごと、8km 未満は出さない）と「同じ距離のこれまで」（距離の差 2% 以内、最大 3 件）。計画との照合といつもと比べては 1 つの Disclosure に入れる。
 
 ### 3. Plan `/plan` — #1761 で作り直し（元のモックから変更）
 
@@ -209,7 +209,7 @@ Layout: `flex flex-col gap-12`。
 
 ### 5. Performance `/performance` — `Performance Redesign`
 
-1. VerdictLine: `速くなっている。` / `停滞。` / `落ちている。` + rest に動いた指標（実走の VDOT と、同じ心拍でのペース）。lead は週次 narration の先頭段落、全文は Disclosure。
+1. VerdictLine: `速くなっている。` / `停滞。` / `落ちている。` + rest に動いた指標（実走の VDOT と、同じ心拍でのペース）。lead は 4 週で VDOT と心拍140のペースがどう動いたか（#1842）。週次 narration は「M/D〜M/D のコーチ解説」の Disclosure。
 2. VitalsRow 4: 実走からのVDOT / 心拍140のペース / 低い強度の割合 / 後半の落ち（5% 超は warn）。
 3. 期間セグメント（半年 / 1年 / 全期間、既定 1年）。下の全グラフの期間が一緒に切り替わる。
 4. SectionNav（6 項目）と、`SectionBlock stacked` の 6 節（2026-12-19 に 9 節から組み直し）: 走力 / 同じ心拍でのペース / 走行量 / 強度の配分 / 後半の落ち / フォーム。各節は「グラフが言っていることの 1 文 → 凡例 → グラフ → 読み方の注」の順で、補助の指標は節の下に畳む。
@@ -220,9 +220,9 @@ Layout: `flex flex-col gap-12`。
 1. VerdictLine: `目標 {target} に対して予測 {pred}。` + `あと {days} 日、{順調|前倒し|遅れ}。差 {gap} は{要因}で埋める。` lead に VDOT 推移と到達見込み。
 2. **A/B 2 列** `grid md:grid-cols-2 border-t border-ink border-b border-hairline`(左 `pr-8 border-r`、右 `pl-8`): 1 行目 mono 12 `[A] {race} · YYYY-MM-DD DDD · {type} {km}`(A タグ `bg-ink text-paper`、B タグ `border border-ink`)、日数 mono 64 500 + 「日」18 bold、dl 3 列 mono(目標 / 予測(VDOT x) / 差、差が負なら status-warn)、notes 13。
 3. 予測の推移(新規チャート 180): 予測フルタイム ink、目標 点線、レース日縦線、必要な傾きを hairline。データは `race-readiness` の履歴が無ければ省略可。
-4. 現フェーズ: `current_focus` を `text-xl font-bold`、`parseFocusNotes` の節を `grid-cols-[160px_1fr]` の罫線行に(4 件目以降は「ルール(n件) 展開 ↓」)。
+4. 現フェーズ: 計画の期と何週目か、`current_focus` の最初の 1 文を `text-xl font-bold`、残りは「ねらいの続き」の Disclosure、`/plan` へのリンク（#1842）。`parseFocusNotes` の節を `grid-cols-[160px_1fr]` の罫線行に(4 件目以降は「ルール(n件) 展開 ↓」)。
 5. その他のレース: `grid-cols-[120px_1fr_100px_90px_70px]` 罫線行(日付 mono / 名前 bold / 種別 / 目標 / `{priority} · {status}` mono 11)。RaceCard は廃止。
-6. 昨季の振り返り: `grid-cols-[120px_1fr]` 行、左に季節ラベル + 期間 mono 12、右 narrative 14、`key_learnings` は `border-l-2 border-ink pl-3` で「学び:」太字(2 件目以降は「学びを表示 ↓」)。
+6. 昨季の振り返り: `grid-cols-[120px_1fr]` 行、左に季節ラベル + 期間 mono 12、右 narrative 14、`key_learnings` は `border-l-2 border-ink pl-3` で「学び:」太字。開くのは最新の 1 期だけで、それより前は「それより前の振り返り n件」の Disclosure（#1842）。
 
 ## Interactions & Behavior
 

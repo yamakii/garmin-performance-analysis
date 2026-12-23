@@ -1,6 +1,7 @@
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "../test/utils";
+import { makeMonthPlan } from "../test/planFixture";
 import Goal from "./Goal";
 
 // echarts needs a real canvas; jsdom has none, so the prediction chart's
@@ -127,6 +128,7 @@ function stubFetch(
   goalPayload: unknown,
   readiness?: unknown,
   prediction: unknown = EMPTY_PREDICTION,
+  plan: unknown = null,
 ) {
   vi.stubGlobal(
     "fetch",
@@ -137,6 +139,9 @@ function stubFetch(
           return Promise.resolve(new Response(null, { status: prediction }));
         }
         return Promise.resolve(jsonResponse(prediction));
+      }
+      if (url.includes("/api/plan/month")) {
+        return Promise.resolve(jsonResponse(plan));
       }
       if (url.includes("/api/race-readiness")) {
         if (readiness === undefined) {
@@ -328,6 +333,39 @@ describe("Goal", () => {
     expect(screen.getByText("睡眠")).toBeInTheDocument();
   });
 
+  it("test_goal_phase_leads_with_its_first_sentence", async () => {
+    stubFetch({
+      profile: {
+        current_focus: "サブ4狙い。1/3 25km、1/10 27km。",
+        focus_notes: null,
+        updated_at: null,
+      },
+      goals: [],
+      retrospectives: [],
+    }, undefined, undefined, {
+      ...makeMonthPlan(),
+      blocks: [
+        {
+          ...makeMonthPlan().blocks[0],
+          phase: "build",
+          start_date: "2000-01-03",
+          end_date: "2999-12-29",
+        },
+      ],
+    });
+
+    renderGoal();
+
+    expect(await screen.findByText(/^ビルド期/)).toBeInTheDocument();
+    expect(await screen.findByText("サブ4狙い。")).toBeInTheDocument();
+    expect(
+      screen.getByText("1/3 25km、1/10 27km。").closest("details"),
+    ).not.toHaveAttribute("open");
+    expect(
+      screen.getByRole("link", { name: /計画ページ/ }),
+    ).toHaveAttribute("href", "/plan");
+  });
+
   it("test_goal_other_races_rows", async () => {
     stubFetch({
       profile: EMPTY_PROFILE,
@@ -389,7 +427,7 @@ describe("Goal", () => {
       screen.getByText("ロング走でのペース管理を重視する"),
     ).toBeInTheDocument();
 
-    const trigger = screen.getByText("学びを表示");
+    const trigger = screen.getByText("それより前の振り返り 1件");
     expect(trigger.closest("details")?.hasAttribute("open")).toBe(false);
     expect(screen.getByText("週2回の補強を継続する")).toBeInTheDocument();
   });
@@ -496,6 +534,28 @@ describe("Goal", () => {
     expect(
       screen.getByText("週2回の補強を継続する").closest("details"),
     ).not.toBeNull();
+  });
+
+  it("test_goal_older_seasons_fold_together", async () => {
+    stubFetch({
+      profile: EMPTY_PROFILE,
+      goals: [],
+      retrospectives: ["2023", "2024", "2025"].map((year, index) => ({
+        retro_id: index,
+        season_label: `${year}年`,
+        period_start: `${year}-01-01`,
+        period_end: `${year}-12-31`,
+        narrative: null,
+        key_learnings: null,
+      })),
+    });
+
+    renderGoal();
+
+    const latest = await screen.findByText("2025年");
+    expect(latest.closest("details")).toBeNull();
+    const older = screen.getByText("それより前の振り返り 2件");
+    expect(older.closest("details")).toHaveTextContent(/2024年.*2023年/);
   });
 
   it("test_sections_order", async () => {

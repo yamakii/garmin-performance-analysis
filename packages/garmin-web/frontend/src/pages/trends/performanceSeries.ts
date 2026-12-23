@@ -129,17 +129,23 @@ export function vdotSteps(
  * The latest value's change against the one in force `days` before it, or null
  * when the curve does not reach back that far.
  */
+/** A reading then and now. */
+export interface Change {
+  from: number;
+  to: number;
+}
+
 export function vdotChange(
   curve: ObjectiveFitnessCurvePoint[],
   days: number,
-): number | null {
+): Change | null {
   const last = curve[curve.length - 1];
   if (last == null) {
     return null;
   }
   const cutoff = addDays(last.date, -days);
   const prior = curve.filter((p) => p.date <= cutoff).at(-1);
-  return prior != null ? last.vdot - prior.vdot : null;
+  return prior != null ? { from: prior.vdot, to: last.vdot } : null;
 }
 
 // --- 同じ心拍でのペース -------------------------------------------------------
@@ -179,11 +185,11 @@ export function paceMonthsBefore(
  * percent of speed. Medians of at least three runs each, else null: two single
  * runs differ by more than a month of training does.
  */
-export function easyPaceChangePct(
+export function easyPaceChange(
   points: EasyPacePoint[],
   today: string,
   days: number,
-): number | null {
+): Change | null {
   const paces = (window: DateWindow) =>
     inWindow(points, window).map((p) => p.pace_at_hr140);
   const recent = paces({ from: addDays(today, 1 - days), to: today });
@@ -192,7 +198,7 @@ export function easyPaceChangePct(
     to: addDays(today, -days),
   });
   return recent.length >= MEDIAN_MIN_RUNS && prior.length >= MEDIAN_MIN_RUNS
-    ? (median(prior) / median(recent) - 1) * 100
+    ? { from: median(prior), to: median(recent) }
     : null;
 }
 
