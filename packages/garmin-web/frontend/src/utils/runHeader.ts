@@ -14,7 +14,10 @@ function shortKm(km: number): string {
  * The activity's own name without what Garmin and the scheduler put before it:
  * "Toda City - [MCP] 朝ラン" → "朝ラン". The place is in the line above.
  */
-function ownName(activity: ActivityRow): string {
+export function ownName(activity: {
+  activity_name?: string | null;
+  location_name?: unknown;
+}): string {
   let name = String(activity.activity_name ?? "").trim();
   const place = activity.location_name;
   if (typeof place === "string" && name.startsWith(`${place} - `)) {

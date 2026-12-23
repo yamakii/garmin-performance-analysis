@@ -1,6 +1,7 @@
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "../test/utils";
+import type { ActivitySummary } from "../types";
 import ActivityList, { presetToRange } from "./ActivityList";
 
 const FIXTURE_ACTIVITIES = [
@@ -15,6 +16,10 @@ const FIXTURE_ACTIVITIES = [
     plan_label: "処方どおり",
     flag_labels: [],
     story_lead: "有酸素ベースとして安定しました。",
+    location_name: null,
+    session_type: null,
+    purpose: null,
+    race_name: null,
   },
   {
     activity_id: 9000000002,
@@ -27,6 +32,10 @@ const FIXTURE_ACTIVITIES = [
     plan_label: null,
     flag_labels: [],
     story_lead: null,
+    location_name: null,
+    session_type: null,
+    purpose: null,
+    race_name: null,
   },
 ];
 
@@ -53,13 +62,49 @@ const NAMED_ACTIVITIES = [
   plan_label: null,
   flag_labels: [],
   story_lead: null,
+  location_name: null,
+  session_type: null,
+  purpose: null,
+  race_name: null,
+}));
+
+/** What the server says each run was: a long run, reps, a race and an easy day. */
+const KIND_ACTIVITIES = [
+  {
+    activity_name: "Example City - [MCP] ロング 99km（途中",
+    session_type: "long",
+    purpose: null,
+    race_name: null,
+  },
+  {
+    activity_name: "Example City - [MCP] 閾値 9本",
+    session_type: "threshold",
+    purpose: "intervals",
+    race_name: null,
+  },
+  {
+    activity_name: "Example City Running",
+    session_type: "race",
+    purpose: "race",
+    race_name: "見本ハーフ",
+  },
+  {
+    activity_name: "Example City - [MCP] イージー 99分（途中",
+    session_type: "easy",
+    purpose: null,
+    race_name: null,
+  },
+].map((run, index) => ({
+  ...NAMED_ACTIVITIES[index],
+  ...run,
+  location_name: "Example City",
 }));
 
 afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function stubFetch(activities: typeof FIXTURE_ACTIVITIES) {
+function stubFetch(activities: ActivitySummary[]) {
   const fetchMock = vi.fn().mockImplementation(
     () =>
       new Response(JSON.stringify(activities), {
@@ -93,7 +138,7 @@ function currentSearch(): URLSearchParams {
 }
 
 function searchBox(): HTMLInputElement {
-  return screen.getByLabelText("ランの名前で検索") as HTMLInputElement;
+  return screen.getByLabelText("名前や場所で検索") as HTMLInputElement;
 }
 
 function lastFetchUrl(fetchMock: ReturnType<typeof vi.fn>): string {
@@ -312,22 +357,101 @@ describe("ActivityList filters (Issue #893)", () => {
     renderList();
     await screen.findByText("10/09 THU");
 
-    // Default (no range param) keeps the historical unbounded request.
-    expect(lastFetchUrl(fetchMock)).toBe("/api/activities");
-
-    fireEvent.click(screen.getByRole("button", { name: "直近3ヶ月" }));
+    fireEvent.click(screen.getByRole("button", { name: "全期間" }));
 
     await waitFor(() => {
-      expect(currentSearch().get("range")).toBe("3m");
+      expect(currentSearch().get("range")).toBe("all");
     });
     await waitFor(() => {
-      expect(lastFetchUrl(fetchMock)).toBe(
-        `/api/activities?from=${presetToRange("3m").from}`,
-      );
+      expect(lastFetchUrl(fetchMock)).toBe("/api/activities");
     });
     expect(
-      screen.getByRole("button", { name: "直近3ヶ月" }),
+      screen.getByRole("button", { name: "全期間" }),
     ).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("test_list_starts_with_three_months", async () => {
+    const fetchMock = stubFetch(FIXTURE_ACTIVITIES);
+
+    renderList();
+    await screen.findByText("10/09 THU");
+
+    expect(lastFetchUrl(fetchMock)).toBe(
+      `/api/activities?from=${presetToRange("3m").from}`,
+    );
+    expect(currentSearch().get("range")).toBeNull();
+  });
+
+  it("test_month_cut_by_the_period_says_so", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 8, 6) });
+    try {
+      // Three months back from 9/6 is 6/6: June is there only in part.
+      stubFetch(NAMED_ACTIVITIES);
+
+      renderList();
+
+      expect(
+        await screen.findByRole("heading", { level: 2, name: /2026-06/ }),
+      ).toHaveTextContent("6/6以降 10本");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("test_kind_filter_narrows_and_stays_in_url", async () => {
+    stubFetch(KIND_ACTIVITIES);
+
+    renderList();
+    expect(await screen.findAllByRole("listitem")).toHaveLength(4);
+
+    const kinds = within(screen.getByRole("group", { name: "種類" }));
+    fireEvent.click(kinds.getByRole("button", { name: "ロング" }));
+    expect(screen.getAllByRole("listitem")).toHaveLength(1);
+    expect(currentSearch().get("kind")).toBe("long");
+
+    // Reps are ポイント練 by what they are for, whatever the row is called.
+    fireEvent.click(kinds.getByRole("button", { name: "ポイント練" }));
+    expect(
+      within(screen.getByRole("listitem")).getByText("インターバル"),
+    ).toBeInTheDocument();
+
+    fireEvent.click(kinds.getByRole("button", { name: "すべて" }));
+    expect(screen.getAllByRole("listitem")).toHaveLength(4);
+    expect(currentSearch().get("kind")).toBeNull();
+  });
+
+  it("test_row_names_the_run_not_the_watch_workout", async () => {
+    stubFetch(KIND_ACTIVITIES);
+
+    renderList();
+    const rows = await screen.findAllByRole("listitem");
+
+    expect(document.body.textContent).not.toContain("[MCP]");
+    expect(document.body.textContent).not.toContain("Running");
+    expect(within(rows[3]).getByText("イージー")).toBeInTheDocument();
+    expect(within(rows[3]).getByText("Example City")).toBeInTheDocument();
+    expect(within(rows[2]).getByText("見本ハーフ")).toBeInTheDocument();
+    // Only the race states its time.
+    expect(screen.getAllByText("1:00:00")).toEqual([
+      within(rows[2]).getByText("1:00:00"),
+    ]);
+
+    // The race is found by its own name, which Garmin never had.
+    fireEvent.change(searchBox(), { target: { value: "見本" } });
+    expect(screen.getAllByRole("listitem")).toHaveLength(1);
+  });
+
+  it("test_empty_period_offers_the_whole_one", async () => {
+    const fetchMock = stubFetch([]);
+
+    renderList();
+    fireEvent.click(
+      await screen.findByRole("button", { name: "全期間から探す" }),
+    );
+
+    await waitFor(() => {
+      expect(lastFetchUrl(fetchMock)).toBe("/api/activities");
+    });
   });
 
   it("test_search_filters_by_name", async () => {
@@ -412,7 +536,7 @@ describe("ActivityList filters (Issue #893)", () => {
     expect(screen.queryAllByRole("listitem")).toHaveLength(0);
 
     // The escape hatch clears every filter and brings the full list back.
-    fireEvent.click(screen.getByRole("button", { name: "フィルタを解除" }));
+    fireEvent.click(screen.getByRole("button", { name: "絞り込みを解除" }));
 
     await waitFor(() => {
       expect(screen.getAllByRole("listitem")).toHaveLength(10);
@@ -425,7 +549,8 @@ describe("ActivityList filters (Issue #893)", () => {
     stubFetch(FIXTURE_ACTIVITIES);
 
     renderList();
-    const name = await screen.findByText("Morning Run");
+    const name = (await screen.findByText("Morning Run"))
+      .parentElement as HTMLElement;
 
     // At 390px the date + metrics already fill the row, so the name takes a
     // full second line spanning both columns instead of being squeezed to 0px.

@@ -57,6 +57,10 @@ const ACTIVITY: ActivitySummary = {
   plan_label: null,
   flag_labels: [],
   story_lead: null,
+  location_name: null,
+  session_type: "long",
+  purpose: null,
+  race_name: null,
 };
 
 function renderRow(props: Partial<Parameters<typeof ProgressRow>[0]> = {}) {
@@ -90,7 +94,7 @@ describe("ProgressRow", () => {
 
     // Right: the last run only, linked to its detail page.
     expect(
-      screen.getByText("前回 · 09/13 SUN · ロングラン"),
+      screen.getByText("前回 · 09/13 SUN · ロング"),
     ).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /21.4/ })).toHaveAttribute(
       "href",

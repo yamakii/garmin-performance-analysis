@@ -31,7 +31,11 @@ export function isRun(
   return !NON_RUN_TYPES.has(prescription.session_type);
 }
 
-export function sessionKind(prescription: Prescription): SessionKind {
+export function sessionKind(
+  prescription: Pick<Prescription, "session_type"> & {
+    purpose?: string | null;
+  },
+): SessionKind {
   const { session_type: type, purpose } = prescription;
   if (!isRun(prescription)) {
     return "other";
