@@ -23,7 +23,7 @@ class FitnessPoint:
     Attributes:
         date: Run day in ``YYYY-MM-DD`` format.
         vdot: Maximum performance VDOT within the trailing ``window_days``.
-        source_distance_km: Distance bucket (e.g. 2.0/5.0/10.0) that produced
+        source_distance_km: Distance bucket (e.g. 2.0/5.0/10.0/21.0) that produced
             the maximum VDOT.
     """
 

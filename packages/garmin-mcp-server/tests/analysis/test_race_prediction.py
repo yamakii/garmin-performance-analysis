@@ -91,3 +91,25 @@ def test_predict_returns_all_requested_distances() -> None:
     """Default distances yield exactly the four standard readiness keys."""
     result = predict_race_times(current_vdot=50.0, fitness_curve=None)
     assert set(result) == {"race_5k", "race_10k", "half", "full"}
+
+
+@pytest.mark.unit
+def test_predict_uses_only_the_latest_curve_point() -> None:
+    """An older, lower 10km point does not outlive a newer half-distance one.
+
+    The curve is a rolling max, so its latest point is the current fitness
+    whichever bucket set it.
+    """
+    curve = {
+        "objective_curve": [
+            {"date": "2025-05-01", "vdot": 32.0, "source_distance_km": 10.0},
+            {"date": "2025-06-01", "vdot": 39.0, "source_distance_km": 21.0},
+        ]
+    }
+    result = predict_race_times(current_vdot=39.0, fitness_curve=curve)
+
+    assert result["race_10k"]["predicted_seconds"] == (
+        VDOTCalculator.predict_race_time(39.0, 10.0)
+    )
+    # 21.0 km is the half's own bucket, so the half is not extrapolated.
+    assert result["half"]["confidence"] == "high"

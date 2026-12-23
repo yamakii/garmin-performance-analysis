@@ -6,8 +6,10 @@ race-time prediction per distance:
 - **VDOT**: :meth:`VDOTCalculator.predict_race_time` from the athlete's current
   Daniels VDOT (Garmin-derived, tends optimistic).
 - **Objective fitness curve**: the best-effort performance VDOT extracted from
-  real splits per distance bucket (2/5/10km, see ``objective_fitness``), which
-  is non-optimistic but only covers the distances actually run.
+  real splits per distance bucket (2/5/10/21km, see ``objective_fitness``),
+  which is non-optimistic but only covers the distances actually run. The curve
+  is a rolling max, so only its latest point is the current fitness; the bucket
+  that set it decides which targets are extrapolated.
 
 For a target distance the two predicted times are blended
 (``curve 0.6 / vdot 0.4``) and tagged with a confidence:
@@ -15,7 +17,7 @@ For a target distance the two predicted times are blended
 - both sources present and within ``AGREEMENT_THRESHOLD`` (3%) -> ``"high"``
 - both present but diverging -> ``"medium"``
 - only one source (VDOT-only, or curve-only) -> ``"low"``
-- the curve bucket is not near the target (half/full extrapolated from 10km)
+- the curve bucket is not near the target (e.g. half/full extrapolated from 10km)
   downgrades the confidence one level (``high`` -> ``medium`` -> ``low``)
 
 Pure function, no DB/IO; the reader wires DuckDB-derived inputs in.
@@ -37,8 +39,8 @@ VDOT_WEIGHT = 0.4
 AGREEMENT_THRESHOLD = 0.03
 
 # A curve bucket is treated as a direct match (not extrapolated) when it is
-# within this relative distance of the target. 5km/10km targets hit their own
-# bucket exactly; half/full fall back to the 10km bucket (extrapolated).
+# within this relative distance of the target. 5km/10km/half targets hit their
+# own bucket when it set the latest point; every other target is extrapolated.
 BUCKET_MATCH_TOLERANCE = 0.15
 
 # Standard race distances (km) -> readiness output keys (mirrors race.py).
@@ -68,8 +70,8 @@ def predict_race_times(
     Args:
         current_vdot: Current Daniels VDOT, or ``None`` when unavailable.
         fitness_curve: ``FitnessCurveReader.get_objective_fitness_curve``'s
-            return value (its ``objective_curve`` provides per-bucket objective
-            VDOT), or ``None``.
+            return value (the latest point of its ``objective_curve`` is the
+            objective VDOT), or ``None``.
         distances_km: Race distances to predict (default 5k/10k/half/full).
 
     Returns:
@@ -82,15 +84,13 @@ def predict_race_times(
              "confidence": "high" | "medium" | "low",
              "sources": ["vdot"] | ["curve"] | ["vdot", "curve"]}
     """
-    curve_buckets = _extract_curve_buckets(fitness_curve)
+    curve_point = _latest_curve_point(fitness_curve)
 
-    if current_vdot is None and not curve_buckets:
+    if current_vdot is None and curve_point is None:
         return {"insufficient_data": True}
 
     return {
-        _distance_key(distance_km): _predict_one(
-            current_vdot, curve_buckets, distance_km
-        )
+        _distance_key(distance_km): _predict_one(current_vdot, curve_point, distance_km)
         for distance_km in distances_km
     }
 
@@ -103,49 +103,45 @@ def _distance_key(distance_km: float) -> str:
     return f"race_{distance_km:g}k"
 
 
-def _extract_curve_buckets(
+def _latest_curve_point(
     fitness_curve: dict[str, Any] | None,
-) -> dict[float, float]:
-    """Latest objective VDOT per source distance bucket from the curve.
+) -> tuple[float, float] | None:
+    """The curve's latest ``(source_distance_km, vdot)``, or None when empty.
 
-    ``objective_curve`` is ascending by run date, so the last point for a given
-    ``source_distance_km`` is the most recent (current) objective VDOT for that
-    bucket.
+    ``objective_curve`` is an ascending rolling max, so its last point is the
+    current objective VDOT. Earlier points set by other buckets are not kept: a
+    newer point replaced them because it was higher, or because they aged out.
     """
     if not fitness_curve:
-        return {}
-    curve = fitness_curve.get("objective_curve") or []
-    buckets: dict[float, float] = {}
-    for point in curve:
+        return None
+    for point in reversed(fitness_curve.get("objective_curve") or []):
         dist = point.get("source_distance_km")
         vdot = point.get("vdot")
-        if dist is None or vdot is None:
-            continue
-        buckets[float(dist)] = float(vdot)
-    return buckets
+        if dist is not None and vdot is not None:
+            return float(dist), float(vdot)
+    return None
 
 
 def _curve_prediction(
-    curve_buckets: dict[float, float], distance_km: float
+    curve_point: tuple[float, float] | None, distance_km: float
 ) -> tuple[int, bool] | None:
-    """Predicted seconds from the nearest curve bucket + whether extrapolated.
+    """Predicted seconds from the latest curve point + whether extrapolated.
 
-    Returns ``None`` when the curve has no buckets. ``extrapolated`` is True
-    when the nearest bucket is not within ``BUCKET_MATCH_TOLERANCE`` of the
-    target distance (e.g. predicting half/full from the 10km bucket).
+    Returns ``None`` when the curve has no points. ``extrapolated`` is True when
+    the bucket that set the point is not within ``BUCKET_MATCH_TOLERANCE`` of
+    the target distance (e.g. predicting the full from the 21km bucket).
     """
-    if not curve_buckets:
+    if curve_point is None:
         return None
-    nearest = min(curve_buckets, key=lambda b: abs(b - distance_km))
-    objective_vdot = curve_buckets[nearest]
-    extrapolated = abs(nearest - distance_km) / distance_km > BUCKET_MATCH_TOLERANCE
+    source_km, objective_vdot = curve_point
+    extrapolated = abs(source_km - distance_km) / distance_km > BUCKET_MATCH_TOLERANCE
     predicted = VDOTCalculator.predict_race_time(objective_vdot, distance_km)
     return predicted, extrapolated
 
 
 def _predict_one(
     current_vdot: float | None,
-    curve_buckets: dict[float, float],
+    curve_point: tuple[float, float] | None,
     distance_km: float,
 ) -> dict[str, Any]:
     """Blend the two sources for a single distance (see module docstring)."""
@@ -154,7 +150,7 @@ def _predict_one(
         if current_vdot is not None
         else None
     )
-    curve_pred = _curve_prediction(curve_buckets, distance_km)
+    curve_pred = _curve_prediction(curve_point, distance_km)
 
     if vdot_seconds is not None and curve_pred is not None:
         curve_seconds, extrapolated = curve_pred
@@ -176,7 +172,7 @@ def _predict_one(
             "sources": ["vdot"],
         }
 
-    # curve-only (current_vdot is None but a bucket exists)
+    # curve-only (current_vdot is None but a curve point exists)
     assert curve_pred is not None
     curve_seconds, _extrapolated = curve_pred
     return {
