@@ -47,7 +47,8 @@ paths:
    `git worktree add`、背景ジョブは `EnterWorktree`（`git.md` §2。worktree 内のコマンドの書き方は `worktree-commands.md`）
 4. **テストから書く**（§2）
 5. **done**: `bash scripts/check.sh` が通り、受け入れテストが緑。Web の見た目や MCP の返す形が変わるなら `/verify`
-   の結果（スクリーンショットか出力）を PR の `## Verification` に貼る。`packages/` を変えたら、全体の
+   の結果（スクリーンショットか出力）を PR の `## Verification` に貼る。画面の見え方を変える PR だけは、`/verify` §3 の見た目の見直し（新しい
+   サブエージェントの批評、最大 2 周）も PR を出す前に通す（オーナー決定 2026-12-23）。`packages/` を変えたら、全体の
    `uv run --directory <checkout> bash scripts/ci-check.sh` も通す。ローカルでは Stop hook が check.sh を走らせ、
    失敗なら差し戻す（3 回で打ち切り）。クラウドでは CI が同じことをする
 6. **PR とマージ**: `/ship-pr` が commit → push → PR（本文に `## 完了の条件`、`Closes #N`、`## Verification`）→ reviewer agent →
