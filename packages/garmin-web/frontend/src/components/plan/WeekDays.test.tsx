@@ -1,7 +1,7 @@
 import { MemoryRouter } from "react-router-dom";
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import type { PlanDay, Prescription } from "../../types";
+import type { PlanDay, Prescription, WeeklyReviewVerdict } from "../../types";
 import WeekDays from "./WeekDays";
 
 function session(
@@ -29,13 +29,17 @@ const day = (date: string, prescriptions: Prescription[]): PlanDay => ({
   activities: [],
 });
 
-function draw(days: PlanDay[]) {
+function draw(
+  days: PlanDay[],
+  verdict: WeeklyReviewVerdict[] = [],
+  asWritten = false,
+) {
   render(
     <MemoryRouter>
       <WeekDays
         days={days}
-        verdict={[]}
-        asWritten={false}
+        verdict={verdict}
+        asWritten={asWritten}
         todayIso="2026-06-17"
       />
     </MemoryRouter>,
@@ -76,5 +80,45 @@ describe("WeekDays", () => {
     expect(rest).toContain("休養ロング翌日");
     expect(cross).toContain("水泳");
     expect(none).toContain("予定なし");
+  });
+
+  it("marks no day gone by, whatever its row came from", () => {
+    const [strength, written] = draw(
+      [
+        day("2026-06-15", [
+          session(1, "🟡", { session_type: "strength", title: "補強" }),
+        ]),
+        day("2026-06-16", []),
+      ],
+      [{ date: "2026-06-16", session: "閾値走", rating: "🟡", comment: "" }],
+    );
+    expect(strength).not.toContain("注意");
+    expect(written).toContain("閾値走");
+    expect(written).not.toContain("注意");
+  });
+
+  it("gives a run to the row that asked for one, not to rest or strength", () => {
+    const ran = {
+      activity_id: 9,
+      activity_name: "ラン",
+      total_distance_km: 5,
+      avg_pace_seconds_per_km: 400,
+      avg_heart_rate: 130,
+    } as PlanDay["activities"][number];
+    const [rested, both] = draw(
+      [
+        { ...day("2026-06-15", []), activities: [ran] },
+        { ...day("2026-06-16", []), activities: [{ ...ran, activity_id: 10 }] },
+      ],
+      [
+        { date: "2026-06-15", session: "休養" },
+        { date: "2026-06-16", session: "体幹", session_type: "strength" },
+        { date: "2026-06-16", session: "イージー" },
+      ],
+      true,
+    );
+    expect(rested).toMatch(/休養.*ほかのラン.*5\.0km/);
+    expect(both).toMatch(/体幹イージー.*5\.0km/);
+    expect(both).not.toContain("ほかのラン");
   });
 });

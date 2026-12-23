@@ -6,7 +6,7 @@ import CoachNote from "../components/CoachNote";
 import ClampedProse from "../components/ClampedProse";
 import Disclosure from "../components/Disclosure";
 import EmptyState from "../components/EmptyState";
-import { PageError, PageLoading } from "../components/PageState";
+import { ErrorPanel, PageError, PageLoading } from "../components/PageState";
 import SectionHeading from "../components/SectionHeading";
 import VitalsRow, { type VitalItem } from "../components/VitalsRow";
 import VersionSelect from "../components/VersionSelect";
@@ -219,8 +219,13 @@ function PageHeader({ weekStart }: { weekStart: string | undefined }) {
   );
 }
 
+/** One week. Keyed by it, so a version picked in one does not follow to the next. */
 export default function WeeklyReviewDetail() {
   const { weekStart } = useParams<{ weekStart: string }>();
+  return <WeekPage key={weekStart} weekStart={weekStart} />;
+}
+
+function WeekPage({ weekStart }: { weekStart: string | undefined }) {
   usePageTitle(weekStart != null ? `${shortDate(weekStart)} の週` : "週次レビュー");
   const [selectedIndex, setSelectedIndex] = useState(0);
   const versionsQuery = useWeeklyReviewVersions(weekStart);
@@ -229,7 +234,7 @@ export default function WeeklyReviewDetail() {
   // (#983); the review page shows them with the coach's verdict merged in.
   const monthPlanQuery = useMonthPlan(weekStart?.slice(0, 7));
 
-  if (versionsQuery.isPending) {
+  if (versionsQuery.isPending || monthPlanQuery.isLoading) {
     return <PageLoading />;
   }
   if (versionsQuery.error) {
@@ -247,6 +252,13 @@ export default function WeeklyReviewDetail() {
     ? (planWeeks.find((week) => week.week_start === weekStart) ?? null)
     : null;
   const days = planWeek?.days ?? [];
+  // Without the plan the week would read as one nobody ran.
+  const planError = monthPlanQuery.error != null && (
+    <ErrorPanel
+      message={`予定と記録を読み込めませんでした: ${monthPlanQuery.error.message}`}
+      onRetry={() => void monthPlanQuery.refetch()}
+    />
+  );
   const todayIso = toIsoDate(new Date());
 
   if (versions.length === 0) {
@@ -267,6 +279,7 @@ export default function WeeklyReviewDetail() {
             </Link>
           }
         />
+        {planError}
         {planned && (
           <WeekDays days={days} verdict={[]} asWritten={false} todayIso={todayIso} />
         )}
@@ -399,6 +412,7 @@ export default function WeeklyReviewDetail() {
                   : undefined
               }
             />
+            {planError}
             {reviewDays.length > 0 ? (
               <WeekDays
                 days={reviewDays}
@@ -407,7 +421,9 @@ export default function WeeklyReviewDetail() {
                 todayIso={todayIso}
               />
             ) : (
-              <p className="text-sm text-ink-muted">予定も記録もありません</p>
+              !planError && (
+                <p className="text-sm text-ink-muted">予定も記録もありません</p>
+              )
             )}
           </section>
 

@@ -101,6 +101,13 @@ function prescribedLines(
   return [...runs, ...others];
 }
 
+/** A saved row that no run answers: its type says so, or, before types, its name. */
+function isRunRow(row: WeeklyReviewVerdict): boolean {
+  return typeof row.session_type === "string"
+    ? isRun({ session_type: row.session_type })
+    : !/^(完全)?(休養|休み|オフ|補強|筋トレ|クロス|rest)/i.test(row.session ?? "");
+}
+
 /**
  * The day as one saved review words it: weeks older than the prescription
  * rows, and earlier versions of a review, whose plan is not today's.
@@ -114,7 +121,7 @@ function writtenLines(day: PlanDay, rows: WeeklyReviewVerdict[]): Line[] {
     kind: "easy",
     name: row.session ?? "-",
     cap: "",
-    activity: left.shift() ?? null,
+    activity: isRunRow(row) ? (left.shift() ?? null) : null,
     outcome: "",
     comment: row.comment ?? "",
     rating: row.rating ?? null,
@@ -153,12 +160,19 @@ function dayLines(
 
 const COLUMNS = "md:grid-cols-[13rem_13.5rem_minmax(0,1fr)]";
 
-function DayLine({ line }: { line: Line }): JSX.Element {
+function DayLine({
+  line,
+  ahead,
+}: {
+  line: Line;
+  /** False once the day is over. */
+  ahead: boolean;
+}): JSX.Element {
   const { activity } = line;
   // The rating is the coach's reading of the plan, so it is worth a mark only
   // while the session is ahead, and only when it asks for care.
   const rating =
-    line.rating != null && activity == null && line.outcome === ""
+    ahead && line.rating != null && activity == null && line.outcome === ""
       ? ratingMeta(line.rating)
       : null;
   return (
@@ -264,7 +278,13 @@ export default function WeekDays({
             </span>
             <div className="flex min-w-0 flex-1 flex-col gap-3 [overflow-wrap:anywhere]">
               {lines.length > 0 ? (
-                lines.map((line) => <DayLine key={line.key} line={line} />)
+                lines.map((line) => (
+                  <DayLine
+                    key={line.key}
+                    line={line}
+                    ahead={day.date >= todayIso}
+                  />
+                ))
               ) : (
                 <p className="text-[13px] text-ink-muted">予定なし</p>
               )}

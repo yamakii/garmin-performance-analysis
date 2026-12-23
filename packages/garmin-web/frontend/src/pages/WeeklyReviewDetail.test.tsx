@@ -92,6 +92,7 @@ function renderVersions(
   reviewDataList: WeeklyReviewData[],
   prescriptions: unknown[] = [],
   activities: unknown[] = [],
+  planStatus = 200,
 ) {
   const versions = reviewDataList.map((reviewData, i) => ({
     review_id: i + 1,
@@ -115,7 +116,7 @@ function renderVersions(
         : versions;
       return Promise.resolve(
         new Response(JSON.stringify(payload), {
-          status: 200,
+          status: url.includes("/api/plan/month") ? planStatus : 200,
           headers: { "Content-Type": "application/json" },
         }),
       );
@@ -237,6 +238,34 @@ describe("WeeklyReviewDetail", () => {
     expect(screen.getByText("前に保存した版のレビューです。")).toBeInTheDocument();
     expect(screen.getByText("閾値走")).toBeInTheDocument();
     expect(screen.queryByText("ロング 22km")).not.toBeInTheDocument();
+  });
+
+  it("opens the next week at its latest version", async () => {
+    renderVersions(
+      [
+        { ...fullReview, overall: "最新版の総評です。" },
+        { ...fullReview, overall: "旧版の総評です。" },
+      ],
+      [LONG_22],
+    );
+    fireEvent.change(await screen.findByLabelText("版を選択:"), {
+      target: { value: "1" },
+    });
+    expect(screen.getByText("旧版の総評です。")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("link", { name: "次の週" }));
+    expect(await screen.findByText("最新版の総評です。")).toBeInTheDocument();
+    expect(
+      screen.queryByText("前に保存した版のレビューです。"),
+    ).not.toBeInTheDocument();
+  });
+
+  it("says when the plan could not be read, not that nobody ran", async () => {
+    renderVersions([{ overall: "総評です。" }], [], [], 500);
+    expect(
+      await screen.findByText(/予定と記録を読み込めませんでした/),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("予定も記録もありません")).not.toBeInTheDocument();
   });
 
   it("test_unreviewed_week_still_shows_its_days", async () => {
