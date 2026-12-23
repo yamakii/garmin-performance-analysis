@@ -137,6 +137,7 @@ const ACTIVITIES = [
     activity_id: 2001,
     activity_date: "2026-06-30",
     activity_name: "イージーラン",
+    session_type: "easy",
     total_distance_km: 6.47,
     total_time_seconds: 2940,
     avg_pace_seconds_per_km: 454,
@@ -282,7 +283,7 @@ describe("Dashboard", () => {
     expect(
       await screen.findByText("さいたまマラソン · A"),
     ).toBeInTheDocument();
-    expect(screen.getByText(/前回 · 06\/30 TUE · イージーラン/)).toBeInTheDocument();
+    expect(screen.getByText(/前回 · 06\/30 TUE · イージー/)).toBeInTheDocument();
     // The last run's headline and coach sentence, joined in by the list query
     // (#1254) — a single run carries no grade any more (#1247).
     expect(screen.getByText("処方どおり")).toBeInTheDocument();
@@ -527,7 +528,7 @@ describe("Dashboard", () => {
     // The race column degrades away; the last run still renders.
     expect(screen.queryByText("さいたまマラソン · A")).not.toBeInTheDocument();
     expect(
-      await screen.findByText(/前回 · 06\/30 TUE · イージーラン/),
+      await screen.findByText(/前回 · 06\/30 TUE · イージー/),
     ).toBeInTheDocument();
   });
 
@@ -549,7 +550,7 @@ describe("Dashboard", () => {
     expect(await screen.findByText("イージー 10km。")).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 2, name: "今週" })).toBeInTheDocument();
     expect(
-      await screen.findByText(/前回 · 06\/30 TUE · イージーラン/),
+      await screen.findByText(/前回 · 06\/30 TUE · イージー/),
     ).toBeInTheDocument();
     expect(screen.queryByText("HRV 夜間")).not.toBeInTheDocument();
   });

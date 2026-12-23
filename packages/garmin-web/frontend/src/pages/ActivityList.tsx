@@ -4,6 +4,7 @@ import { useActivities, type ActivityRange } from "../api/hooks";
 import EmptyState from "../components/EmptyState";
 import { PageError, PageLoading } from "../components/PageState";
 import SectionHeading from "../components/SectionHeading";
+import { SESSION_FILL, SESSION_NAME } from "../components/plan/sessionLook";
 import Segment, { type SegmentOption } from "../components/Segment";
 import { usePageTitle } from "../hooks/usePageTitle";
 import type { ActivitySummary } from "../types";
@@ -12,9 +13,13 @@ import {
   formatDateLabel,
   formatDistanceKm,
   formatDistanceKmValue,
+  formatDuration,
   formatPaceValue,
   toIsoDate,
 } from "../utils/format";
+import type { SessionKind } from "../utils/planDay";
+import { shortDate } from "../utils/planLabels";
+import { matchesText, runKind, runLabel, runNote } from "../utils/runKind";
 
 /** "N本 · 合計 XX.X km" summary for a month heading (Issue #214). */
 export function monthSummary(activities: ActivitySummary[]): string {
@@ -51,8 +56,8 @@ const PRESET_DAYS = {
 
 export type RangePreset = keyof typeof PRESET_DAYS;
 
-/** No range param in the URL means "no date bound" — the historical behaviour. */
-const DEFAULT_PRESET: RangePreset = "all";
+/** The plan the reader is in; older runs are one press away (#1845). */
+const DEFAULT_PRESET: RangePreset = "3m";
 
 const PRESETS: SegmentOption<RangePreset>[] = [
   { value: "4w", label: "直近4週" },
@@ -86,20 +91,45 @@ export function parsePreset(raw: string | null): RangePreset {
     : DEFAULT_PRESET;
 }
 
-/**
- * Case-insensitive substring match on the activity name. Applied to the rows
- * already fetched, so typing narrows the list without another round-trip.
- */
-export function filterByName(
-  activities: ActivitySummary[],
-  query: string,
-): ActivitySummary[] {
-  const needle = query.trim().toLowerCase();
-  if (needle === "") {
-    return activities;
-  }
-  return activities.filter((activity) =>
-    (activity.activity_name ?? "").toLowerCase().includes(needle),
+type KindFilter = "all" | Extract<SessionKind, "long" | "quality" | "race">;
+
+const KINDS: SegmentOption<KindFilter>[] = [
+  { value: "all", label: "すべて" },
+  { value: "long", label: "ロング" },
+  { value: "quality", label: "ポイント練" },
+  { value: "race", label: "レース" },
+];
+
+function parseKind(raw: string | null): KindFilter {
+  return KINDS.find(({ value }) => value === raw)?.value ?? "all";
+}
+
+/** What the run was, in the plan's word and colour, then where or which race. */
+function RunName({ activity }: { activity: ActivitySummary }) {
+  const kind = runKind(activity);
+  return (
+    <span className="col-span-2 row-start-2 flex min-w-0 items-baseline gap-2 text-sm sm:col-span-1 sm:col-start-2 sm:row-start-1">
+      <span
+        className={`shrink-0 font-bold ${SESSION_NAME[kind]} ${
+          SESSION_FILL[kind] === "" ? "" : `px-1.5 ${SESSION_FILL[kind]}`
+        }`}
+      >
+        {runLabel(activity)}
+      </span>
+      {activity.race_name != null ? (
+        <span className="truncate font-bold text-ink">
+          {activity.race_name}
+        </span>
+      ) : (
+        <span className="truncate text-ink-muted">{runNote(activity)}</span>
+      )}
+      {/* The one number a race is remembered by. */}
+      {kind === "race" && activity.total_time_seconds != null && (
+        <span className="shrink-0 font-mono font-semibold text-ink">
+          {formatDuration(activity.total_time_seconds)}
+        </span>
+      )}
+    </span>
   );
 }
 
@@ -109,18 +139,23 @@ export default function ActivityList() {
   // navigation and a bookmark — nothing is mirrored in component state.
   const [searchParams, setSearchParams] = useSearchParams();
   const preset = parsePreset(searchParams.get("range"));
+  const kind = parseKind(searchParams.get("kind"));
   const search = searchParams.get("q") ?? "";
 
-  // The date range is a server-side bound (fewer rows over the wire); the text
-  // query filters what came back, so typing never triggers a refetch.
+  // The date range is a server-side bound (fewer rows over the wire); the kind
+  // and the text filter what came back, so neither triggers a refetch.
   const range = useMemo(() => presetToRange(preset), [preset]);
   const { data, isPending, error, refetch } = useActivities(range);
   const activities = data ?? [];
-  const visible = filterByName(activities, search);
-  const isFiltered = preset !== DEFAULT_PRESET || search.trim() !== "";
+  const visible = activities.filter(
+    (activity) =>
+      (kind === "all" || runKind(activity) === kind) &&
+      matchesText(activity, search),
+  );
+  const isFiltered = kind !== "all" || search.trim() !== "";
 
   function updateParams(
-    next: { range?: RangePreset; q?: string },
+    next: { range?: RangePreset; kind?: KindFilter; q?: string },
     options?: { replace?: boolean },
   ) {
     const params = new URLSearchParams(searchParams);
@@ -129,6 +164,13 @@ export default function ActivityList() {
         params.delete("range");
       } else {
         params.set("range", next.range);
+      }
+    }
+    if (next.kind !== undefined) {
+      if (next.kind === "all") {
+        params.delete("kind");
+      } else {
+        params.set("kind", next.kind);
       }
     }
     if (next.q !== undefined) {
@@ -142,6 +184,17 @@ export default function ActivityList() {
   }
 
   const groups = groupByMonth(visible);
+  const linkButton =
+    "cursor-pointer font-medium text-accent underline underline-offset-2 hover:text-ink";
+  const wholePeriod = (
+    <button
+      type="button"
+      onClick={() => updateParams({ range: "all" })}
+      className={linkButton}
+    >
+      全期間から探す
+    </button>
+  );
 
   return (
     <div>
@@ -149,7 +202,13 @@ export default function ActivityList() {
         <SectionHeading title="ラン一覧" />
       </div>
 
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+      <div className="mb-6 flex flex-wrap items-center gap-3">
+        <Segment
+          options={KINDS}
+          value={kind}
+          onChange={(value) => updateParams({ kind: value })}
+          ariaLabel="種類"
+        />
         {/*
           A preset change is a navigation step: pushed, so "back" returns to
           the previous range.
@@ -163,14 +222,14 @@ export default function ActivityList() {
         <input
           type="search"
           value={search}
-          aria-label="ランの名前で検索"
-          placeholder="ランの名前で検索"
+          aria-label="名前や場所で検索"
+          placeholder="名前や場所で検索"
           // Typing replaces the entry instead of pushing one per keystroke,
           // so "back" does not walk character by character.
           onChange={(event) =>
             updateParams({ q: event.target.value }, { replace: true })
           }
-          className="w-full rounded-sm border border-hairline bg-paper px-3 py-1.5 font-mono text-[13px] text-ink focus-visible:border-ink focus-visible:ring-2 focus-visible:ring-ink focus-visible:outline-none sm:w-64"
+          className="w-full rounded-sm border border-hairline bg-paper px-3 py-1.5 font-mono text-[13px] text-ink focus-visible:border-ink focus-visible:ring-2 focus-visible:ring-ink focus-visible:outline-none sm:ml-auto sm:w-56"
         />
       </div>
 
@@ -184,20 +243,21 @@ export default function ActivityList() {
             message={
               isFiltered
                 ? "条件に一致するランがありません"
-                : "ランがありません"
+                : "この期間のランがありません"
             }
             hint={
-              isFiltered ? (
-                <button
-                  type="button"
-                  onClick={() =>
-                    updateParams({ range: DEFAULT_PRESET, q: "" })
-                  }
-                  className="cursor-pointer font-medium text-accent underline underline-offset-2 hover:text-ink"
-                >
-                  フィルタを解除
-                </button>
-              ) : undefined
+              <span className="flex flex-wrap justify-center gap-x-6 gap-y-2">
+                {preset !== "all" && wholePeriod}
+                {isFiltered && (
+                  <button
+                    type="button"
+                    onClick={() => updateParams({ kind: "all", q: "" })}
+                    className={linkButton}
+                  >
+                    絞り込みを解除
+                  </button>
+                )}
+              </span>
             }
           />
         </div>
@@ -209,6 +269,10 @@ export default function ActivityList() {
                 {month}
               </span>
               <span className="font-mono text-xs text-ink-muted">
+                {/* The month the period starts in is not a whole one. */}
+                {range.from?.slice(0, 7) === month && !range.from.endsWith("-01")
+                  ? `${shortDate(range.from)}以降 `
+                  : ""}
                 {monthSummary(monthActivities)}
               </span>
             </h2>
@@ -231,14 +295,12 @@ export default function ActivityList() {
                   */}
                   <Link
                     to={`/activities/${activity.activity_id}`}
-                    className="grid grid-cols-[72px_auto] items-baseline gap-x-4 border-b border-hairline py-3 text-inherit hover:bg-surface hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink sm:grid-cols-[72px_minmax(0,1fr)_auto]"
+                    className="grid grid-cols-[72px_auto] items-baseline gap-x-4 gap-y-1 border-b border-hairline py-3 text-inherit hover:bg-surface hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink sm:grid-cols-[72px_minmax(0,1fr)_auto]"
                   >
                     <span className="col-start-1 row-start-1 font-mono text-xs text-ink-muted">
                       {formatDateLabel(activity.activity_date)}
                     </span>
-                    <span className="col-span-2 row-start-2 truncate text-sm font-bold text-ink sm:col-span-1 sm:col-start-2 sm:row-start-1">
-                      {activity.activity_name ?? "-"}
-                    </span>
+                    <RunName activity={activity} />
                     {/*
                       Value and unit stay separate elements (#649): the figure
                       is what the eye scans down the column, the unit is a

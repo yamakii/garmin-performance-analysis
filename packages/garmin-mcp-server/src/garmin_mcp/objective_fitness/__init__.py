@@ -15,6 +15,7 @@ from garmin_mcp.objective_fitness.critical_speed import (
 )
 from garmin_mcp.objective_fitness.curve import FitnessPoint, rolling_max_curve
 from garmin_mcp.objective_fitness.segments import (
+    FITNESS_CURVE_BUCKETS_KM,
     BestEffort,
     best_contiguous_segment,
     performance_vdot,
@@ -24,6 +25,7 @@ from garmin_mcp.objective_fitness.segments import (
 __all__ = [
     "BestEffort",
     "CriticalSpeedFit",
+    "FITNESS_CURVE_BUCKETS_KM",
     "best_contiguous_segment",
     "fit_critical_speed",
     "performance_vdot",

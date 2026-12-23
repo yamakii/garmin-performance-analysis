@@ -6,6 +6,7 @@ from typing import Any
 
 import duckdb
 
+from garmin_web.queries.run_kinds import attach_run_kinds
 from garmin_web.queries.run_report import get_run_headline
 
 logger = logging.getLogger(__name__)
@@ -28,6 +29,7 @@ _SELECT_ACTIVITIES = """
         activity_id,
         activity_date,
         activity_name,
+        location_name,
         total_distance_km,
         total_time_seconds,
         avg_pace_seconds_per_km,
@@ -146,10 +148,12 @@ def list_activities(
 
     Returns:
         List of dicts with keys: activity_id, activity_date (str),
-        activity_name, total_distance_km, total_time_seconds,
+        activity_name, location_name, total_distance_km, total_time_seconds,
         avg_pace_seconds_per_km, avg_heart_rate, plan_label (str | None, e.g.
-        "処方どおり"), flag_labels (list[str], the adverse signals) and
-        story_lead (str | None, the first sentence of the coach review).
+        "処方どおり"), flag_labels (list[str], the adverse signals),
+        story_lead (str | None, the first sentence of the coach review) and
+        what the run was: session_type, purpose, race_name (see
+        ``attach_run_kinds``, #1845).
         ``plan_label`` / ``flag_labels`` are only filled in for the newest
         ``RECENT_REPORT_ROWS`` activities (#1254).
     """
@@ -185,4 +189,5 @@ def list_activities(
         record["plan_label"] = plan_label
         record["flag_labels"] = flag_labels
         activities.append(record)
+    attach_run_kinds(conn, activities)
     return activities

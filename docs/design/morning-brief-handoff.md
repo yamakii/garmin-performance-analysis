@@ -165,7 +165,7 @@ Layout: `flex flex-col gap-12`。
    **WeekStrip**: Plan と同じ部品で描く。`md` 未満は **WeekList**（見出しなし、1 日 1 行）、`md` 以上は曜日の行と **DayCell** 7 つ。横スクロールなし。隣の月の日も薄くしない。
    休養と代替に注意色は使わない（どちらも問題ではないため）。
    下に **CoachNote**(`recommendations[0]`、source = `/weekly-reviews/:weekStart`)。
-4. **進捗** 2 列 `grid md:grid-cols-2 gap-8 border-t border-hairline pt-6`。左: レース(`pickFeaturedRace` 維持)—mono 12 `{race_name} · {priority}`、数字 mono 44 + 「日」15 bold、mono 13 `予測 … · 目標 … · {gap}`。右(`border-l border-hairline pl-8`): 前回のラン 1 本のみ — mono 12 `前回 · MM/DD DDD · {name}`、距離 mono 44 + km、`{pace}/km · {hr}bpm`、`評価 {stars} — {summary lead}` + 「すべてのラン →」。**RecentRuns の 5 行リストは廃止。**
+4. **進捗** 2 列 `grid md:grid-cols-2 gap-8 border-t border-hairline pt-6`。左: レース(`pickFeaturedRace` 維持)—mono 12 `{race_name} · {priority}`、数字 mono 44 + 「日」15 bold、mono 13 `予測 … · 目標 … · {gap}`。右(`border-l border-hairline pl-8`): 前回のラン 1 本のみ — mono 12 `前回 · MM/DD DDD · {種類か大会名}`、距離 mono 44 + km、`{pace}/km · {hr}bpm`、`評価 {stars} — {summary lead}` + 「すべてのラン →」。**RecentRuns の 5 行リストは廃止。**
 
 ### 2. Activity Detail `/activities/:id` — #1766 で作り直し（元のモックから変更）
 

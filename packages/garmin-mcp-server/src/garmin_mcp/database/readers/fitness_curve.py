@@ -20,7 +20,11 @@ from typing import Any
 
 from garmin_mcp.database.readers.base import BaseDBReader
 from garmin_mcp.fitness.vdot import VDOTCalculator
-from garmin_mcp.objective_fitness import rolling_max_curve, run_best_efforts
+from garmin_mcp.objective_fitness import (
+    FITNESS_CURVE_BUCKETS_KM,
+    rolling_max_curve,
+    run_best_efforts,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -36,7 +40,7 @@ class FitnessCurveReader(BaseDBReader):
     def get_objective_fitness_curve(
         self,
         window_days: int = 90,
-        buckets_km: tuple[float, ...] = (2.0, 5.0, 10.0),
+        buckets_km: tuple[float, ...] = FITNESS_CURVE_BUCKETS_KM,
         end_date: str | None = None,
     ) -> dict[str, Any]:
         """Derive the objective fitness curve and the Garmin optimism gap.

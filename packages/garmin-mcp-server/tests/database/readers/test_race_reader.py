@@ -387,3 +387,39 @@ def test_race_readiness_matches_prediction_history_tail(reader_db_path: Path) ->
         history["series"][-1]["predicted_time_seconds"]
         == readiness["progress"]["predicted_time_seconds"]
     )
+
+
+@pytest.mark.integration
+def test_half_race_predicts_its_own_time(reader_db_path: Path) -> None:
+    """After a half marathon, the half prediction matches the time just run.
+
+    The best 10 km inside the race implies a lower VDOT than the whole race, so
+    without a half-distance bucket the prediction came out minutes slower.
+    """
+    laps = [330.0] * 7 + [322.0] * 7 + [334.0] * 7
+    _insert_run_with_splits(
+        reader_db_path,
+        activity_id=1,
+        activity_date=_recent_date(),
+        split_seconds=330.0,
+        n_splits=len(laps),
+    )
+    conn = duckdb.connect(str(reader_db_path))
+    try:
+        conn.executemany(
+            "UPDATE splits SET duration_seconds = ? "
+            "WHERE activity_id = 1 AND split_index = ?",
+            [[seconds, index] for index, seconds in enumerate(laps)],
+        )
+    finally:
+        conn.close()
+    race_seconds = sum(laps) * 21.0975 / len(laps)
+
+    reader = RaceReader(db_path=str(reader_db_path))
+    result = reader.get_race_readiness()
+
+    assert result["vdot_source"] == "objective"
+    assert abs(result["predicted_times"]["half"] - race_seconds) <= 60
+    curve = reader._objective_fitness_curve()
+    assert curve is not None
+    assert curve["objective_curve"][-1]["source_distance_km"] == 21.0

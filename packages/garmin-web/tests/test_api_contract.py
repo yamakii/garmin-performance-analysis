@@ -46,14 +46,18 @@ _ACTIVITY_CORE_TYPES: dict[str, type | tuple[type, ...]] = {
     "avg_heart_rate": int,
 }
 # ActivitySummary = ActivityCore + the run report's headline (plan label and
-# adverse-signal flags) and the coach review's opening sentence (#1254). All
-# three are derived by the list query only, so the detail response (SELECT * of
+# adverse-signal flags), the coach review's opening sentence (#1254) and what
+# the run was (#1845). All are derived by the list query only, so the detail response (SELECT * of
 # activities) is checked against ActivityCore.
 _ACTIVITY_SUMMARY_TYPES: dict[str, type | tuple[type, ...]] = {
     **_ACTIVITY_CORE_TYPES,
     "plan_label": str,
     "flag_labels": list,
     "story_lead": str,
+    "location_name": str,
+    "session_type": str,
+    "purpose": str,
+    "race_name": str,
 }
 # Non-nullable in ActivitySummary (``flag_labels`` is an empty list, never null).
 _ACTIVITY_SUMMARY_NON_NULL = {"activity_id", "activity_date", "flag_labels"}

@@ -267,3 +267,29 @@ def test_e2e_objective_fitness_dispatch(reader_db_path: Path) -> None:
     # Serializable across the MCP boundary.
     encoded = json.dumps(result, default=str)
     assert "objective_curve" in json.loads(encoded)
+
+
+@pytest.mark.integration
+def test_easy_long_run_does_not_move_the_curve(reader_db_path: Path) -> None:
+    """A slow 25 km covers the half bucket but never beats a fast 10 km."""
+    _insert_run(
+        reader_db_path,
+        activity_id=1,
+        activity_date="2025-10-01",
+        split_seconds=320.0,
+        n_splits=10,
+    )
+    _insert_run(
+        reader_db_path,
+        activity_id=2,
+        activity_date="2025-10-08",
+        split_seconds=420.0,
+        n_splits=25,
+    )
+
+    curve = FitnessCurveReader(str(reader_db_path)).get_objective_fitness_curve()[
+        "objective_curve"
+    ]
+
+    assert [p["source_distance_km"] for p in curve] == [10.0, 10.0]
+    assert curve[1]["vdot"] == curve[0]["vdot"]

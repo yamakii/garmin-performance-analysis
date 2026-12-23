@@ -28,6 +28,12 @@ export interface ActivitySummary extends ActivityCore {
   flag_labels: string[];
   /** First sentence of the coach review (the legacy summary as fallback). */
   story_lead: string | null;
+  location_name: string | null;
+  /** What the run was, in the plan's words; null when nothing says (#1845). */
+  session_type: string | null;
+  purpose: string | null;
+  /** Name of the registered race this run was. */
+  race_name: string | null;
 }
 
 // --- Goal page (Issue #282) ---
