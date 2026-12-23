@@ -96,7 +96,7 @@ live in `packages/garmin-web/frontend/src/pages/`.
 | Route | Nav label | Question | Main content |
 |-------|-----------|----------|--------------|
 | `/` | ホーム | 今日どう動く? | Verdict line (今日の処方だけ; 回復が低く計画が今朝より前なら「走る前に見直し。」) + 処方のコメント・段取り・体の状態 → 明日のメニュー → vitals row (HRV / RHR / 睡眠・準備度 / ACWR, each deep-linking into `/condition`) → this week's 7-day strip + coach note → progress (featured race countdown, last run — 前回ランの処方判定・注意フラグとコーチ所見 1 文) |
-| `/activities` | ラン | 走った記録は? | Month-grouped run list with a date-range preset (直近4週 / 3ヶ月 / 1年 / 全期間) and a name search |
+| `/activities` | ラン | 走った記録は? | Month-grouped run list: each run named by its kind in the plan's words and colours, or by its race, with where it was. Filters by kind (ロング / ポイント練 / レース), date range (直近3ヶ月 first; 4週 / 1年 / 全期間) and a text search |
 | `/condition` | 体調 | 今の体の状態は? | Verdict line (回復状態 + 基準外の項目) → vitals row (HRV / RHR / 睡眠・準備度・Body Battery / ACWR) → RHR/HRV recovery (a dot per night, the 7-day mean and the personal band) → training load (weekly distance above ACWR, two panels) → body composition (weight / fat / lean in kg on one shared span) → this week's cautions (form anomalies) and energy balance, one line each when there is nothing to report |
 | `/performance` | 走力 | 速くなっているか? | Verdict line (速くなっている / 停滞 / 落ちている) with what VDOT and the pace at 140 bpm did in four weeks as its lead and the coach's weekly write-up behind a disclosure, then a vitals row (実走からのVDOT / 心拍140のペース / 低い強度の割合 / 後半の落ち), a page-level period segment (半年 / 1年 / 全期間) that moves every chart, and six stacked sections: 走力 (real-run VDOT steps vs Garmin VO2max), 同じ心拍でのペース (easy runs at 140 bpm with monthly medians), 走行量, 強度の配分 (hours up to Z2 vs Z3+), 後半の落ち (runs of 10 km or more) and フォーム (wrist and pod drawn apart). Lactate threshold, critical speed, heat effect, monthly volume, the five zones and contact-time fade are folded under their section |
 | `/goal` | 目標 | 目標に届く? | Verdict line (目標タイム vs 予測 + あと N 日) → A / B race columns (countdown, target, prediction folded into the race it was computed against) → 予測の推移チャート (objective VDOT curve × `predict_race_time`, 目標線 + レース日 + 必要な傾き) → current phase (first sentence of the focus, link to `/plan`, rules, 4 件目以降は Disclosure) → other registered races as ruled rows → the latest season's retrospective, older ones folded |
@@ -118,8 +118,8 @@ Cross-cutting behaviour worth knowing before editing a page:
   the hash and query string across, so old bookmarks and the home tiles'
   `#training-load` / `#recovery` / `#form-anomaly` deep links still land on
   their card.
-- **Filters live in the URL.** `/activities` keeps its range preset and search
-  text in `?range=` / `?q=`, so a filtered view survives reload, back
+- **Filters live in the URL.** `/activities` keeps its range preset, kind and
+  search text in `?range=` / `?kind=` / `?q=`, so a filtered view survives reload, back
   navigation and bookmarking (#893).
 - **Failures are per card, not per page.** Each card owns its query behind a
   `QueryBoundary`, which shows a skeleton while pending and a retryable in-card

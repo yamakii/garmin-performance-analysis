@@ -14,6 +14,7 @@ import {
   formatTargetTime,
   pickFeaturedRace,
 } from "../../utils/race";
+import { runLabel } from "../../utils/runKind";
 
 /**
  * 進捗: where the season stands and what the last run was.
@@ -164,7 +165,7 @@ function LastRun({
     <div className="flex flex-col gap-2">
       <p className="font-mono text-xs text-ink-muted">
         前回 · {formatDateLabel(activity.activity_date)} ·{" "}
-        {activity.activity_name ?? "-"}
+        {activity.race_name ?? runLabel(activity)}
       </p>
       <Link
         to={`/activities/${activity.activity_id}`}

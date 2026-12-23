@@ -18,6 +18,7 @@ _CREATE_ACTIVITIES = """
         activity_id BIGINT PRIMARY KEY,
         activity_date DATE NOT NULL,
         activity_name VARCHAR,
+        location_name VARCHAR,
         total_distance_km DOUBLE,
         total_time_seconds INTEGER,
         avg_pace_seconds_per_km DOUBLE,
@@ -151,7 +152,9 @@ def test_list_activities_empty_db(empty_db_path):
 
 @pytest.mark.unit
 def test_lead_sentence():
-    assert lead_sentence("有酸素ベースとして安定。後半は…") == "有酸素ベースとして安定。"
+    assert (
+        lead_sentence("有酸素ベースとして安定。後半は…") == "有酸素ベースとして安定。"
+    )
     assert lead_sentence("句点なし") == "句点なし"
     assert lead_sentence("  余白あり。続き。 ") == "余白あり。"
     assert lead_sentence(None) is None
