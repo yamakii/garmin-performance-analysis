@@ -60,9 +60,11 @@
     "cost_usd",
     "latency_s"
   ],
-  "production": "run_note: run-note-analyst (opus) at RUN_NOTE_EFFORT=medium; conversation: the session model",
+  "production": "run_note: run-note-analyst (sonnet since #1830, opus before) at RUN_NOTE_EFFORT=medium; conversation: the session model",
   "variants": {
-    "baseline": "opus / medium"
+    "baseline": "opus / medium",
+    "v75": "claude-sonnet-5-6 / medium",
+    "v76": "claude-opus-5-6 / medium"
   },
   "harness_paths": [
     ".claude/hillclimb/coach-review/grade.mjs",

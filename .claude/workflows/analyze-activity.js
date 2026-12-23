@@ -101,10 +101,10 @@ function sectionPlan() {
   return ['run_note']
 }
 
-// The coach review runs on opus (the agent def) at medium effort, explicit
-// rather than inherited from the session (#1364). Measured on 3 runs with the
-// same prompt: sonnet/high 119-197 s, sonnet/medium 76-110 s with 3 factual
-// slips against the report, opus/medium 35-45 s with none.
+// The coach review runs on sonnet (the agent def) at medium effort, explicit
+// rather than inherited from the session (#1364). Measured on the coach-review
+// eval (2 runs x 3 reps, medium, #1830): Sonnet 5.6 and Opus 5.6 both passed
+// 6/6 with no factual slips and a median of 39 s / 40 s; Sonnet cost about half.
 const RUN_NOTE_EFFORT = 'medium'
 
 function fetchPrompt(date) {

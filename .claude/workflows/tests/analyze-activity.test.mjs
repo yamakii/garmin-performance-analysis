@@ -128,13 +128,13 @@ test('test_buildRunNotePrompt_has_the_analyst_fetch_its_own_inputs', () => {
   assert.doesNotMatch(out, /Read\(/) // no file-read dependency
 })
 
-test('test_run_note_agent_runs_at_medium_effort', () => {
+test('test_run_note_agent_runs_on_sonnet_at_medium_effort', () => {
   // Explicit, not inherited from the session (#1364): the review is written by
-  // opus (agent def) at medium effort, and the Analyze call must pass it.
+  // sonnet (agent def) at medium effort, and the Analyze call must pass it.
   assert.equal(RUN_NOTE_EFFORT, 'medium')
   assert.match(src, /agentType: 'run-note-analyst',\n\s*effort: RUN_NOTE_EFFORT,/)
   const def = readFileSync(new URL('../../agents/run-note-analyst.md', import.meta.url), 'utf8')
-  assert.match(def, /^model: opus$/m)
+  assert.match(def, /^model: sonnet$/m)
 })
 
 test('test_fetchPrompt_surfaces_catch_up_errors', () => {
