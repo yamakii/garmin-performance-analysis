@@ -411,7 +411,7 @@ describe("Condition", () => {
 
     renderCondition();
 
-    expect(await screen.findByText("準備度 基準外 69–81")).toHaveClass(
+    expect(await screen.findByText("準備度 いつもの 69–81 より低い")).toHaveClass(
       "text-status-warn",
     );
   });
@@ -534,7 +534,7 @@ describe("Condition", () => {
 
     const { container } = renderCondition();
 
-    expect(await screen.findByText("基準外 48–52")).toBeInTheDocument();
+    expect(await screen.findByText("いつもの 48–52 より高い")).toBeInTheDocument();
     expect(container.querySelector("#today")).toHaveTextContent("54bpm");
   });
 });

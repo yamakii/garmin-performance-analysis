@@ -1,10 +1,8 @@
-import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import VerdictLine from "../components/VerdictLine";
 import type { RecoveryRecommendation, RecoveryStatus } from "../types";
-import { conditionVerdict, homeVerdict } from "../utils/verdict";
-import { RECOMMENDATION_LABELS, RECOVERY_STATE_LABELS } from "./recovery";
+import { bodyState, conditionVerdict } from "../utils/verdict";
+import { RECOVERY_STATE_LABELS } from "./recovery";
 
 function makeStatus(recommendation: RecoveryRecommendation): RecoveryStatus {
   return {
@@ -21,13 +19,8 @@ function makeStatus(recommendation: RecoveryRecommendation): RecoveryStatus {
 
 describe("recovery labels", () => {
   /**
-   * The two surfaces that show a recommendation used to disagree about its
-   * name ("イージー推奨" in the home hero, "イージー" on the condition page),
-   * so the same morning read differently depending on where you looked (#915).
-   *
-   * They now say different *sentences* on purpose — home says what to do,
-   * `/condition` says how recovered the body is — but both sentences come from
-   * the label maps here, so neither page can invent a third wording (#1120).
+   * Home gives the state as the reason under its heading and 体調 as its own
+   * heading. Both take the word and the tone from here (#915, #1837).
    */
   it("test_recovery_labels_single_source", () => {
     const recommendations: RecoveryRecommendation[] = [
@@ -41,26 +34,12 @@ describe("recovery labels", () => {
     for (const recommendation of recommendations) {
       const status = makeStatus(recommendation);
 
-      const home = homeVerdict(status, null);
-      expect(home.verdict).toBe(`${RECOMMENDATION_LABELS[recommendation]}。`);
-      const rendered = render(
-        <VerdictLine
-          verdict={home.verdict}
-          verdictTone={home.tone}
-          rest={home.rest}
-        />,
-      );
-      expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
-        RECOMMENDATION_LABELS[recommendation],
-      );
-      rendered.unmount();
+      const home = bodyState(status, null);
+      expect(home?.label).toBe(RECOVERY_STATE_LABELS[recommendation]);
 
       const condition = conditionVerdict(status, null);
-      expect(condition.verdict).toBe(
-        `${RECOVERY_STATE_LABELS[recommendation]}。`,
-      );
-      // Same value, same tone, whichever sentence states it.
-      expect(condition.tone).toBe(home.tone);
+      expect(condition.verdict).toBe(`${home?.label}。`);
+      expect(condition.tone).toBe(home?.tone);
     }
   });
 });

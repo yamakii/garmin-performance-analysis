@@ -112,6 +112,27 @@ export function baselineBand(metric: MetricBaseline | null): string | null {
   )}`;
 }
 
+/**
+ * "いつもは 55–65" / "いつもの 55–65 より低い" — the personal band under a
+ * reading, in the words both vitals rows use (#1837). null without a band.
+ */
+export function usualNote(metric: MetricBaseline | null): string | null {
+  const band = baselineBand(metric);
+  if (band == null || metric == null) {
+    return null;
+  }
+  if (metric.adverse !== true) {
+    return `いつもは ${band}`;
+  }
+  const side =
+    metric.today != null && metric.mean != null
+      ? metric.today > metric.mean
+        ? "より高い"
+        : "より低い"
+      : "の外";
+  return `いつもの ${band} ${side}`;
+}
+
 /** The metrics whose deviation is flagged adverse, in display order. */
 export function adverseMetricLabels(
   data: WellnessBaselineDeviation | null,
@@ -127,21 +148,21 @@ export function adverseMetricLabels(
 /**
  * The line under the HRV reading, shared by the home and condition pages.
  *
- * 基準内 / 基準外 is the personal band's word and follows `adverse` alone.
- * Garmin keeps a baseline of its own that can disagree with it, so a streak
- * below that one is named as Garmin's instead of borrowing the word (#1758).
+ * いつもの is the personal band's word and follows `adverse` alone. Garmin
+ * keeps a baseline of its own that can disagree with it, so a streak below
+ * that one is named as Garmin's instead of borrowing the word (#1758).
  */
 export function hrvNote(
   metric: MetricBaseline | null,
   hrv: { hrv_below_baseline_days: number; under_recovery: boolean } | null,
 ): { note: string; warn: boolean } {
-  const band = baselineBand(metric);
+  const usual = usualNote(metric);
   const adverse = metric?.adverse === true;
   const daysBelow = hrv?.hrv_below_baseline_days ?? 0;
   const garminLow = hrv?.under_recovery === true || daysBelow > 0;
   const parts: string[] = [];
-  if (band != null) {
-    parts.push(`${adverse ? "基準外" : "基準内"} ${band}`);
+  if (usual != null) {
+    parts.push(usual);
   }
   if (garminLow) {
     parts.push(

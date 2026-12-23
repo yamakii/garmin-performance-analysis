@@ -5,7 +5,8 @@ import type {
   PlanWeek,
   Prescription,
 } from "../types";
-import { purposeLabel, targetSummary } from "./planLabels";
+import { purposeLabel, stridesSummary, targetSummary } from "./planLabels";
+import { sessionTotal } from "./sessionSteps";
 
 /**
  * One plan day as the lines to draw (#1761).
@@ -155,6 +156,29 @@ function amount(target: Parameters<typeof targetSummary>[0]): string {
   return targetSummary({ ...target, hr_high: null, hr_ceiling: null });
 }
 
+/**
+ * "10km" / "44分" / "35分 ＋流し4本" — how much a session asks for.
+ *
+ * `target_minutes` of a rep session counts its main set only, so the time to
+ * set aside comes from its steps when they add up (#1837).
+ */
+function sessionAmount(prescription: Prescription): string {
+  const total =
+    prescription.target_km == null && sessionKind(prescription) === "quality"
+      ? sessionTotal(prescription.structure)
+      : null;
+  return total != null
+    ? `${total}${stridesSummary(prescription.strides)}`
+    : amount(prescription);
+}
+
+/** "イージー 10km" / "インターバル 44分" / "イージー 35分 ＋流し4本" */
+export function sessionName(prescription: Prescription): string {
+  return [purposeLabel(prescription), sessionAmount(prescription)]
+    .filter((part) => part !== "")
+    .join(" ");
+}
+
 /** Everything the day has to say, runs first. */
 export function dayEntries(
   day: PlanDay,
@@ -164,7 +188,7 @@ export function dayEntries(
   const runs = plannedRuns(day);
   const entries: DayEntry[] = runs.map(({ prescription, activity, outcome }) => {
     const name = purposeLabel(prescription);
-    const asked = amount(prescription);
+    const asked = sessionAmount(prescription);
     const key = `p${prescription.prescription_id}`;
     if (outcome === "replaced") {
       return {

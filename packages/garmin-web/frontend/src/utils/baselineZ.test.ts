@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { MetricBaseline } from "../types";
-import { hrvNote, zBandStyle, zDirection, zDotStyle } from "./baselineZ";
+import { hrvNote, usualNote, zBandStyle, zDirection, zDotStyle } from "./baselineZ";
 
 function metric(
   name: MetricBaseline["metric"],
@@ -59,20 +59,33 @@ describe("zBandStyle / zDotStyle", () => {
   });
 });
 
+describe("usualNote", () => {
+  it("test_vitals_note_says_usual_range", () => {
+    const band = { mean: 60, std: 5 };
+    expect(usualNote(metric("rhr", { ...band, today: 58, adverse: false }))).toBe(
+      "いつもは 55–65",
+    );
+    expect(usualNote(metric("rhr", { ...band, today: 70, adverse: true }))).toBe(
+      "いつもの 55–65 より高い",
+    );
+    expect(usualNote(null)).toBeNull();
+  });
+});
+
 describe("hrvNote", () => {
   it("test_hrv_note_keeps_garmins_baseline_apart", () => {
     const quiet = { hrv_below_baseline_days: 0, under_recovery: false };
     const low = { hrv_below_baseline_days: 2, under_recovery: true };
     const band = { mean: 60, std: 5 };
 
-    // Outside the personal band while Garmin sees nothing: still 基準外.
+    // Outside the personal band while Garmin sees nothing: still outside いつもの.
     expect(hrvNote(metric("hrv", { ...band, adverse: true }), quiet)).toEqual({
-      note: "基準外 55–65",
+      note: "いつもの 55–65 より低い",
       warn: true,
     });
     // Inside the band while Garmin flags a streak: the streak is Garmin's.
     expect(hrvNote(metric("hrv", { ...band, adverse: false }), low)).toEqual({
-      note: "基準内 55–65 · Garmin基準割れ 2日連続",
+      note: "いつもは 55–65 · Garmin基準割れ 2日連続",
       warn: true,
     });
     expect(hrvNote(null, null)).toEqual({ note: "基準データなし", warn: false });

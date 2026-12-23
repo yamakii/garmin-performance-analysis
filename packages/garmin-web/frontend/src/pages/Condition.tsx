@@ -22,7 +22,7 @@ import type {
   RecoveryTrend,
   WellnessBaselineDeviation,
 } from "../types";
-import { baselineBand, hrvNote } from "../utils/baselineZ";
+import { hrvNote, usualNote } from "../utils/baselineZ";
 import { shortDay } from "../components/timeAxis";
 import { formatNumber } from "../utils/formatNumber";
 import { conditionVerdict } from "../utils/verdict";
@@ -59,13 +59,9 @@ function reading(value: number | null | undefined, digits = 0): string {
   return value != null ? formatNumber(value, digits) : "—";
 }
 
-/** "基準 44–48" / "基準外 44–48" — where the reading sits in its own band. */
-function bandNote(metric: MetricBaseline | null, label: string): string {
-  const band = baselineBand(metric);
-  if (band == null) {
-    return "基準データなし";
-  }
-  return `${metric?.adverse === true ? "基準外" : label} ${band}`;
+/** Where the reading sits in its own band, or that there is none yet. */
+function bandNote(metric: MetricBaseline | null): string {
+  return usualNote(metric) ?? "基準データなし";
 }
 
 /** "MM/DD – MM/DD" of the energy-balance window, once the data has landed. */
@@ -145,7 +141,7 @@ function vitalsItems(
       label: "安静時心拍",
       value: reading(rhrBaseline?.today ?? rhr?.median_7d),
       unit: "bpm",
-      note: bandNote(rhrBaseline, "基準"),
+      note: bandNote(rhrBaseline),
       noteTone: rhrBaseline?.adverse === true ? "warn" : "muted",
     },
     {
@@ -163,7 +159,7 @@ function vitalsItems(
       // draws it, so this cell is where its band is stated.
       note:
         readiness?.adverse === true
-          ? `準備度 ${bandNote(readiness, "基準")}`
+          ? `準備度 ${bandNote(readiness)}`
           : "睡眠スコア / 準備度 / Body Battery",
       noteTone: readiness?.adverse === true ? "warn" : "muted",
     },

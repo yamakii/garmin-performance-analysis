@@ -247,17 +247,18 @@ describe("Dashboard", () => {
     mockAll();
     renderDashboard();
 
-    // ① 判定: the verdict is the page heading and carries today's session.
-    expect(await screen.findByText("イージー推奨。")).toBeInTheDocument();
+    // ① 今日やること: the heading is the session; the body is the reason.
+    expect(await screen.findByText("イージー 10km。")).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
-      "イージー推奨。今日はイージー 10km、心拍 145 以下。",
+      /^イージー 10km。心拍 145 以下。$/,
     );
     expect(
-      screen.getByText("HRVが2夜連続でベースラインを下回っています"),
+      screen.getByText(/HRV・安静時心拍がいつもの範囲の外。/),
     ).toBeInTheDocument();
-    expect(
-      screen.getByRole("link", { name: "今日のメニュー詳細" }),
-    ).toHaveAttribute("href", "/plan");
+    expect(screen.getByRole("link", { name: "体調 →" })).toHaveAttribute(
+      "href",
+      "/condition",
+    );
 
     // ② 今朝の数値: four readings, each linked into /condition.
     expect(await screen.findByText("HRV 夜間")).toBeInTheDocument();
@@ -367,6 +368,19 @@ describe("Dashboard", () => {
     expect(document.body.textContent).not.toContain("Body Battery");
   });
 
+  it("names a readiness outside its usual range in its own cell", async () => {
+    mockAll();
+    vi.mocked(fetchWellnessBaselineDeviation).mockResolvedValue({
+      ...BASELINE,
+      readiness: { ...BASELINE.readiness, adverse: true },
+    } as never);
+    renderDashboard();
+
+    expect(
+      await screen.findByText(/準備度はいつもの 62–78 より低い/),
+    ).toHaveClass("text-status-warn");
+  });
+
   it("test_dashboard_no_duplicate_vitals", async () => {
     mockAll();
     renderDashboard();
@@ -377,17 +391,125 @@ describe("Dashboard", () => {
     expect(screen.getAllByText("51")).toHaveLength(1);
   });
 
-  it("test_dashboard_condition_link_is_mono_13", async () => {
+  it("test_home_shows_what_tomorrow_asks_for", async () => {
     mockAll();
+    const next = new Date();
+    next.setDate(next.getDate() + 1);
+    const days = CURRENT_WEEK.days.map((day) =>
+      day.date === toIsoDate(next)
+        ? {
+            ...day,
+            prescriptions: [
+              {
+                prescription_id: 2,
+                session_type: "threshold",
+                title: "4分×3",
+                target_km: null,
+                target_minutes: 12,
+                hr_high: 165,
+                rationale: "脚が重ければ2本で終える",
+                status: "prescribed",
+                structure: [
+                  { step_type: "warmup", duration_minutes: 10 },
+                  {
+                    repeat_count: 3,
+                    steps: [
+                      { step_type: "run", duration_minutes: 4 },
+                      { step_type: "recovery", duration_seconds: 60 },
+                    ],
+                  },
+                  { step_type: "cooldown", duration_minutes: 5 },
+                ],
+              },
+            ],
+          }
+        : day,
+    );
+    vi.mocked(fetchMonthPlan).mockResolvedValue({
+      ...MONTH_PLAN,
+      weeks: [{ ...CURRENT_WEEK, days }],
+    } as never);
     renderDashboard();
 
-    // Mono 13 is the brief's secondary-link step; text-sm (14px) left this one
-    // link a notch louder than the same link elsewhere (#1194).
-    const link = await screen.findByRole("link", {
-      name: "判定の根拠 → 体調",
-    });
-    expect(link).toHaveClass("font-mono", "text-[13px]");
-    expect(link.className).not.toContain("text-sm");
+    const tomorrow = await screen.findByRole("region", { name: "明日" });
+    expect(tomorrow).toHaveTextContent("4分×3本");
+    expect(tomorrow).toHaveTextContent(/ 30分/);
+    expect(tomorrow).toHaveTextContent("脚が重ければ2本で終える");
+  });
+
+  it("finds tomorrow in the next month's plan, and says when it is off", async () => {
+    mockAll();
+    const next = new Date();
+    next.setDate(next.getDate() + 1);
+    const tomorrowIso = toIsoDate(next);
+    const long = {
+      prescription_id: 3,
+      session_type: "long",
+      title: "ロング",
+      target_km: 20,
+      target_minutes: null,
+      hr_high: 150,
+      status: "skipped",
+    };
+    const thisMonth = {
+      ...MONTH_PLAN,
+      weeks: [
+        {
+          ...CURRENT_WEEK,
+          days: CURRENT_WEEK.days.filter((day) => day.date < tomorrowIso),
+        },
+      ],
+    };
+    const nextMonth = {
+      ...MONTH_PLAN,
+      weeks: [
+        {
+          ...CURRENT_WEEK,
+          days: [
+            {
+              date: tomorrowIso,
+              in_month: true,
+              prescriptions: [long],
+              activities: [],
+            },
+          ],
+        },
+      ],
+    };
+    vi.mocked(fetchMonthPlan).mockImplementation((month) =>
+      Promise.resolve((month == null ? thisMonth : nextMonth) as never),
+    );
+    renderDashboard();
+
+    const tomorrow = await screen.findByRole("region", { name: "明日" });
+    expect(tomorrow).toHaveTextContent("ロング 20kmはやめました");
+    expect(tomorrow).not.toHaveTextContent("150 以下");
+  });
+
+  it("keeps the older session in view while it asks for a review", async () => {
+    mockAll();
+    const todayIso = toIsoDate(new Date());
+    vi.mocked(fetchRecoveryStatus).mockResolvedValue({
+      ...RECOVERY_STATUS,
+      date: todayIso,
+      recommendation: "rest",
+    } as never);
+    const days = CURRENT_WEEK.days.map((day) => ({
+      ...day,
+      prescriptions: day.prescriptions.map((row) => ({
+        ...row,
+        revised_on: "2020-01-01",
+      })),
+    }));
+    vi.mocked(fetchMonthPlan).mockResolvedValue({
+      ...MONTH_PLAN,
+      weeks: [{ ...CURRENT_WEEK, days }],
+    } as never);
+    renderDashboard();
+
+    expect(await screen.findByText("走る前に見直し。")).toBeInTheDocument();
+    expect(screen.getByText("元のメニュー")).toBeInTheDocument();
+    expect(screen.getByText("イージー 10km")).toBeInTheDocument();
   });
 
   it("keeps the page alive when supplementary endpoints fail", async () => {
@@ -399,7 +521,7 @@ describe("Dashboard", () => {
     );
     renderDashboard();
 
-    expect(await screen.findByText("イージー推奨。")).toBeInTheDocument();
+    expect(await screen.findByText("イージー 10km。")).toBeInTheDocument();
     expect(await screen.findByText("HRV 夜間")).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     // The race column degrades away; the last run still renders.
@@ -424,7 +546,7 @@ describe("Dashboard", () => {
     expect(screen.getByRole("button", { name: "再試行" })).toBeInTheDocument();
 
     // …while every other block still renders (no page-level banner).
-    expect(await screen.findByText("イージー推奨。")).toBeInTheDocument();
+    expect(await screen.findByText("イージー 10km。")).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 2, name: "今週" })).toBeInTheDocument();
     expect(
       await screen.findByText(/前回 · 06\/30 TUE · イージーラン/),
