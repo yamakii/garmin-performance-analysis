@@ -27,7 +27,7 @@ export function purposeText(purpose: RunPurpose | null | undefined): string | nu
 }
 
 /**
- * "ペースを最後まで保てた" / "18 km から崩れ" — whether the run held its pace
+ * "最後まで大きな崩れなし" / "18 km から崩れ" — whether the run came apart
  * (#1348), or null when the report did not judge it (intervals, fartlek,
  * recovery, too little to judge). The verdict is the report's (#1340); nothing
  * is re-judged here.
@@ -41,10 +41,10 @@ export function outcomeText(purpose: RunPurpose | null | undefined): string | nu
     return null;
   }
   if (outcome.met) {
-    return "ペースを最後まで保てた";
+    return "最後まで大きな崩れなし";
   }
   return outcome.breakdown_from_km == null
-    ? "ペースを保てず"
+    ? "最後に崩れ"
     : `${formatNumber(outcome.breakdown_from_km, 1)} km から崩れ`;
 }
 

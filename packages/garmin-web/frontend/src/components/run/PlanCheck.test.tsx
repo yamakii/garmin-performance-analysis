@@ -282,7 +282,7 @@ describe("outcomeText (#1348)", () => {
           reason: "held",
         },
       }),
-    ).toBe("ペースを最後まで保てた");
+    ).toBe("最後まで大きな崩れなし");
   });
 
   it("test_outcome_text_breakdown", () => {
@@ -442,7 +442,7 @@ describe("purpose display by prescribed / unprescribed (#1354)", () => {
 
     // 処方なし beside a bare 達成 left open what had been achieved (#1833).
     const item = screen.getByTestId("plan-outcome");
-    expect(item).toHaveTextContent("ペースを最後まで保てた");
+    expect(item).toHaveTextContent("最後まで大きな崩れなし");
     expect(item).not.toHaveTextContent("達成");
   });
 
