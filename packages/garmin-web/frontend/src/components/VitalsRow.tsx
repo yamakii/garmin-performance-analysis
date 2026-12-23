@@ -57,6 +57,7 @@ export default function VitalsRow({
   id,
   columns = 4,
   size = "md",
+  oneRow = false,
 }: {
   items: VitalItem[];
   /** Accessible name of the row, e.g. "今朝の数値". */
@@ -64,19 +65,23 @@ export default function VitalsRow({
   id?: string;
   columns?: 3 | 4;
   size?: VitalsSize;
+  /** Three short numbers stay on one row on a phone, a step smaller. */
+  oneRow?: boolean;
 }): JSX.Element {
   return (
     <section
       aria-label={ariaLabel}
       id={id}
-      className={`grid grid-cols-2 border-t border-b border-ink border-b-hairline ${COLUMNS_CLASS[columns]}`}
+      className={`grid border-t border-b border-ink border-b-hairline ${
+        oneRow ? "grid-cols-3" : "grid-cols-2"
+      } ${COLUMNS_CLASS[columns]}`}
     >
       {items.map((item, index) => {
         const cellClass = [
           "py-4",
           index === 0 ? "" : "md:pl-4",
           // Folded to two columns, the left note would run into the right one.
-          index % 2 === 0 ? "max-md:pr-3" : "",
+          oneRow || index % 2 === 0 ? "max-md:pr-3" : "",
           index === items.length - 1
             ? ""
             : "md:border-r md:border-hairline md:pr-4",
@@ -87,7 +92,9 @@ export default function VitalsRow({
           <>
             <p className="font-mono text-xs text-ink-muted">{item.label}</p>
             <p
-              className={`mt-2 font-mono ${VALUE_SIZE[size]} leading-none font-medium text-ink`}
+              className={`mt-2 font-mono ${
+                oneRow ? "max-md:text-[22px]" : ""
+              } ${VALUE_SIZE[size]} leading-none font-medium text-ink`}
             >
               {item.value}
               {item.unit != null && (
