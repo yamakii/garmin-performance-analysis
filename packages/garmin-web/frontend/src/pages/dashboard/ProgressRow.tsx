@@ -158,7 +158,7 @@ function LastRun({
   activity: ActivitySummary | null;
 }): JSX.Element {
   if (activity == null) {
-    return <p className="text-sm text-ink-muted">アクティビティがありません</p>;
+    return <p className="text-sm text-ink-muted">ランがありません</p>;
   }
   return (
     <div className="flex flex-col gap-2">

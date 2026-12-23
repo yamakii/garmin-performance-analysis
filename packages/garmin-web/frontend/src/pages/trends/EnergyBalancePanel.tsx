@@ -20,6 +20,7 @@ import {
   bandNote,
   calibrationText,
   headerStatus,
+  missingDaysText,
   monthDay,
   reasonLabel,
 } from "./energyBalanceLabels";
@@ -53,7 +54,7 @@ function roundOut(value: number, direction: "down" | "up"): number {
 
 /**
  * The daily bar strip (Issue #1439). One ink bar per window day; a day left out
- * of the mean has no bar (null, never 0) and names its reason under the date.
+ * of the mean has no bar (null, never 0); the line under the chart says why.
  * The block's target band is the baseline-band shade and the window mean a
  * dotted line, in the warn colour only when the mean left the band.
  */
@@ -97,16 +98,11 @@ export function buildEnergyBalanceOption(data: EnergyBalance): EChartsOption {
       ...X_AXIS_STYLE,
       axisLabel: {
         ...X_AXIS_STYLE.axisLabel,
-        // Seven dates fit a phone-width strip; dropping every other one (the
-        // shared hideOverlap) would also drop an excluded day's reason.
+        // Seven dates fit a phone-width strip; their reasons do not, so those
+        // are the line under the chart (#1835).
         interval: 0,
         hideOverlap: false,
-        formatter: (value: string) => {
-          const reason = reasons.get(value);
-          return reason != null
-            ? `${monthDay(value)}\n${reasonLabel(reason)}`
-            : monthDay(value);
-        },
+        formatter: (value: string) => monthDay(value),
       },
     },
     yAxis: {
@@ -211,6 +207,7 @@ export default function EnergyBalancePanel({ data }: { data: EnergyBalance }) {
   }
 
   const status = headerStatus(data);
+  const missing = missingDaysText(window.excluded);
   const calibration = calibrationText(data.calibration.status);
   const coverage = [
     `${window.paired_days}/${data.window_days}日`,
@@ -248,6 +245,9 @@ export default function EnergyBalancePanel({ data }: { data: EnergyBalance }) {
           ariaLabel="日ごとのエネルギー収支グラフ"
           height={CHART_HEIGHT}
         />
+        {missing != null && (
+          <p className="text-xs text-ink-muted">{missing}</p>
+        )}
       </div>
       {calibration != null && (
         <p className="text-xs text-ink-muted">{calibration}</p>

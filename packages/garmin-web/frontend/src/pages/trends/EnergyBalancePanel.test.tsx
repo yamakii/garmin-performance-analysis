@@ -63,7 +63,7 @@ describe("buildEnergyBalanceOption", () => {
     expect(bars.data[0]).toBe(-1173);
   });
 
-  it("buildEnergyBalanceOption draws excluded days as null with the reason", () => {
+  it("buildEnergyBalanceOption draws excluded days as null under a plain date", () => {
     const base = energyBalanceFixture();
     const days = base.days.map((day) =>
       day.date === "2026-09-22"
@@ -84,7 +84,7 @@ describe("buildEnergyBalanceOption", () => {
     expect(option.series[0].data[index]).toBeNull();
     expect(option.series[0].data[index]).not.toBe(0);
     expect(option.xAxis.axisLabel.formatter("2026-09-22")).toBe(
-      "09/22\n記録なし",
+      "09/22",
     );
     expect(option.xAxis.axisLabel.formatter("2026-09-21")).toBe("09/21");
   });
@@ -195,6 +195,31 @@ describe("EnergyBalancePanel", () => {
     }
     expect(screen.getByText("7/7日")).toHaveClass("whitespace-nowrap");
     expect(screen.getByText("暫定6日")).toHaveClass("whitespace-nowrap");
+  });
+
+  it("test_missing_days_are_listed_under_the_chart", () => {
+    // Under neighbouring dates the reasons ran into each other on a phone
+    // (#1835): the axis keeps the dates, one line below says why.
+    render(
+      <EnergyBalancePanel
+        data={energyBalanceFixture({
+          window: {
+            paired_days: 3,
+            excluded: [
+              { date: "2026-09-17", reason: "not_logged" },
+              { date: "2026-09-20", reason: "not_logged" },
+              { date: "2026-09-21", reason: "not_logged" },
+              { date: "2026-09-22", reason: "pending" },
+            ],
+          },
+        })}
+      />,
+    );
+    expect(
+      screen.getByText(
+        "棒の無い日: 09/17・09/20〜09/21 記録なし、09/22 同期待ち",
+      ),
+    ).toBeInTheDocument();
   });
 
   it("EnergyBalancePanel insufficient window", () => {

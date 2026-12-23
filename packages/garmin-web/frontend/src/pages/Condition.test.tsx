@@ -273,10 +273,10 @@ describe("Condition", () => {
     const { container } = renderCondition();
 
     // ① The verdict is the page heading: recovery state, then what qualifies
-    // it (nothing out of band, one caution from the recent runs).
+    // it (nothing out of band).
     const heading = await screen.findByRole("heading", { level: 1 });
     expect(heading).toHaveTextContent("回復は良好。");
-    expect(heading).toHaveTextContent("フォームの注意点 1 件");
+    expect(heading).toHaveTextContent("基準外の項目なし。");
     expect(screen.getByText(RECOVERY_STATUS.reasons[0])).toBeInTheDocument();
 
     // ② The four numbers sit directly under it, at the `#today` anchor.
@@ -473,10 +473,45 @@ describe("Condition", () => {
         "直近2週の4本に、気になるフォームの変化はありません。",
       ),
     ).toBeInTheDocument();
-    // The verdict counts the same zero.
-    expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent(
-      "フォームの注意点なし",
+  });
+
+  it("test_condition_heading_does_not_wait_for_or_name_form_flags", async () => {
+    // The scan of the recent runs takes a second or more: naming its count in
+    // the heading grew the heading after the fact and moved the page (#1835).
+    stubConditionFetch();
+    const stubbed = globalThis.fetch;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((input: RequestInfo | URL) =>
+        String(input).includes("form-anomaly-flags")
+          ? new Promise<Response>(() => {})
+          : stubbed(input),
+      ),
     );
+
+    renderCondition();
+
+    const heading = await screen.findByRole("heading", { level: 1 });
+    expect(heading).toHaveTextContent("回復は良好。基準外の項目なし。");
+    expect(heading).not.toHaveTextContent("フォーム");
+  });
+
+  it("test_condition_heading_waits_for_the_baseline", async () => {
+    stubConditionFetch();
+    const stubbed = globalThis.fetch;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((input: RequestInfo | URL) =>
+        String(input).includes("wellness-baseline-deviation")
+          ? new Promise<Response>(() => {})
+          : stubbed(input),
+      ),
+    );
+
+    renderCondition();
+
+    expect(await screen.findByText("HRV 夜間")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { level: 1 })).not.toBeInTheDocument();
   });
 
   it("test_rhr_vital_shows_the_reading_its_note_judges", async () => {

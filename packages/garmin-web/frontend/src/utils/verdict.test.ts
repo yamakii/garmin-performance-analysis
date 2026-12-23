@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { makeMonthPlan } from "../test/planFixture";
 import type { TrendNarration } from "../api/trends";
 import type {
-  FormAnomalyFlagsResponse,
   GoalRace,
   MetricBaseline,
   Prescription,
@@ -255,21 +254,6 @@ function baseline(
   };
 }
 
-function flagsResponse(count: number): FormAnomalyFlagsResponse {
-  return {
-    weeks: 2,
-    scanned: 6,
-    limited: false,
-    flags: Array.from({ length: count }, (_, index) => ({
-      activity_id: index + 1,
-      activity_date: "2026-09-12",
-      anomalies_detected: 2,
-      severity_high: 1,
-      top_recommendation: "後半のGCT増加に注意してください。",
-    })),
-  };
-}
-
 describe("conditionVerdict", () => {
   it("test_condition_verdict_rhr_outside", () => {
     const verdict = conditionVerdict(
@@ -277,26 +261,24 @@ describe("conditionVerdict", () => {
       baseline({
         rhr: metric("rhr", { z: 1.8, flag: "high", adverse: true }),
       }),
-      flagsResponse(1),
     );
 
     expect(verdict.verdict).toBe("回復はほぼ正常。");
     expect(verdict.tone).toBe("neutral");
     expect(verdict.rest).toContain("安静時心拍が基準外");
-    expect(verdict.rest).toContain("フォームの注意点 1 件");
   });
 
   it("test_condition_verdict_rest", () => {
-    const rest = conditionVerdict(status("rest"), null, null);
+    const rest = conditionVerdict(status("rest"), null);
     expect(rest.verdict).toBe("回復不足。");
     expect(rest.tone).toBe("bad");
     // Nothing loaded is not an all-clear: the sentence simply stops.
     expect(rest.rest).toBe("");
 
-    const easy = conditionVerdict(status("easy"), baseline(), flagsResponse(0));
+    const easy = conditionVerdict(status("easy"), baseline());
     expect(easy.verdict).toBe("回復に注意。");
     expect(easy.tone).toBe("warn");
-    expect(easy.rest).toBe("基準外の項目なし、フォームの注意点なし。");
+    expect(easy.rest).toBe("基準外の項目なし。");
   });
 });
 

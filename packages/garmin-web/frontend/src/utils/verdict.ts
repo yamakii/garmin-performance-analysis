@@ -5,7 +5,6 @@ import {
   RECOVERY_STATE_LABELS,
 } from "../labels/recovery";
 import type {
-  FormAnomalyFlagsResponse,
   GoalRace,
   PlanActivity,
   PlanWeek,
@@ -111,21 +110,21 @@ export function homeVerdict(
 
 /**
  * The condition page's opening sentence (#1120): how recovered the body is,
- * then the two things that qualify the answer — which readings sit outside the
- * personal baseline, and how many cautions the recent runs raised.
+ * then which readings sit outside the personal baseline. The cautions of the
+ * recent runs stay in their own section: scanning for them takes long enough
+ * that the heading would grow after it was read (#1835).
  *
  * The verdict word is the recommendation read as a state (`回復不足。`), not
  * the prescription word the home page uses (`休養推奨。`): the same value, said
  * in the tense of the question each page asks. Both wordings live in the
  * shared label maps, so a third one cannot appear in a component (#915).
  *
- * A missing reading is not an all-clear: `baseline` / `flags` that failed to
- * load simply drop out of the sentence rather than being reported as 基準内.
+ * A missing reading is not an all-clear: a `baseline` that failed to load
+ * drops out of the sentence rather than being reported as 基準内.
  */
 export function conditionVerdict(
   status: RecoveryStatus,
   baseline: WellnessBaselineDeviation | null,
-  flags: FormAnomalyFlagsResponse | null,
 ): Verdict {
   const label =
     RECOVERY_STATE_LABELS[status.recommendation] ??
@@ -137,14 +136,6 @@ export function conditionVerdict(
     parts.push(`${adverse.join("・")}が基準外`);
   } else if (baseline != null) {
     parts.push("基準外の項目なし");
-  }
-
-  if (flags != null) {
-    parts.push(
-      flags.flags.length > 0
-        ? `フォームの注意点 ${flags.flags.length} 件`
-        : "フォームの注意点なし",
-    );
   }
 
   return {

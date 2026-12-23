@@ -2,8 +2,6 @@ import type { JSX } from "react";
 import type { SplitRow } from "../../types";
 import { formatBpmValue, formatDistanceKmValue, MISSING } from "../../utils/format";
 import { formatPaceLabel } from "../../utils/runFlowSeries";
-import { BAR_MIN_SPLIT_KM, barWidthPct, splitBarScale } from "../../utils/splits";
-import { METRIC_COLORS } from "../chartTheme";
 
 /** A list longer than this reads as two columns where there is room. */
 const TWO_COLUMN_ROWS = 8;
@@ -28,6 +26,10 @@ function climb(split: SplitRow): string {
  * heart rate was off screen exactly where the page is read most, and it folded
  * after ten rows. Cadence and power went to the chart, where a trend shows.
  *
+ * Figures only (#1835): bars stretched from the slowest to the fastest split
+ * made a few seconds look like several times the pace, and the chart above
+ * already draws the same splits on an axis.
+ *
  * `flagged` maps a split to the form metrics the detector flagged there
  * (#1132); the row is tinted, and the legend under the table says what for.
  */
@@ -46,7 +48,6 @@ export default function KmTable({
   positions?: Map<number, string> | null;
   caption: string;
 }): JSX.Element {
-  const scale = splitBarScale(splits, "pace_seconds_per_km");
   const half = Math.ceil(splits.length / 2);
   const columns =
     splits.length > TWO_COLUMN_ROWS
@@ -78,8 +79,8 @@ export default function KmTable({
                 }
               />
               <col />
-              <col className="w-[48px]" />
-              <col className="w-[56px]" />
+              <col />
+              <col />
             </colgroup>
             {/* Stacked, the second half carries on under the first: its own
                 header there would read as a second table. */}
@@ -89,7 +90,7 @@ export default function KmTable({
                   {/* A lap number is not a kilometre (#1268). */}
                   {steps != null ? "ラップ" : "km"}
                 </th>
-                <th scope="col" className="py-1.5 text-left font-medium">
+                <th scope="col" className="py-1.5 text-right font-medium">
                   ペース
                 </th>
                 <th scope="col" className="py-1.5 text-right font-medium">
@@ -102,15 +103,7 @@ export default function KmTable({
             </thead>
             <tbody>
               {rows.map((split) => {
-                // A lap-press fragment keeps its numbers but never draws a
-                // bar: its pace is an artifact of the press.
-                const isFragment =
-                  typeof split.distance !== "number" ||
-                  split.distance < BAR_MIN_SPLIT_KM;
                 const metrics = flagged.get(split.split_index);
-                const width = isFragment
-                  ? null
-                  : barWidthPct(split.pace_seconds_per_km, scale, true);
                 const offKm =
                   typeof split.distance === "number" &&
                   Math.abs(split.distance - 1) > FULL_KM_TOLERANCE;
@@ -139,35 +132,16 @@ export default function KmTable({
                         </span>
                       )}
                     </td>
-                    <td className="py-1.5 pr-2">
-                      <span className="flex items-center gap-2">
-                        <span
-                          className={`w-11 shrink-0 ${
-                            metrics != null
-                              ? "font-bold text-status-warn"
-                              : "font-medium text-ink"
-                          }`}
-                        >
-                          {split.pace_seconds_per_km != null
-                            ? formatPaceLabel(split.pace_seconds_per_km)
-                            : MISSING}
-                        </span>
-                        {width != null && (
-                          <span
-                            aria-hidden="true"
-                            data-part="pace-bar"
-                            className="min-w-0 flex-1"
-                          >
-                            <span
-                              className="block h-2"
-                              style={{
-                                width: `${width.toFixed(1)}%`,
-                                backgroundColor: `${METRIC_COLORS.speed}73`,
-                              }}
-                            />
-                          </span>
-                        )}
-                      </span>
+                    <td
+                      className={`py-1.5 text-right ${
+                        metrics != null
+                          ? "font-bold text-status-warn"
+                          : "font-medium text-ink"
+                      }`}
+                    >
+                      {split.pace_seconds_per_km != null
+                        ? formatPaceLabel(split.pace_seconds_per_km)
+                        : MISSING}
                     </td>
                     <td className="py-1.5 text-right">
                       {formatBpmValue(split.heart_rate)}

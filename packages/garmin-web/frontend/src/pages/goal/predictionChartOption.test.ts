@@ -133,6 +133,16 @@ describe("buildPredictionChartOption", () => {
     expect(markLine.map((mark) => mark.yAxis)).toEqual([TARGET]);
   });
 
+  it("test_target_label_sits_outside_the_plot", () => {
+    // Inside the plot the label crossed the prediction (#1835).
+    const option = buildPredictionChartOption(history())!;
+    const [target] = (option.series as Series[])[0].markLine!
+      .data as unknown as { label: { position: string; formatter: string } }[];
+    expect(target.label.position).toBe("end");
+    expect(target.label.formatter).toMatch(/^目標\n/);
+    expect((option.grid as { right: number }).right).toBeGreaterThanOrEqual(56);
+  });
+
   it("test_prediction_chart_option_grid", () => {
     const option = buildPredictionChartOption(history())!;
 

@@ -268,7 +268,9 @@ describe("Dashboard", () => {
     expect(screen.getByText(/Garmin基準割れ 2日連続/)).toHaveClass(
       "text-status-warn",
     );
-    expect(screen.getByText("最適 · 週 6.5km")).toBeInTheDocument();
+    // The same words as 体調: the km are the seven days the ratio is made of,
+    // not a calendar week (#1835).
+    expect(screen.getByText("最適 · 直近7日 26.4km")).toBeInTheDocument();
 
     // ③ 今週: seven days with today marked, plus the coach note.
     expect(
@@ -373,7 +375,7 @@ describe("Dashboard", () => {
     // Mono 13 is the brief's secondary-link step; text-sm (14px) left this one
     // link a notch louder than the same link elsewhere (#1194).
     const link = await screen.findByRole("link", {
-      name: "判定の根拠 → コンディション",
+      name: "判定の根拠 → 体調",
     });
     expect(link).toHaveClass("font-mono", "text-[13px]");
     expect(link.className).not.toContain("text-sm");

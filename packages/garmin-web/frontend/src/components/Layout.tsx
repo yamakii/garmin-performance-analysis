@@ -17,8 +17,8 @@ function navLinkClass({ isActive }: { isActive: boolean }): string {
  *
  * The header is a hairline rule, not a sticky white bar: the page reads like a
  * printed brief, and the in-page `SectionNav` is the only thing that sticks.
- * The nav wraps instead of scrolling sideways so all six links stay reachable
- * on a narrow screen without a hidden overflow.
+ * The six names are short enough to share one row on a phone (#1835), so the
+ * nav neither wraps nor hides a link behind a sideways scroll.
  *
  * The skip link is the first focusable element on every page (WCAG 2.4.1): it
  * is visually hidden until focused, and jumps past the six nav links straight
@@ -55,19 +55,19 @@ export default function Layout({
           </span>
           <nav
             aria-label="メインナビゲーション"
-            className="order-2 -mt-1.5 flex basis-full flex-wrap gap-x-5 text-sm"
+            className="order-2 -mt-1.5 flex basis-full gap-x-5 text-sm"
           >
             <NavLink to="/" end className={navLinkClass}>
               ホーム
             </NavLink>
             <NavLink to="/activities" className={navLinkClass}>
-              アクティビティ
+              ラン
             </NavLink>
             <NavLink to="/condition" className={navLinkClass}>
-              コンディション
+              体調
             </NavLink>
             <NavLink to="/performance" className={navLinkClass}>
-              パフォーマンス
+              走力
             </NavLink>
             <NavLink to="/goal" className={navLinkClass}>
               目標

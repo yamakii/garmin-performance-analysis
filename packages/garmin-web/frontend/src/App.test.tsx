@@ -125,7 +125,7 @@ describe("App routing", () => {
     // An SPA never reloads the document, so each route has to name the tab
     // itself — otherwise every page shares one meaningless title (#912).
     await waitFor(() => {
-      expect(document.title).toContain("アクティビティ");
+      expect(document.title).toContain("ラン");
     });
     expect(document.title).toContain("Garmin Performance");
     unmount();
@@ -135,7 +135,7 @@ describe("App routing", () => {
     render(<App />);
 
     await waitFor(() => {
-      expect(document.title).toContain("コンディション");
+      expect(document.title).toContain("体調");
     });
   });
 });

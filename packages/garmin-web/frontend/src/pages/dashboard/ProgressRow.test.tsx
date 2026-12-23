@@ -189,7 +189,7 @@ describe("ProgressRow", () => {
   it("degrades to the empty states when nothing has been recorded", () => {
     renderRow({ readiness: null, goals: [], activities: [] });
 
-    expect(screen.getByText("アクティビティがありません")).toBeInTheDocument();
+    expect(screen.getByText("ランがありません")).toBeInTheDocument();
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
     expect(
       screen.getByRole("region", { name: "進捗" }),

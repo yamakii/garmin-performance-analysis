@@ -186,7 +186,7 @@ function vitalsItems(
  * "今の体の状態は?" — the morning's recovery read, as a brief.
  *
  * The page opens with the verdict (how recovered the body is, what is out of
- * band, how many cautions the recent runs raised), states the four numbers
+ * band), states the four numbers
  * behind it once, and then spends one section on each supporting reading: the
  * recovery trend against the personal baseline, the training load and body
  * composition. This week's cautions and the logged energy balance (#1439) close
@@ -202,7 +202,7 @@ function vitalsItems(
  * endpoint no longer blanks the page behind an all-or-nothing banner.
  */
 export default function Condition() {
-  usePageTitle("コンディション");
+  usePageTitle("体調");
   const formAnomalyFlagsQuery = useFormAnomalyFlags();
   const recoveryStatusQuery = useRecoveryStatus();
   const recoveryQuery = useRecoveryTrend();
@@ -215,6 +215,16 @@ export default function Condition() {
   // must not fail either, so they are read off the query rather than awaited.
   const baseline = wellnessBaselineQuery.data ?? null;
   const flags = formAnomalyFlagsQuery.data ?? null;
+
+  // The heading is the first thing read, so it appears once and whole: it waits
+  // for the baseline it names, or for that to fail (#1835).
+  const verdictQuery: QueryLike<RecoveryStatus> = {
+    data: wellnessBaselineQuery.isPending
+      ? undefined
+      : recoveryStatusQuery.data,
+    error: recoveryStatusQuery.error,
+    refetch: recoveryStatusQuery.refetch,
+  };
 
   // The vitals row reads as one block, so it gets one boundary. Each of its
   // three endpoints also owns a section below, which reports its own failure —
@@ -265,9 +275,9 @@ export default function Condition() {
   return (
     <div className="flex flex-col gap-12">
       {/* ① 判定: 体はどこまで回復しているか */}
-      <QueryBoundary label="回復判定" query={recoveryStatusQuery}>
+      <QueryBoundary label="回復判定" query={verdictQuery}>
         {(status) => {
-          const verdict = conditionVerdict(status, baseline, flags);
+          const verdict = conditionVerdict(status, baseline);
           return (
             <VerdictLine
               verdict={verdict.verdict}

@@ -31,6 +31,12 @@ export const RUN_DOT_COLOR = "#9dbab5";
 export const PAST_BAR_COLOR = "#b9c9c4";
 export const CURRENT_BAR_COLOR = "#1f6f6b";
 
+/**
+ * Hours above Zone 2, stacked on the easy ones. A neutral dark: hard running is
+ * a share of the month, not a fault, so it takes no warning hue (#1835).
+ */
+export const HARD_TIME_COLOR = "#5c5850";
+
 /** Threshold lines (`markLine`, dotted): 注意 / 高リスク. */
 export const THRESHOLD_LINE = { warn: "#9a5b12", bad: "#a83a2e" } as const;
 
