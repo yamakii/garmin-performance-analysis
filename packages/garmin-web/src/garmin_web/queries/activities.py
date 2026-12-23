@@ -152,8 +152,8 @@ def list_activities(
         avg_pace_seconds_per_km, avg_heart_rate, plan_label (str | None, e.g.
         "処方どおり"), flag_labels (list[str], the adverse signals),
         story_lead (str | None, the first sentence of the coach review) and
-        what the run was: session_type, purpose, race_name (see
-        ``attach_run_kinds``, #1845).
+        what the run was: session_type, purpose, race_name and a race's
+        official_* result (see ``attach_run_kinds``, #1845, #1852).
         ``plan_label`` / ``flag_labels`` are only filled in for the newest
         ``RECENT_REPORT_ROWS`` activities (#1254).
     """

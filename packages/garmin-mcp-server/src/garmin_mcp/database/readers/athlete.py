@@ -77,7 +77,9 @@ class AthleteReader(BaseDBReader):
 
             goal_rows = conn.execute(
                 "SELECT goal_id, race_name, race_date, priority, goal_type, "
-                "distance_km, target_time_seconds, status, notes "
+                "distance_km, target_time_seconds, status, notes, "
+                "official_net_seconds, official_gross_seconds, "
+                "official_announced_seconds, official_status "
                 "FROM athlete_goals WHERE user_id = ? ORDER BY goal_id",
                 [user_id],
             ).fetchall()

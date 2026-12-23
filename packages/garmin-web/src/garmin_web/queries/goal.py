@@ -30,12 +30,17 @@ _SELECT_GOALS = """
         distance_km,
         target_time_seconds,
         status,
-        notes
+        notes,
+        official_net_seconds,
+        official_gross_seconds,
+        official_announced_seconds,
+        official_status
     FROM athlete_goals
     WHERE user_id = ?
     ORDER BY goal_id
 """
 
+# The watch's time of a race; the organiser's is in the goal itself (#1852).
 # The run on race day whose distance is closest to the race's, within 5 %: a
 # warm-up jog recorded the same day must not be read as the result.
 _SELECT_RACE_RESULT = """

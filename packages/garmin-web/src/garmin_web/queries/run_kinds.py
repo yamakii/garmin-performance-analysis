@@ -19,8 +19,15 @@ from garmin_mcp.analysis.run_purpose import resolve_purpose
 # a race day is a run of its own. The same 5% as the goal page's result.
 _RACE_TOLERANCE = 0.05
 
-_SELECT_RACES = """
-    SELECT race_date, race_name, distance_km
+_OFFICIAL_TIME = (
+    "official_net_seconds",
+    "official_gross_seconds",
+    "official_announced_seconds",
+    "official_status",
+)
+
+_SELECT_RACES = f"""
+    SELECT race_date, race_name, distance_km, {", ".join(_OFFICIAL_TIME)}
     FROM athlete_goals
     WHERE user_id = ? AND race_date IS NOT NULL AND distance_km IS NOT NULL
 """
@@ -121,6 +128,9 @@ def attach_run_kinds(
 ) -> None:
     """Add ``session_type``, ``purpose`` and ``race_name`` to each activity.
 
+    A race also gets the organiser's result (``official_*``, #1852), beside the
+    watch's ``total_time_seconds``; every other run has None there.
+
     ``session_type`` / ``purpose`` use the plan's vocabulary; ``session_type``
     is None when nothing says what the run was. ``activities`` must hold every
     run of each day it touches, which a list bounded by dates does.
@@ -149,9 +159,11 @@ def attach_run_kinds(
     for run in activities:
         day = run["activity_date"]
         run.update(session_type=None, purpose=None, race_name=None)
+        run.update(dict.fromkeys(_OFFICIAL_TIME))
         race = _registered_race(races, day, run["total_distance_km"])
         if race is not None:
             run.update(session_type="race", purpose="race", race_name=race["race_name"])
+            run.update({key: race[key] for key in _OFFICIAL_TIME})
             continue
         asked = _answered(prescriptions[day], run["activity_id"], day_runs[day])
         if asked is not None:

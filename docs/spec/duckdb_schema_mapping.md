@@ -775,9 +775,13 @@ Rows of the five section types written before the run note — `split`, `phase`,
 | notes | VARCHAR |
 | created_at | TIMESTAMP |
 | updated_at | TIMESTAMP |
+| official_net_seconds | INTEGER |
+| official_gross_seconds | INTEGER |
+| official_announced_seconds | INTEGER |
+| official_status | VARCHAR |
 <!-- END GENERATED: schema:athlete_goals -->
 
-**Units & notes**: `priority` is A/B/C; `distance_km` (km); `target_time_seconds` (s); `notes` is free-form.
+**Units & notes**: `priority` is A/B/C; `distance_km` (km); `target_time_seconds` (s); `notes` is free-form. The `official_*` columns are the organiser's result (migration `add_goal_official_time`, version 42, issue #1852): `official_net_seconds` / `official_gross_seconds` (s), `official_announced_seconds` (s) for the one time a small meet publishes without saying which it is, and `official_status` (`provisional` / `final`). The watch's time stays in `activities.total_time_seconds`. A save that omits an `official_*` key keeps the stored value of the race on the same date; `null` clears it.
 
 ---
 

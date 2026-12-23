@@ -24,7 +24,9 @@ def conn() -> Iterator[duckdb.DuckDBPyConnection]:
         """)
     connection.execute("""
         CREATE TABLE athlete_goals (
-            user_id VARCHAR, race_name VARCHAR, race_date DATE, distance_km DOUBLE
+            user_id VARCHAR, race_name VARCHAR, race_date DATE, distance_km DOUBLE,
+            official_net_seconds INTEGER, official_gross_seconds INTEGER,
+            official_announced_seconds INTEGER, official_status VARCHAR
         )
         """)
     connection.execute(
@@ -76,7 +78,8 @@ def test_list_names_a_run_after_the_prescription_it_answered(conn) -> None:
 @pytest.mark.unit
 def test_list_names_a_registered_race(conn) -> None:
     conn.execute(
-        "INSERT INTO athlete_goals VALUES ('default', '見本ハーフ', ?, 21.0975)",
+        "INSERT INTO athlete_goals (user_id, race_name, race_date, distance_km)"
+        " VALUES ('default', '見本ハーフ', ?, 21.0975)",
         [DAY],
     )
     # The day's prescription loses to the race itself.

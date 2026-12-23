@@ -380,9 +380,22 @@ describe("ActivityDetail race day", () => {
           target_time_seconds: 7200,
           status: "completed",
           notes: null,
+          official_net_seconds: 6990,
+          official_gross_seconds: 7020,
+          official_status: "provisional",
         },
       ],
       activities: [
+        {
+          activity_id: 78,
+          activity_date: "2025-03-02",
+          activity_name: "ラン",
+          total_distance_km: 21.1,
+          total_time_seconds: 7400,
+          race_name: "前のハーフ",
+          official_net_seconds: 7360,
+          official_status: "final",
+        },
         {
           activity_id: 77,
           activity_date: "2024-10-13",
@@ -398,8 +411,9 @@ describe("ActivityDetail race day", () => {
     expect(
       screen.getByRole("heading", { level: 1, name: "川沿いハーフ" }),
     ).toBeInTheDocument();
-    expect(document.body.textContent).toContain(
-      "1:56:40 · 目標 2:00:00 より 3分20秒 速い",
+    // The net time leads; the other two are for this page only (#1852).
+    expect(screen.getByRole("region", { name: "ゴールタイム" })).toHaveTextContent(
+      "1:56:30 速報目標 2:00:00 より 3分30秒 速いグロス 1:57:00 · 時計 1:56:40",
     );
     expect(document.body.textContent).not.toContain("処方どおり");
     expect(
@@ -408,7 +422,11 @@ describe("ActivityDetail race day", () => {
     const earlier = await screen.findByRole("region", {
       name: "同じ距離のこれまで",
     });
-    expect(earlier).toHaveTextContent("今回が5分00秒 速い");
+    // Net with net; a run without a net time is compared by the watch.
+    expect(earlier).toHaveTextContent(
+      "2025/03/02前のハーフ2:02:40今回が6分10秒 速い" +
+        "2024/10/132:01:40 時計今回が5分00秒 速い（時計どうし）",
+    );
     expect(
       screen.getByRole("link", { name: "2024/10/13" }),
     ).toHaveAttribute("href", "/activities/77");
