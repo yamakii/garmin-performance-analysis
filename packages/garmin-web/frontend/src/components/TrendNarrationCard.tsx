@@ -66,10 +66,8 @@ export default function TrendNarrationCard({
     ? versions[Math.min(selectedIndex, versions.length - 1)]
     : narrationQuery.data;
 
-  // Still fetching: render nothing. Holding the space made sense when this
-  // card carried the write-up's opening paragraph, but the lead moved to the
-  // page (`Performance.tsx` reads it from the narration itself), so all that
-  // is left here is a disclosure — and a "——" skeleton for it was landing
+  // Still fetching: render nothing. The card is one closed disclosure, and a
+  // "——" skeleton for it was landing
   // between the verdict line and the vitals row, in the middle of the two
   // things the page is read for (#1193).
   if (narrationQuery.isPending) {

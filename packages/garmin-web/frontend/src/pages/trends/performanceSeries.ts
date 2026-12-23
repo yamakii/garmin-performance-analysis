@@ -125,16 +125,16 @@ export function vdotSteps(
   return steps;
 }
 
-/**
- * The latest value's change against the one in force `days` before it, or null
- * when the curve does not reach back that far.
- */
 /** A reading then and now. */
 export interface Change {
   from: number;
   to: number;
 }
 
+/**
+ * The latest value and the one in force `days` before it, or null when the
+ * curve does not reach back that far.
+ */
 export function vdotChange(
   curve: ObjectiveFitnessCurvePoint[],
   days: number,
@@ -181,9 +181,9 @@ export function paceMonthsBefore(
 }
 
 /**
- * How much faster the last `days` days were than the `days` before them, in
- * percent of speed. Medians of at least three runs each, else null: two single
- * runs differ by more than a month of training does.
+ * The pace of the `days` days before the last `days`, and of the last ones.
+ * Medians of at least three runs each, else null: two single runs differ by
+ * more than a month of training does.
  */
 export function easyPaceChange(
   points: EasyPacePoint[],

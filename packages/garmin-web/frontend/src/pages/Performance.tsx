@@ -22,7 +22,11 @@ import { usePageTitle } from "../hooks/usePageTitle";
 import type { DurabilityActivity } from "../types";
 import { formatPaceValue, toIsoDate } from "../utils/format";
 import { formatSigned } from "../utils/formatNumber";
-import { EASY_PACE_MOVE_PCT, performanceVerdict } from "../utils/verdict";
+import {
+  EASY_PACE_MOVE_PCT,
+  VDOT_MOVE,
+  performanceVerdict,
+} from "../utils/verdict";
 import DurabilityBlock, {
   FADE_LINE_PCT,
   isReference,
@@ -90,8 +94,8 @@ function changeSentence(vdot: Change | null, pace: Change | null): string {
   if (vdot != null) {
     const [from, to] = [vdot.from.toFixed(1), vdot.to.toFixed(1)];
     parts.push(
-      from === to
-        ? `実走からのVDOTは ${to} のままです。`
+      Math.abs(vdot.to - vdot.from) <= VDOT_MOVE
+        ? `実走からのVDOTは ${to} でほぼ同じです。`
         : `実走からのVDOTは ${from} から ${to} になりました。`,
     );
   }

@@ -2,6 +2,7 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "../test/utils";
 import { makeMonthPlan } from "../test/planFixture";
+import { toIsoDate } from "../utils/format";
 import Goal from "./Goal";
 
 // echarts needs a real canvas; jsdom has none, so the prediction chart's
@@ -364,6 +365,39 @@ describe("Goal", () => {
     expect(
       screen.getByRole("link", { name: /計画ページ/ }),
     ).toHaveAttribute("href", "/plan");
+  });
+
+  it("test_goal_phase_is_left_out_between_blocks", async () => {
+    // The block of this month is over and the next one is not written yet.
+    const today = toIsoDate(new Date());
+    const yesterday = toIsoDate(new Date(Date.now() - 86_400_000));
+    stubFetch({
+      profile: {
+        current_focus: "回復を優先。次の期はこれから決める。",
+        focus_notes: null,
+        updated_at: null,
+      },
+      goals: [],
+      retrospectives: [],
+    }, undefined, undefined, {
+      ...makeMonthPlan(),
+      month: today.slice(0, 7),
+      blocks: [
+        {
+          ...makeMonthPlan().blocks[0],
+          phase: "taper",
+          start_date: `${today.slice(0, 7)}-01`,
+          end_date: yesterday,
+        },
+      ],
+    });
+
+    renderGoal();
+
+    expect(await screen.findByText("回復を優先。")).toBeInTheDocument();
+    // Let the plan arrive before asserting that it adds nothing.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.queryByText(/^テーパー期/)).not.toBeInTheDocument();
   });
 
   it("test_goal_other_races_rows", async () => {

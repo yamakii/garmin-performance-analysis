@@ -355,11 +355,16 @@ function RaceColumn({
  */
 function PhaseFocus({ text }: { text: string }): JSX.Element {
   const { lead, body } = splitLead(text);
-  // Which phase it is, in the plan page's words; left out when it cannot say.
+  // Which phase it is, in the plan page's words. Only a block that holds today
+  // counts: the month's summary falls back to any block of the month.
   const plan = useMonthPlan().data;
-  const summary = Array.isArray(plan?.weeks)
-    ? monthSummary(plan, toIsoDate(new Date()))
-    : null;
+  const today = toIsoDate(new Date());
+  const inBlock = plan?.blocks?.some(
+    ({ start_date: start, end_date: end }) =>
+      start != null && end != null && start <= today && today <= end,
+  );
+  const summary =
+    inBlock && Array.isArray(plan?.weeks) ? monthSummary(plan, today) : null;
   return (
     <div className="flex flex-col gap-1">
       {summary?.phase != null && (
