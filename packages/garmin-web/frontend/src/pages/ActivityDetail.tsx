@@ -316,7 +316,8 @@ export default function ActivityDetail() {
   // Both decorate the page; a failure leaves the line or the tint out.
   const similarQuery = useSimilarRun(id);
   const splitAnomaliesQuery = useSplitAnomalies(id);
-  // A race is recognised by the goals; until they land the run reads as a run.
+  // A race is recognised by the goals. The page waits for them, so that its
+  // title does not change under the reader; without them a run is a run.
   const goalQuery = useGoal();
 
   // One response shape for the chart: both queries sample the same rows.
@@ -631,7 +632,7 @@ export default function ActivityDetail() {
       {/* A race is read by its own goal; how it sat against the plan's bands and
           against ordinary runs is there for whoever asks (#1840). */}
       {race != null ? (
-        <Disclosure title="計画との照合・いつもと比べて">
+        report != null && <Disclosure title="計画との照合・いつもと比べて">
           <div className="flex flex-col gap-8">
             {planCheck}
             {normalRange}

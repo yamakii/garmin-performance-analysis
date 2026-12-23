@@ -60,6 +60,12 @@ describe("raceDay", () => {
     expect(raceLegs([], 5)).toEqual([]);
   });
 
+  it("draws no leg without a lap in it", () => {
+    const laps = Array.from({ length: 9 }, (_, i) => lap(i + 1, 1, 330, 150));
+    const legs = raceLegs([...laps, lap(10, 0.35, 330, 150), lap(11, 1.2, 330, 150)], 10);
+    expect(legs.map((leg) => leg.name)).toEqual(["はじめの5km", "次の5km"]);
+  });
+
   it("test_earlier_runs_of_the_distance_latest_first", () => {
     const earlier = earlierAtDistance(
       [

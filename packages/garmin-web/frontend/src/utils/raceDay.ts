@@ -94,7 +94,8 @@ export function raceLegs(splits: SplitRow[], raceKm: number): RaceLeg[] {
     }
     start += lap.km;
   }
-  return groups.map((group, index) => ({
+  // A long last lap can leave the tail without one of its own.
+  return groups.filter((group) => group.km > 0).map((group, index) => ({
     name:
       index === count
         ? `最後の${(Math.round(group.km * 10) / 10).toFixed(1)}km`
