@@ -405,6 +405,10 @@ export interface SceneBand {
  * one (#1269).
  */
 function stepName(flow: RunFlowData, moment: RunMoment): string | null {
+  // The set of reps carries its first rep's step id, but it is not that rep.
+  if (moment.kind === "work_set") {
+    return KIND_LABELS.work_set;
+  }
   if (moment.unit === "step") {
     const step = flow.steps.find((entry) => entry.id === moment.step_id);
     return step?.short_ja ?? (moment.label_ja || null);

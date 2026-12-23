@@ -5,9 +5,9 @@ import Layout from "./Layout";
 
 const NAV_LINKS = [
   "ホーム",
-  "アクティビティ",
-  "コンディション",
-  "パフォーマンス",
+  "ラン",
+  "体調",
+  "走力",
   "目標",
   "計画",
 ];
@@ -28,7 +28,7 @@ describe("Layout", () => {
 
     const nav = screen.getByRole("navigation", { name: "メインナビゲーション" });
     // Exactly the six IA destinations (#892): the split of トレンド into
-    // コンディション / パフォーマンス leaves no トレンド link behind.
+    // 体調 / 走力 leaves no トレンド link behind.
     expect(within(nav).getAllByRole("link")).toHaveLength(NAV_LINKS.length);
     for (const name of NAV_LINKS) {
       expect(within(nav).getByRole("link", { name })).toBeInTheDocument();
@@ -52,22 +52,22 @@ describe("Layout", () => {
     );
   });
 
-  it("marks コンディション active on the /condition route", () => {
+  it("marks 体調 active on the /condition route", () => {
     renderLayout("/condition");
 
-    expect(screen.getByRole("link", { name: "コンディション" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "体調" })).toHaveAttribute(
       "aria-current",
       "page",
     );
     expect(
-      screen.getByRole("link", { name: "パフォーマンス" }),
+      screen.getByRole("link", { name: "走力" }),
     ).not.toHaveAttribute("aria-current");
   });
 
-  it("marks アクティビティ active on the /activities route", () => {
+  it("marks ラン active on the /activities route", () => {
     renderLayout("/activities");
 
-    expect(screen.getByRole("link", { name: "アクティビティ" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "ラン" })).toHaveAttribute(
       "aria-current",
       "page",
     );
@@ -76,14 +76,15 @@ describe("Layout", () => {
     );
   });
 
-  it("test_layout_header_date_and_wrap_nav", () => {
+  it("test_nav_uses_short_names_on_one_row", () => {
     renderLayout();
 
-    // The nav wraps at narrow widths instead of scrolling sideways (#1116).
+    // Six short names fit one row at phone width, so it neither wraps nor
+    // scrolls sideways (#1835).
     const nav = screen.getByRole("navigation", {
       name: "メインナビゲーション",
     });
-    expect(nav).toHaveClass("flex-wrap");
+    expect(nav).not.toHaveClass("flex-wrap");
     expect(nav).not.toHaveClass("overflow-x-auto");
 
     // The active link is the underlined bold one; the others stay muted.

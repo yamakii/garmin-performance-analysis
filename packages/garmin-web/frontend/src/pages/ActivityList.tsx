@@ -104,7 +104,7 @@ export function filterByName(
 }
 
 export default function ActivityList() {
-  usePageTitle("アクティビティ一覧");
+  usePageTitle("ラン一覧");
   // The filter state lives in the URL so it survives a reload, a back
   // navigation and a bookmark — nothing is mirrored in component state.
   const [searchParams, setSearchParams] = useSearchParams();
@@ -146,7 +146,7 @@ export default function ActivityList() {
   return (
     <div>
       <div className="mb-6">
-        <SectionHeading title="アクティビティ一覧" />
+        <SectionHeading title="ラン一覧" />
       </div>
 
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
@@ -163,8 +163,8 @@ export default function ActivityList() {
         <input
           type="search"
           value={search}
-          aria-label="アクティビティ名で検索"
-          placeholder="アクティビティ名で検索"
+          aria-label="ランの名前で検索"
+          placeholder="ランの名前で検索"
           // Typing replaces the entry instead of pushing one per keystroke,
           // so "back" does not walk character by character.
           onChange={(event) =>
@@ -183,8 +183,8 @@ export default function ActivityList() {
           <EmptyState
             message={
               isFiltered
-                ? "条件に一致するアクティビティがありません"
-                : "アクティビティがありません"
+                ? "条件に一致するランがありません"
+                : "ランがありません"
             }
             hint={
               isFiltered ? (

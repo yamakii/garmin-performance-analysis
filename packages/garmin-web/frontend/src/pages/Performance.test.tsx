@@ -1,6 +1,11 @@
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "../test/utils";
+import {
+  HARD_TIME_COLOR,
+  METRIC_COLORS,
+  THRESHOLD_LINE,
+} from "../components/chartTheme";
 import Performance from "./Performance";
 
 // EChart is replaced by a collector: the page's contract is which window each
@@ -9,6 +14,7 @@ const charts = vi.hoisted(() => new Map<string, ChartOption>());
 
 interface ChartOption {
   xAxis: { type: string; min?: number; max?: number; data?: string[] };
+  series?: { name?: string; itemStyle?: { color?: string } }[];
 }
 
 vi.mock("../components/EChart", () => ({
@@ -219,6 +225,24 @@ describe("Performance", () => {
       );
       expect(container.querySelector(`#${id}`)).not.toBeNull();
     }
+  });
+
+  it("test_hard_time_is_not_a_warning_colour", async () => {
+    stubFetch();
+    renderPerformance();
+    await screen.findByRole("img", {
+      name: "走行時間と低い強度の割合のグラフ",
+    });
+
+    // Hard running is a share of the month, not a fault (#1835).
+    const hard = charts
+      .get("走行時間と低い強度の割合のグラフ")
+      ?.series?.find((series) => series.name === "Z3以上");
+    expect(hard?.itemStyle?.color).toBe(HARD_TIME_COLOR);
+    expect([
+      METRIC_COLORS.heart_rate,
+      ...Object.values(THRESHOLD_LINE),
+    ]).not.toContain(HARD_TIME_COLOR);
   });
 
   it("test_period_switch_moves_every_chart", async () => {

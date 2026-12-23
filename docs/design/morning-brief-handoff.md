@@ -124,7 +124,7 @@ QueryBoundary によるカード単位の失敗、URL に持つフィルタ)は�
 
 | 既存 | 変更 |
 |---|---|
-| `components/Layout.tsx` | 2段ヘッダー。1段目: ブランド(`text-[15px] font-bold`)+ 右端に日付 `font-mono text-xs text-ink-muted` (`YYYY-MM-DD DDD`)。2段目: nav 6 リンク `gap-5 text-sm`、active は `font-bold text-ink border-b-2 border-ink -mb-px`、非 active は `text-ink-muted`。`flex-wrap` で折り返し(横スクロール禁止)。ヘッダー全体 `border-b border-hairline`、sticky・shadow なし。`<main>` は `max-w-[880px] mx-auto px-6 pt-10 pb-24 flex flex-col gap-12`。skip link は維持。 |
+| `components/Layout.tsx` | 2段ヘッダー。1段目: ブランド(`text-[15px] font-bold`)+ 右端に日付 `font-mono text-xs text-ink-muted` (`YYYY-MM-DD DDD`)。2段目: nav 6 リンク `gap-5 text-sm`、active は `font-bold text-ink border-b-2 border-ink -mb-px`、非 active は `text-ink-muted`。名前は幅 390 で 1 段に収まる長さにし、折り返しも横スクロールもしない（#1835）。ヘッダー全体 `border-b border-hairline`、sticky・shadow なし。`<main>` は `max-w-[880px] mx-auto px-6 pt-10 pb-24 flex flex-col gap-12`。skip link は維持。 |
 | `components/Card.ts` `CARD_CLASS` | `"border-t border-hairline pt-4"` に変更(白カード廃止)。`Card.test.ts` の禁止文字列も更新し、`rounded-xl`, `shadow-sm`, `bg-gradient-to-br` を新たに禁止。 |
 | `components/SectionHeading.tsx` | eyebrow(英語アイブロウ)を削除。`as="h2"` は `text-lg font-bold`。新 prop `note?: string` を右に `font-mono text-xs text-ink-muted` で。 |
 | `components/StatusBadge.tsx` | 丸ピル廃止。`font-mono text-[11px] font-medium tracking-[0.04em] px-1.5 py-[3px] rounded-sm border`。tone: `good` → `border-hairline text-ink-soft`(無塗り)、`info` → 同じ、`warn` → `bg-warn-tint border-warn-line text-status-warn`、`bad` → `bg-bad-tint border-bad-line text-status-bad`。新 tone `today` → `bg-accent text-paper border-accent`。 |
@@ -159,8 +159,8 @@ Layout: `flex flex-col gap-12`。
 1. **VerdictLine** — verdict = `RECOMMENDATION_LABELS[recommendation]` + 「。」、rest = 当日処方から
    `今日は{purposeLabel} {target_km}km、心拍 {hr_high} 以下。`(処方なし → `今日の処方はありません。`)。
    tone: rest → bad, easy → warn, それ以外 neutral。lead = `reasons[0]`、基準外メトリクスがあれば
-   `<span class="text-status-warn font-bold">` で強調。actions: 主ボタン「今日のメニュー詳細」(`px-4 py-2.5 bg-ink text-paper text-sm font-bold rounded-sm`、`/plan` へ)と mono リンク「判定の根拠 → コンディション」(`/condition`)。
-2. **VitalsRow** 4 セル: HRV 夜間(`latest_ms` ms、note `基準内 · {lo}–{hi}` / 基準外は warn `+{delta} · 上振れ {days}日目`)、安静時心拍(`median_7d`)、睡眠 / 準備度(`74 / 68` を `/` mono 13 muted 区切り、note 睡眠時間)、負荷 ACWR(note `{status label} · 週 {load_km}km`)。各セルは `/condition#recovery` 等へリンク。**Hero のチップと SnapshotTiles は削除**(重複排除)。
+   `<span class="text-status-warn font-bold">` で強調。actions: 主ボタン「今日のメニュー詳細」(`px-4 py-2.5 bg-ink text-paper text-sm font-bold rounded-sm`、`/plan` へ)と mono リンク「判定の根拠 → 体調」(`/condition`)。
+2. **VitalsRow** 4 セル: HRV 夜間(`latest_ms` ms、note `基準内 · {lo}–{hi}` / 基準外は warn `+{delta} · 上振れ {days}日目`)、安静時心拍(`median_7d`)、睡眠 / 準備度(`74 / 68` を `/` mono 13 muted 区切り、note 睡眠時間)、負荷 ACWR(note `{status label} · 直近7日 {acute_load_7d}km`)。各セルは `/condition#recovery` 等へリンク。**Hero のチップと SnapshotTiles は削除**(重複排除)。
 3. **今週** — 見出し `今週` + mono note `MM/DD – MM/DD · {phase} {n}/{total}週 · 走った {km}km`（計画 km は時間で処方した日が 0km になるので出さない）、右に「月間計画 →」。
    **WeekStrip**: Plan と同じ部品で描く。`md` 未満は **WeekList**（見出しなし、1 日 1 行）、`md` 以上は曜日の行と **DayCell** 7 つ。横スクロールなし。隣の月の日も薄くしない。
    休養と代替に注意色は使わない（どちらも問題ではないため）。
@@ -173,7 +173,7 @@ Layout: `flex flex-col gap-12`。
 1. ヘッダ: 「← 一覧へ」と右端に VersionSelect / 13px muted `YYYY年M月D日（曜） HH:MM · {場所}` / `<h1 text-[26px] md:text-[32px]>` = `{目的} {距離}km`（レースと目的不明のランは元の名前）/ VerdictLine（計画どおりか、注意点。処方も注意も無いランでは出さない）/ **KPI** 距離・時間・平均ペース・平均心拍（mono 30、心拍に `上限 {bpm} · 超過 {m:ss}`）/ 距離の近い前回のランとの比較を 1 文（`/similar-run`。心拍 ±2bpm、ペース 3 秒未満は「ほぼ同じ」、気温は 3℃ 以上の差だけ）。
 2. コーチの総評: 本文と「持ち越す 1 点」だけを開き、良かった点・伸ばせる点・確認したいことは、件数を書いた Disclosure に入れる。総評が無いランは、見出しなしの 1 行だけ。
 3. ランの流れ: 図は 1 枚。横軸は距離（レップのある日は経過時間）。指標ごとに段を分け、太線が 1km（区間）ごとの値、細線（opacity .35）が実測、いちばん下に高低。段の名前と `点線は上限 {bpm}` は段の上の専用の行に置く（図の中に文字を重ねない）。上限は ink の点線。既定はペースと心拍で、ほかの指標はトグルで段を足す。スマホのトグルはペース・心拍・「その他の指標」。場面の帯と番号は、区間が 2 つ以上あるランだけ。場面の一覧は、参考（neutral）の札を出さない。文も札も 1 つも無いときは一覧にせず、番号のあるランだけ凡例 1 行にする。ペースの段の目盛りは、2:00/km より速い実測と 15:00/km より遅い実測（GPS の飛びと立ち止まり）を除いて決める。
-   その下に **1kmごとの記録**: km / ペース + 棒 / 心拍 / 上り の 4 列で全行。横スクロールなし、9 行以上は `md` で 2 列に割る。フォーム異常の行は `bg-warn-tint` と凡例 1 行。区間が 2 つ以上なら区間の表を出し、ラップは Disclosure。
+   その下に **1kmごとの記録**: km / ペース / 心拍 / 上り の 4 列で全行（数字だけ。ペースの形は上の図が描く）。横スクロールなし、9 行以上は `md` で 2 列に割る。フォーム異常の行は `bg-warn-tint` と凡例 1 行。区間が 2 つ以上なら区間の表を出し、ラップは Disclosure。
 4. 計画との照合: 計画どおりの項目は実績と目標の短い一覧、ずれた項目だけを 項目 / 目標 / 実績 / 状態 の表にする。見出しの右に `N項目すべて計画どおり`。判定に使えた割合は 95% を切ったときだけ。処方の無いランは `継続`（`最後まで大きな崩れなし` / `{km} km から崩れ`）を出し、「達成」とは書かない。
 5. `lg` で 2 列。左: いつもと比べて（範囲を外れた項目だけ図にし、残りは名前。図と数値は Disclosure。1 つも比べられないときは名前を並べず 1 文）。右: コースと条件（条件 1 行、Leaflet 高 280、タイル grayscale、トラック ink 2px）。
 6. 次のセッション（計画に名前があるときだけ）、フェーズ別の平均と旧形式の分析の Disclosure。
@@ -191,7 +191,7 @@ Layout: `flex flex-col gap-12`。
 
 ### 4. Condition `/condition` — #1768 で作り直し（元のモックから変更）
 
-1. VerdictLine: 変更なし（回復の状態 + 基準外の項目と注意点の件数、lead は `reasons[0]`）。
+1. VerdictLine: 回復の状態 + 基準外の項目、lead は `reasons[0]`。フォームの注意点の件数は書かない（調べるのに時間がかかり、後から見出しが伸びる。#1835）。
 2. VitalsRow 4（HRV / RHR / 睡眠・準備度・Body Battery / ACWR）。id `today`。準備度が基準外の朝は、そのセルに基準を出す（下のグラフには無いため）。
 3. `id="recovery"` 回復の推移: 1 文（今朝の状態と、期間中に基準の外だった日数）→ 凡例 → 安静時心拍と HRV の 2 枚（高 160）。1 日の値は点、7 日平均は ink の線（7 日のうち 4 回以上測れた日だけ）、基準は帯。悪い側に外れた点だけ注意色。「個人基準との差」はここにまとめた。
 4. `id="training-load"` 訓練の負荷: 1 文 → 週の距離の棒と ACWR の線を上下の段に分ける（2 軸で重ねない）。途中の週の棒だけ accent。ACWR は 0.8〜1.3 の帯と 1.5 の点線。

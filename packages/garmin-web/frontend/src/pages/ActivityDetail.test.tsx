@@ -887,17 +887,6 @@ function splitRow(
   };
 }
 
-/** The bar beside a pace, or null when the row has none. */
-function barOf(cell: HTMLElement): HTMLElement | null {
-  return cell.querySelector<HTMLElement>('[data-part="pace-bar"] > span');
-}
-
-function barWidth(cell: HTMLElement): number {
-  const bar = barOf(cell);
-  expect(bar).not.toBeNull();
-  return Number.parseFloat((bar as HTMLElement).style.width);
-}
-
 async function renderSplits(
   splits: ReturnType<typeof splitRow>[],
   sections: SectionsResponse = {},
@@ -923,7 +912,7 @@ async function renderSplits(
     .flatMap((table) => within(table).getAllByRole("row").slice(1));
 }
 
-describe("ActivityDetail splits table bars", () => {
+describe("ActivityDetail splits table", () => {
   it("test_km_table_fits_a_phone_and_scopes_its_headers", async () => {
     const rows = await renderSplits([splitRow(1, 390, 138), splitRow(2, 360, 142)]);
 
@@ -964,27 +953,17 @@ describe("ActivityDetail splits table bars", () => {
     ).toBeInTheDocument();
   });
 
-  it("test_split_table_inline_bars", async () => {
-    // 5:30 (fastest) .. 6:30 (slowest): the faster, the longer.
-    const rows = await renderSplits([
-      splitRow(1, 390, 138),
-      splitRow(2, 360, 142),
-      splitRow(3, 345, 146),
-      splitRow(4, 330, 150),
-      splitRow(5, 375, 144),
-    ]);
-    const widths = rows.map((row) =>
-      barWidth(within(row).getAllByRole("cell")[1]),
-    );
-    expect(Math.max(...widths)).toBe(widths[3]);
-    expect(Math.min(...widths)).toBe(widths[0]);
+  it("test_km_table_draws_no_bars", async () => {
+    // The bars ran from the slowest to the fastest kilometre, so a few seconds
+    // read as several times the length; the chart above draws the shape (#1835).
+    await renderSplits([splitRow(1, 390, 138), splitRow(2, 380, 142)]);
+    expect(document.querySelector('[data-part="pace-bar"]')).toBeNull();
   });
 
-  it("test_split_table_fragment_no_bar", async () => {
+  it("test_split_table_lists_a_fragment_without_a_report", async () => {
     // A 10 m manual-lap fragment at an artifact pace (4:04/km) is mixed into
     // the same 5:30-6:30 field as above. Without a report to say which splits
-    // were drawn (an old or failed report), every row is listed — and the
-    // fragment still draws no bar.
+    // were drawn (an old or failed report), every row is listed.
     const rows = await renderSplits(
       [
         splitRow(1, 390, 138),
@@ -1001,19 +980,9 @@ describe("ActivityDetail splits table bars", () => {
     );
     expect(rows).toHaveLength(6);
 
-    // The fragment row shows its numbers but draws no bar at all.
     const fragmentCells = within(rows[5]).getAllByRole("cell");
     expect(fragmentCells[0]).toHaveTextContent("0.01");
     expect(fragmentCells[1]).toHaveTextContent("4:04");
-    expect(barOf(fragmentCells[1])).toBeNull();
-
-    // The fragment is excluded from the normalization, so the real rows are
-    // still spread over 330-390 s/km (12% floor .. 100%) rather than being
-    // squashed toward the artifact's 244 s/km.
-    const widths = rows
-      .slice(0, 5)
-      .map((row) => barWidth(within(row).getAllByRole("cell")[1]));
-    expect(widths).toEqual([12, 56, 78, 100, 34]);
   });
 });
 

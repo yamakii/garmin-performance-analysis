@@ -72,6 +72,47 @@ export function monthDay(iso: string): string {
   return match != null ? `${match[1]}/${match[2]}` : iso;
 }
 
+/** Days in a row become one span: "09/17〜09/20", "09/20・09/22". */
+function daySpans(dates: string[]): string {
+  const spans: string[][] = [];
+  for (const date of [...dates].sort()) {
+    const last = spans[spans.length - 1]?.at(-1);
+    if (last != null && Date.parse(date) - Date.parse(last) === 86_400_000) {
+      spans[spans.length - 1].push(date);
+    } else {
+      spans.push([date]);
+    }
+  }
+  return spans
+    .map((span) =>
+      span.length > 1
+        ? `${monthDay(span[0])}〜${monthDay(span[span.length - 1])}`
+        : monthDay(span[0]),
+    )
+    .join("・");
+}
+
+/**
+ * "棒の無い日: 09/20〜09/21 記録なし、09/22 同期待ち", or null when every day
+ * has its bar.
+ */
+export function missingDaysText(
+  excluded: { date: string; reason: string }[],
+): string | null {
+  if (excluded.length === 0) {
+    return null;
+  }
+  const byReason = new Map<string, string[]>();
+  for (const { date, reason } of excluded) {
+    const label = reasonLabel(reason);
+    byReason.set(label, [...(byReason.get(label) ?? []), date]);
+  }
+  const groups = [...byReason].map(
+    ([label, dates]) => `${daySpans(dates)} ${label}`,
+  );
+  return `棒の無い日: ${groups.join("、")}`;
+}
+
 /** "目標帯 -150〜+150（維持）", or "目標帯なし" when the block sets none. */
 export function bandNote(data: EnergyBalance): string {
   const { band_kcal: band, weight_mode: mode, crosses_block_boundary } =

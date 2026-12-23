@@ -161,8 +161,6 @@ function vitalsItems(
   const hrv = recovery?.hrv ?? null;
   const rhr = recovery?.rhr ?? null;
   const acwr = load?.current ?? null;
-  const weeks = load?.trend.weeks ?? [];
-  const lastWeek = weeks[weeks.length - 1] ?? null;
 
   const hrvLine = hrvNote(baseline?.hrv ?? null, hrv);
   const rhrBaseline = baseline?.rhr ?? null;
@@ -225,10 +223,8 @@ function vitalsItems(
           : "—",
       note:
         acwr != null
-          ? `${ACWR_LABELS[acwr.status]}${
-              lastWeek != null ? ` · 週 ${formatNumber(lastWeek.load_km, 1)}km` : ""
-            }`
-          : "週間負荷 —",
+          ? `${ACWR_LABELS[acwr.status]} · 直近7日 ${formatNumber(acwr.acute_load_7d, 1)}km`
+          : "直近7日 —",
       noteTone: acwr != null ? (ACWR_TONE[acwr.status] ?? "muted") : "muted",
       to: "/condition#training-load",
     },
@@ -331,7 +327,7 @@ export default function Dashboard() {
                     今日のメニュー詳細
                   </Link>
                   <Link to="/condition" className="font-mono text-[13px]">
-                    判定の根拠 → コンディション
+                    判定の根拠 → 体調
                   </Link>
                 </>
               }

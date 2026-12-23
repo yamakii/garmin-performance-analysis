@@ -817,6 +817,47 @@ describe("RunFlow scene bands", () => {
     expect(bandCaptions(narrow)[2]).toBe("③");
   });
 
+  it("test_rep_set_band_is_named_after_the_set", () => {
+    // The scene spans every rep, but its step id is the first one: the chart
+    // called the whole set "1本目" while the list said 本編 (#1835).
+    const segments = Array.from({ length: 5 }, (_, index) =>
+      segment(
+        index + 1,
+        [index, index + 1],
+        [index * 400, (index + 1) * 400],
+        { pace: 400, hr: 145 },
+        `s${index + 1}`,
+      ),
+    );
+    const steps = [
+      step("s1", ["ウォームアップ", "アップ"], [1, 1]),
+      step("s2", ["1本目", "1本目"], [2, 2]),
+      step("s3", ["レスト1", "R"], [3, 3]),
+      step("s4", ["2本目", "2本目"], [4, 4]),
+      step("s5", ["クールダウン", "ダウン"], [5, 5]),
+    ];
+    const flow = renderFlow(flowOf(segments, { steps }), [
+      moment("m1", "warmup", [1, 1], {
+        unit: "step",
+        step_id: "s1",
+        t_from_s: 0,
+        t_to_s: 400,
+        km_from: 0,
+        km_to: 1,
+      }),
+      moment("m2", "work_set", [2, 4], {
+        unit: "step",
+        step_id: "s2",
+        label_ja: "本編（1〜2本目）",
+        t_from_s: 400,
+        t_to_s: 1600,
+        km_from: 1,
+        km_to: 4,
+      }),
+    ]);
+    expect(bandCaptions(flow)[1]).toBe("② 本編");
+  });
+
   it("test_km_scene_covering_a_whole_step_is_captioned_with_the_step", () => {
     const segments = Array.from({ length: 10 }, (_, index) =>
       segment(

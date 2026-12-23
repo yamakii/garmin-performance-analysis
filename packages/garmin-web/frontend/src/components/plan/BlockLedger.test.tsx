@@ -62,15 +62,43 @@ describe("BlockLedger", () => {
   it("lists every block in order with phase, title and range", () => {
     render(<BlockLedger blocks={BLOCKS} todayIso="2026-12-22" />);
 
-    const items = within(
+    const items = screen.getAllByRole("listitem", { name: /期/ });
+    expect(items).toHaveLength(3);
+    expect(items[0]).toHaveTextContent("ビルド期");
+    expect(items[0]).toHaveTextContent("エンジン＋距離");
+    expect(items[0]).toHaveTextContent("12/21〜1/24");
+    expect(items[1]).toHaveTextContent("テーパー期");
+    // The block that is over comes last, behind its fold.
+    expect(items[2]).toHaveTextContent("レース期");
+  });
+
+  it("test_finished_blocks_fold_into_one_line", () => {
+    render(<BlockLedger blocks={BLOCKS} todayIso="2026-12-22" />);
+
+    // The plan opens on the block being run; what is over is one line (#1835).
+    const folded = screen.getByText("終わった期間 1つ").closest("details");
+    expect(folded).not.toHaveAttribute("open");
+    expect(
+      within(folded as HTMLElement).getAllByRole("listitem", { name: /期/ }),
+    ).toHaveLength(1);
+    const ahead = within(
       screen.getByRole("list", { name: "トレーニングブロック" }),
     ).getAllByRole("listitem", { name: /期/ });
-    expect(items).toHaveLength(3);
-    expect(items[0]).toHaveTextContent("レース期");
-    expect(items[1]).toHaveTextContent("ビルド期");
-    expect(items[1]).toHaveTextContent("エンジン＋距離");
-    expect(items[1]).toHaveTextContent("12/21〜1/24");
-    expect(items[2]).toHaveTextContent("テーパー期");
+    expect(ahead).toHaveLength(2);
+    expect(ahead[0]).toHaveTextContent("ビルド期");
+  });
+
+  it("leaves out the fold while nothing is over", () => {
+    render(<BlockLedger blocks={BLOCKS} todayIso="2026-12-01" />);
+    expect(screen.queryByText(/終わった期間/)).not.toBeInTheDocument();
+  });
+
+  it("shows only the fold once every block is over", () => {
+    render(<BlockLedger blocks={BLOCKS} todayIso="2027-03-01" />);
+    expect(screen.getByText("終わった期間 3つ")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("list", { name: "トレーニングブロック" }),
+    ).not.toBeInTheDocument();
   });
 
   it("expands the block covering today with purpose and ladder", () => {

@@ -93,7 +93,7 @@ function currentSearch(): URLSearchParams {
 }
 
 function searchBox(): HTMLInputElement {
-  return screen.getByLabelText("アクティビティ名で検索") as HTMLInputElement;
+  return screen.getByLabelText("ランの名前で検索") as HTMLInputElement;
 }
 
 function lastFetchUrl(fetchMock: ReturnType<typeof vi.fn>): string {
@@ -101,7 +101,7 @@ function lastFetchUrl(fetchMock: ReturnType<typeof vi.fn>): string {
 }
 
 describe("ActivityList", () => {
-  it("ActivityList still shows アクティビティ一覧 heading", async () => {
+  it("ActivityList shows the ラン一覧 heading", async () => {
     stubFetch(FIXTURE_ACTIVITIES);
 
     render(
@@ -113,7 +113,7 @@ describe("ActivityList", () => {
     expect(
       await screen.findByRole("heading", {
         level: 1,
-        name: "アクティビティ一覧",
+        name: "ラン一覧",
       }),
     ).toBeInTheDocument();
   });
@@ -408,7 +408,7 @@ describe("ActivityList filters (Issue #893)", () => {
 
     fireEvent.change(searchBox(), { target: { value: "存在しない名前" } });
 
-    await screen.findByText("条件に一致するアクティビティがありません");
+    await screen.findByText("条件に一致するランがありません");
     expect(screen.queryAllByRole("listitem")).toHaveLength(0);
 
     // The escape hatch clears every filter and brings the full list back.

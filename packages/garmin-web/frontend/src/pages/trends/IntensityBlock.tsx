@@ -6,8 +6,8 @@ import EChart from "../../components/EChart";
 import {
   AXIS_STYLE,
   BASE_CHART_OPTION,
+  HARD_TIME_COLOR,
   INK_COLOR,
-  METRIC_COLORS,
   PAST_BAR_COLOR,
   X_AXIS_STYLE,
   ZONE_COLORS,
@@ -23,7 +23,7 @@ import {
 } from "./performanceSeries";
 
 const EASY_COLOR = PAST_BAR_COLOR;
-const HARD_COLOR = METRIC_COLORS.heart_rate;
+const HARD_COLOR = HARD_TIME_COLOR;
 
 /** "Z1以下" for the first zone, which also holds the time below it. */
 function zoneName(zone: number): string {

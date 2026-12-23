@@ -152,7 +152,7 @@ function vitalsItems({
 }
 
 export default function Performance() {
-  usePageTitle("パフォーマンス");
+  usePageTitle("走力");
   const [period, setPeriod] = useState<Period>("year");
   const today = toIsoDate(new Date());
 

@@ -55,7 +55,7 @@ describe("recovery labels", () => {
       );
       rendered.unmount();
 
-      const condition = conditionVerdict(status, null, null);
+      const condition = conditionVerdict(status, null);
       expect(condition.verdict).toBe(
         `${RECOVERY_STATE_LABELS[recommendation]}。`,
       );

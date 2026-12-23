@@ -19,6 +19,9 @@ const REQUIRED_SERIES = "必要な傾き";
 /** 30 minutes, in seconds — the y-axis tick spacing (Issue #1167). */
 const HALF_HOUR_SECONDS = 1800;
 
+/** Right margin that holds the target's label, "4:00:00" in the mono face. */
+const TARGET_LABEL_WIDTH = 60;
+
 /** Rounds an axis extent down to the half-hour at or below it. */
 export function halfHourFloor(seconds: number): number {
   return Math.floor(seconds / HALF_HOUR_SECONDS) * HALF_HOUR_SECONDS;
@@ -66,9 +69,11 @@ export function buildPredictionChartOption(
       yAxis: target,
       lineStyle: { type: "dashed" as const, color: COMPARE_COLOR, width: 1 },
       label: {
-        formatter: `目標 ${formatTargetTime(target)}`,
-        position: "insideStartTop" as const,
-        color: COMPARE_COLOR,
+        // Past the end of the line, in the margin kept for it: anywhere inside
+        // the plot the prediction or the slope can cross the words (#1835).
+        formatter: `目標\n${formatTargetTime(target)}`,
+        position: "end" as const,
+        color: AXIS_LABEL_COLOR,
         fontSize: CHART_FONT_SIZE,
       },
     });
@@ -129,7 +134,7 @@ export function buildPredictionChartOption(
     // The prediction is the primary series; everything it is measured against
     // (target line, race marker, required slope) stays hairline.
     color: [INK_COLOR, COMPARE_COLOR],
-    grid: { ...CHART_GRID },
+    grid: { ...CHART_GRID, right: target != null ? TARGET_LABEL_WIDTH : CHART_GRID.right },
     tooltip: {
       trigger: "axis" as const,
       // A time axis would otherwise head the tooltip with a full timestamp
