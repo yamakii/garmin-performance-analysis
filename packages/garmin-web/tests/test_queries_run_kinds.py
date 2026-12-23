@@ -80,7 +80,7 @@ def test_list_names_a_registered_race(conn) -> None:
         [DAY],
     )
     # The day's prescription loses to the race itself.
-    _prescribe(conn, "easy", status="replaced")
+    _prescribe(conn, "easy", status="done")
     warmup, race = _run(1, 2.0, 12), _run(2, 21.2, 115)
 
     attach_run_kinds(conn, [race, warmup])
