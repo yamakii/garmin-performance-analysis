@@ -27,6 +27,7 @@ from collections.abc import Mapping
 from datetime import date, datetime, timedelta
 from typing import Any
 
+from garmin_mcp.validation.internal_words import reject_internal_words
 from garmin_mcp.validation.pictographs import reject_pictographs
 
 logger = logging.getLogger(__name__)
@@ -543,11 +544,12 @@ def insert_training_blocks(
 
     Raises:
         ValueError: On an invalid phase, an inverted date range, or a ladder
-            step without ``week_start`` / a single target, or emoji in any
-            block text (Issue #1428).
+            step without ``week_start`` / a single target, or emoji (Issue
+            #1428) or internal words (Issue #1847) in any block text.
     """
     # Block titles, purposes and notes are shown on the web Plan page.
     reject_pictographs(blocks, where="save_training_blocks")
+    reject_internal_words(blocks, where="save_training_blocks")
 
     if db_path is None:
         db_path = _default_db_path()
@@ -765,11 +767,13 @@ def insert_weekly_prescriptions(
             unknown or incompatible ``purpose``, invalid ``allowances``, an
             invalid ``structure`` (or one combined with ``strides``), or a
             revision that skips the review (see the revision guard above), or
-            emoji anywhere but ``rating`` (Issue #1428).
+            emoji anywhere but ``rating`` (Issue #1428), or internal words in
+            the prose (Issue #1847).
     """
     # ``rating`` is the verdict key the web maps to words; every other field
     # (title, rationale, ...) is rendered as text.
     reject_pictographs(prescriptions, where="save_weekly_prescriptions")
+    reject_internal_words(prescriptions, where="save_weekly_prescriptions")
 
     if db_path is None:
         db_path = _default_db_path()

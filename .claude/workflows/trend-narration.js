@@ -118,7 +118,10 @@ function narrationPrompt(ctx) {
     `{"granularity":"${ctx.granularity}","period_start":"${ctx.periodStart}","period_end":"${ctx.periodEnd}",` +
     `"analysis_data":{"narrative":"...","key_learnings":[...],"recommendations":[...],` +
     `"headline_metrics":{...転記...},"fusion_flags":{...転記...}}}\n` +
-    `これを ${ctx.tempDir}/trend.json に保存すること（context.json と trend.json 以外のファイルは作らない）。`
+    `これを ${ctx.tempDir}/trend.json に保存すること（context.json と trend.json 以外のファイルは作らない）。\n` +
+    `【読むのは走者】散文は走者が Web で読む。CONTEXT は走者には見えないので、項目名や判定の値は、それが意味することを日本語で書く。\n` +
+    `保存したら次を実行し、ok が true になるまで、problems に挙がった文を書き直して実行し直すこと（通らない下書きは登録で拒否される）:\n` +
+    `   uv run --directory packages/garmin-mcp-server python -m garmin_mcp.scripts.save_trend_narration ${ctx.tempDir} --check`
   )
 }
 

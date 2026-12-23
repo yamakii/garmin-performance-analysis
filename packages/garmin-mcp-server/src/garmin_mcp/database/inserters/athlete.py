@@ -43,9 +43,16 @@ import logging
 import re
 from typing import Any
 
+from garmin_mcp.validation.internal_words import (
+    DEFAULT_EXEMPT_KEYS,
+    reject_internal_words,
+)
 from garmin_mcp.validation.pictographs import reject_pictographs
 
 logger = logging.getLogger(__name__)
+
+# Workout names a weekly review copies from Garmin Connect: data, not prose.
+_COPIED_GARMIN_KEYS = frozenset({"garmin_title", "garmin_next_week"})
 
 
 _GOAL_FIELDS = (
@@ -140,16 +147,16 @@ def insert_athlete_profile(profile: dict[str, Any], db_path: str | None = None) 
         db_path: Path to DuckDB database. If None, uses default.
 
     Raises:
-        ValueError: When the profile prose carries emoji (Issue #1428).
+        ValueError: When the profile prose carries emoji (Issue #1428) or
+            internal words (Issue #1847).
     """
     # The profile prose is shown on the web Goal page.
-    reject_pictographs(
-        {
-            key: profile.get(key)
-            for key in ("current_focus", "focus_notes", "goals", "retrospectives")
-        },
-        where="save_athlete_profile",
-    )
+    prose = {
+        key: profile.get(key)
+        for key in ("current_focus", "focus_notes", "goals", "retrospectives")
+    }
+    reject_pictographs(prose, where="save_athlete_profile")
+    reject_internal_words(prose, where="save_athlete_profile")
 
     if db_path is None:
         from garmin_mcp.utils.paths import get_database_dir
@@ -324,8 +331,8 @@ def append_focus_notes(
         chars_after, version_id}``.
 
     Raises:
-        ValueError: When ``text`` is blank or carries emoji, or when
-            ``section`` matches more than one heading.
+        ValueError: When ``text`` is blank or carries emoji or internal
+            words (Issue #1847), or when ``section`` matches more than one heading.
     """
     text = (text or "").strip()
     if not text:
@@ -333,7 +340,9 @@ def append_focus_notes(
     if section is not None:
         section = section.strip().strip("【】").strip() or None
     # The profile prose is shown on the web Goal page.
-    reject_pictographs({"text": text, "section": section}, where="append_focus_notes")
+    prose = {"text": text, "section": section}
+    reject_pictographs(prose, where="append_focus_notes")
+    reject_internal_words(prose, where="append_focus_notes")
 
     if db_path is None:
         from garmin_mcp.utils.paths import get_database_dir
@@ -415,7 +424,7 @@ def insert_weekly_review(review: dict[str, Any], db_path: str | None = None) -> 
 
     Raises:
         ValueError: When ``review_data.verdict`` is non-empty, or when the
-            prose carries emoji (Issue #1428).
+            prose carries emoji (Issue #1428) or internal words (Issue #1847).
     """
     review_data = review.get("review_data")
     if isinstance(review_data, dict) and review_data.get("verdict"):
@@ -425,6 +434,11 @@ def insert_weekly_review(review: dict[str, Any], db_path: str | None = None) -> 
         )
     # The review prose is rendered by the web app.
     reject_pictographs(review_data, where="save_weekly_review")
+    reject_internal_words(
+        review_data,
+        where="save_weekly_review",
+        exempt_keys=DEFAULT_EXEMPT_KEYS | _COPIED_GARMIN_KEYS,
+    )
 
     if db_path is None:
         from garmin_mcp.utils.paths import get_database_dir

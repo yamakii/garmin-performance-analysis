@@ -129,7 +129,8 @@ def insert_gated_section_analysis(
 
     1. the section schema (the JSON may differ from what the analyst
        validated, and a stray legacy section type is refused);
-    2. no emoji in the prose (the web app shows none, #1428);
+    2. no emoji (the web app shows none, #1428) and no internal words (#1847)
+       in the prose;
     3. for ``run_note``: the run report exists and every claim resolves against
        it (grounding gate, #1253). The report's scenes are stored with the note
        under :data:`REPORT_MOMENTS_KEY`, overriding any agent-supplied value.
@@ -148,6 +149,10 @@ def insert_gated_section_analysis(
         ``None`` when the row was inserted, otherwise the reason it was not
         (nothing is written in that case).
     """
+    from garmin_mcp.validation.internal_words import (
+        find_internal_words,
+        internal_words_message,
+    )
     from garmin_mcp.validation.pictographs import find_pictographs
     from garmin_mcp.validation.section_schemas import validate_section_data
     from garmin_mcp.validation.validators import check_run_note_grounding
@@ -162,6 +167,10 @@ def insert_gated_section_analysis(
             f"{section_type}: emoji in prose at {', '.join(emoji_paths)}; "
             "write the word instead"
         )
+
+    word_hits = find_internal_words(analysis_data)
+    if word_hits:
+        return f"{section_type}: {internal_words_message(word_hits)}"
 
     if section_type == "run_note":
         report = reader.get_run_report(activity_id)
