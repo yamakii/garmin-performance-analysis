@@ -88,6 +88,24 @@ def test_official_time_survives_a_save_that_does_not_mention_it(
 
 
 @pytest.mark.integration
+def test_official_time_stays_with_its_race_on_a_day_with_two(
+    initialized_db_path: Path,
+) -> None:
+    short = {**_HALF, "race_name": "見本5km", "distance_km": 5.0}
+    _save(initialized_db_path, goals=[{**_HALF, **_OFFICIAL}])
+
+    # Once when the second race is added, once when both are stored.
+    for _ in range(2):
+        _save(initialized_db_path, goals=[short, _HALF])
+
+        with get_write_connection(str(initialized_db_path)) as conn:
+            rows = conn.execute(
+                "SELECT race_name, official_net_seconds FROM athlete_goals"
+            ).fetchall()
+        assert dict(rows) == {"見本5km": None, "見本ハーフ": 7000}
+
+
+@pytest.mark.integration
 def test_official_time_changes_only_where_the_save_says_so(
     initialized_db_path: Path,
 ) -> None:

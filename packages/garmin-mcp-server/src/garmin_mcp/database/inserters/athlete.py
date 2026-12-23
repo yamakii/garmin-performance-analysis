@@ -14,6 +14,8 @@ Write semantics:
 - ``athlete_goals`` and ``season_retrospectives`` are fully replaced per
   ``user_id`` (DELETE then INSERT) when their key is present, so each save
   reflects the supplied lists exactly without duplication.
+  The one exception: a goal keeps its race's stored ``official_*`` result when
+  the payload does not mention it (issue #1852).
 - ``append_focus_notes`` appends text to ``focus_notes`` (at the end, or at
   the end of one ``【heading】`` section) without the caller resending the
   whole notes, leaving every other field untouched.
@@ -115,23 +117,30 @@ def _load_stored_profile(conn: Any, user_id: str) -> dict[str, Any]:
     }
 
 
-def _same_race(goal: dict[str, Any], stored: list[dict[str, Any]]) -> dict[str, Any]:
+def _same_race(
+    goal: dict[str, Any], goals: list[dict[str, Any]], stored: list[dict[str, Any]]
+) -> dict[str, Any]:
     """The stored goal this one replaces: the race of its date, {} when none.
 
-    The name decides only between two races of one day, so a race can be renamed
-    without losing its result.
+    A race alone on its day, before and after, may be renamed without losing its
+    result. With two races on the day, in either list, the name must match, so
+    neither takes the other's.
     """
     if goal.get("race_date") is None:
         return {}
     day = str(goal["race_date"])[:10]
-    same_day = [old for old in stored if str(old["race_date"])[:10] == day]
-    if len(same_day) > 1:
-        same_day = [o for o in same_day if o["race_name"] == goal.get("race_name")]
-    return same_day[0] if len(same_day) == 1 else {}
+
+    def of_the_day(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        return [row for row in rows if str(row.get("race_date"))[:10] == day]
+
+    old = of_the_day(stored)
+    if len(old) > 1 or len(of_the_day(goals)) > 1:
+        old = [row for row in old if row["race_name"] == goal.get("race_name")]
+    return old[0] if len(old) == 1 else {}
 
 
 def _with_official_time(
-    goal: dict[str, Any], stored: list[dict[str, Any]]
+    goal: dict[str, Any], goals: list[dict[str, Any]], stored: list[dict[str, Any]]
 ) -> dict[str, Any]:
     """``goal`` with the official result it does not mention filled in (#1852).
 
@@ -141,7 +150,7 @@ def _with_official_time(
     Raises:
         ValueError: When the result cannot be right.
     """
-    old = _same_race(goal, stored)
+    old = _same_race(goal, goals, stored)
     official = {key: goal.get(key, old.get(key)) for key in OFFICIAL_TIME_COLUMNS}
     race = f"save_athlete_profile: {goal.get('race_name')}"
     net, gross = official["official_net_seconds"], official["official_gross_seconds"]
@@ -231,8 +240,9 @@ def insert_athlete_profile(profile: dict[str, Any], db_path: str | None = None) 
             merged[key] = profile[key] if key in profile else stored[key]
         if merged["week_start_day"] is None:
             merged["week_start_day"] = 0
+        goals = merged["goals"] or []
         merged["goals"] = [
-            _with_official_time(goal, stored["goals"]) for goal in merged["goals"] or []
+            _with_official_time(goal, goals, stored["goals"]) for goal in goals
         ]
         merged["retrospectives"] = merged["retrospectives"] or []
 

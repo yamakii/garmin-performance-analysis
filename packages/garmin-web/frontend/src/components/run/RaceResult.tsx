@@ -152,7 +152,11 @@ function EarlierRun({
         {compared != null && (
           <span className="text-[13px] text-ink-muted">
             今回が{against(compared.gap)}
-            {compared.byWatch ? "（時計どうし）" : ""}
+            {/* The watch's time is named when the row shows another one. */}
+            {compared.byWatch &&
+              (time?.mark === "時計"
+                ? "（時計どうし）"
+                : `（時計どうし ${formatDuration(watch)}）`)}
           </span>
         )}
       </span>
