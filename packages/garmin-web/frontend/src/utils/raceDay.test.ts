@@ -84,6 +84,18 @@ describe("raceDay", () => {
     ]);
   });
 
+  it("holds a short race against races only, not against the week's jogs", () => {
+    const earlier = earlierAtDistance(
+      [
+        { ...run("2024-11-10", 5.02), race_name: "見本5km" },
+        { ...run("2025-03-01", 5.0), race_name: null },
+      ],
+      { ...HALF, distance_km: 5 },
+      run("2025-03-09", 5.01),
+    );
+    expect(earlier.map((row) => row.activity_date)).toEqual(["2024-11-10"]);
+  });
+
   it("words a difference between two times", () => {
     expect(timeDifference(-368)).toBe("6分08秒");
     expect(timeDifference(45)).toBe("45秒");

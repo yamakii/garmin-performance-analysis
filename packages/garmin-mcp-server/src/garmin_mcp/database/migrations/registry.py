@@ -346,6 +346,13 @@ def _wrap_add_food_log_garmin_links(conn: duckdb.DuckDBPyConnection) -> None:
     add_food_log_garmin_links(conn)
 
 
+def _wrap_add_goal_official_time(conn: duckdb.DuckDBPyConnection) -> None:
+    """Add the official race time to athlete_goals (issue #1852)."""
+    from .add_goal_official_time import add_goal_official_time
+
+    add_goal_official_time(conn)
+
+
 def _wrap_plan_versioning(conn: duckdb.DuckDBPyConnection) -> None:
     """Wrap plan versioning migration to run on an existing connection."""
     from .add_plan_versioning import _column_exists, _table_exists
@@ -441,4 +448,5 @@ MIGRATIONS: list[tuple[int, str, Callable[[duckdb.DuckDBPyConnection], None]]] =
     (39, "add_splits_dynamics_suspect", _wrap_add_splits_dynamics_suspect),
     (40, "add_food_log_tables", _wrap_add_food_log_tables),
     (41, "add_food_log_garmin_links", _wrap_add_food_log_garmin_links),
+    (42, "add_goal_official_time", _wrap_add_goal_official_time),
 ]

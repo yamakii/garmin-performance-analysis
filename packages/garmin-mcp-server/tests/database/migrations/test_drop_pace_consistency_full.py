@@ -83,5 +83,5 @@ def test_drop_pace_consistency_full_registered_as_v22() -> None:
         "drop_pace_consistency_full",
         _wrap_drop_pace_consistency_full,
     ) in MIGRATIONS
-    # Head moved to 41 with food_log_garmin_links (#1825).
-    assert max(version for version, _, _ in MIGRATIONS) == 41
+    # Head moved to 42 with add_goal_official_time (#1852).
+    assert max(version for version, _, _ in MIGRATIONS) == 42

@@ -9,6 +9,15 @@ export interface ActivityCore {
   avg_heart_rate: number | null;
 }
 
+/** A race's result as the organiser published it (#1852), in seconds. */
+export interface OfficialTime {
+  official_net_seconds?: number | null;
+  official_gross_seconds?: number | null;
+  /** The one time a small meet publishes without saying net or gross. */
+  official_announced_seconds?: number | null;
+  official_status?: "provisional" | "final" | null;
+}
+
 /**
  * A list row: the core columns plus the run report's headline and the opening
  * sentence of the coach review, joined in by the list query so the home page
@@ -17,7 +26,7 @@ export interface ActivityCore {
  * response uses `ActivityCore` — it reads the activities table only and does
  * not derive these.
  */
-export interface ActivitySummary extends ActivityCore {
+export interface ActivitySummary extends ActivityCore, OfficialTime {
   /**
    * The plan verdict of the run report headline, e.g. "処方どおり" / "処方なし".
    * Only the newest rows carry it (computing a report per row is too heavy);
@@ -44,7 +53,7 @@ export interface GoalProfile {
   updated_at: string | null;
 }
 
-export interface GoalRace {
+export interface GoalRace extends OfficialTime {
   goal_id: number;
   race_name: string | null;
   race_date: string | null;
@@ -52,7 +61,7 @@ export interface GoalRace {
   goal_type: string | null;
   distance_km: number | null;
   target_time_seconds: number | null;
-  /** Recorded time of the run on race day, null until the race is run. */
+  /** The watch's time of the run on race day, null until the race is run. */
   result_time_seconds?: number | null;
   status: string | null;
   notes: string | null;

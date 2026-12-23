@@ -110,8 +110,16 @@ export function raceLegs(splits: SplitRow[], raceKm: number): RaceLeg[] {
   }));
 }
 
-/** Earlier runs of the race's distance, the latest first. */
-export function earlierAtDistance<T extends ActivityCore>(
+/** Below this an everyday jog is often as long as the race. */
+const JOG_LENGTH_KM = 15;
+
+/**
+ * Earlier runs of the race's distance, the latest first. For a short race only
+ * registered races count: a 5km race says nothing against last week's jog.
+ */
+export function earlierAtDistance<
+  T extends ActivityCore & { race_name?: string | null },
+>(
   activities: T[],
   race: GoalRace,
   activity: ActivityCore,
@@ -126,6 +134,7 @@ export function earlierAtDistance<T extends ActivityCore>(
         run.activity_date < activity.activity_date &&
         run.total_time_seconds != null &&
         run.total_distance_km != null &&
+        (target >= JOG_LENGTH_KM || run.race_name != null) &&
         Math.abs(run.total_distance_km - target) <= target * SAME_DISTANCE,
     )
     .sort((a, b) => b.activity_date.localeCompare(a.activity_date))

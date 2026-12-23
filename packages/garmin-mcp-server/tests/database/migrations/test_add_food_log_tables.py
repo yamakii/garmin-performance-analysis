@@ -56,8 +56,8 @@ def test_food_log_garmin_links_idempotent() -> None:
 
 
 @pytest.mark.unit
-def test_food_log_migrations_registered_last() -> None:
-    assert [m[:2] for m in MIGRATIONS[-2:]] == [
+def test_food_log_migrations_registered_in_order() -> None:
+    assert [m[:2] for m in MIGRATIONS[-3:-1]] == [
         (40, "add_food_log_tables"),
         (41, "add_food_log_garmin_links"),
     ]

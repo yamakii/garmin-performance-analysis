@@ -451,9 +451,9 @@ export default function ActivityDetail() {
       ? "ラップごとの記録"
       : "1kmごとの記録";
   const splitsNote = multiStep ? null : fragmentNote(flow);
-  const raceSeconds =
+  const raceTimes =
     race != null
-      ? (race.result_time_seconds ?? detail.activity.total_time_seconds)
+      ? { official: race, watch: detail.activity.total_time_seconds }
       : null;
 
   const planCheck = (
@@ -503,13 +503,13 @@ export default function ActivityDetail() {
         {/* The verdict line: how the day's plan went, and what — if anything —
             is worth a second look. No stars: a run is not a score (#1247).
             Left out when nothing was asked and nothing was found (#1833). */}
-        {raceSeconds != null && (
+        {raceTimes != null && (
           <RaceTime
-            seconds={raceSeconds}
+            times={raceTimes}
             target={race?.target_time_seconds ?? null}
           />
         )}
-        {raceSeconds == null &&
+        {raceTimes == null &&
           report != null &&
           (report.plan != null || flagLabels.length > 0) && (
           <VerdictLine
@@ -530,6 +530,11 @@ export default function ActivityDetail() {
           />
         )}
         <div className="mt-3 flex flex-col gap-3">
+          {race != null && (
+            <h2 className="-mb-1 text-[15px] font-bold text-ink">
+              時計で見た走り
+            </h2>
+          )}
           <VitalsRow
             ariaLabel="このランの数値"
             columns={race != null ? 3 : 4}
@@ -545,9 +550,9 @@ export default function ActivityDetail() {
         </div>
       </header>
 
-      {race != null && raceSeconds != null && (
+      {race != null && raceTimes != null && (
         <RaceResult
-          seconds={raceSeconds}
+          times={raceTimes}
           legs={raceLegs(splits, race.distance_km ?? 0)}
           earlier={earlierAtDistance(
             activitiesQuery.data ?? [],

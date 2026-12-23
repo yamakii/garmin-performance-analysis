@@ -22,7 +22,8 @@ TABLE_PURPOSES: dict[str, str] = {
     "analysis_runs": "Bookkeeping: one row per analysis run (run_id, started_at).",
     "athlete_goals": (
         "Race goals: race name/date, priority (A/B/C), distance, target time, "
-        "status, notes with the goal's own success criteria."
+        "status, official result (net / gross / announced), notes with the goal's "
+        "own success criteria."
     ),
     "athlete_profile": (
         "The athlete's current focus and focus_notes (standing rules and "

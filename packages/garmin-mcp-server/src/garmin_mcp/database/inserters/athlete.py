@@ -14,6 +14,8 @@ Write semantics:
 - ``athlete_goals`` and ``season_retrospectives`` are fully replaced per
   ``user_id`` (DELETE then INSERT) when their key is present, so each save
   reflects the supplied lists exactly without duplication.
+  The one exception: a goal keeps its race's stored ``official_*`` result when
+  the payload does not mention it (issue #1852).
 - ``append_focus_notes`` appends text to ``focus_notes`` (at the end, or at
   the end of one ``【heading】`` section) without the caller resending the
   whole notes, leaving every other field untouched.
@@ -43,6 +45,9 @@ import logging
 import re
 from typing import Any
 
+from garmin_mcp.database.migrations.add_goal_official_time import (
+    OFFICIAL_TIME_COLUMNS,
+)
 from garmin_mcp.validation.internal_words import (
     DEFAULT_EXEMPT_KEYS,
     reject_internal_words,
@@ -64,7 +69,9 @@ _GOAL_FIELDS = (
     "target_time_seconds",
     "status",
     "notes",
+    *OFFICIAL_TIME_COLUMNS,
 )
+_OFFICIAL_STATUSES = ("provisional", "final")
 _RETRO_FIELDS = (
     "season_label",
     "period_start",
@@ -110,6 +117,63 @@ def _load_stored_profile(conn: Any, user_id: str) -> dict[str, Any]:
     }
 
 
+def _same_race(
+    goal: dict[str, Any], goals: list[dict[str, Any]], stored: list[dict[str, Any]]
+) -> dict[str, Any]:
+    """The stored goal this one replaces: the race of its date, {} when none.
+
+    A race alone on its day, before and after, may be renamed without losing its
+    result. With two races on the day, in either list, the name must match, so
+    neither takes the other's.
+    """
+    if goal.get("race_date") is None:
+        return {}
+    day = str(goal["race_date"])[:10]
+
+    def of_the_day(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        return [row for row in rows if str(row.get("race_date"))[:10] == day]
+
+    old = of_the_day(stored)
+    if len(old) > 1 or len(of_the_day(goals)) > 1:
+        old = [row for row in old if row["race_name"] == goal.get("race_name")]
+    return old[0] if len(old) == 1 else {}
+
+
+def _with_official_time(
+    goal: dict[str, Any], goals: list[dict[str, Any]], stored: list[dict[str, Any]]
+) -> dict[str, Any]:
+    """``goal`` with the official result it does not mention filled in (#1852).
+
+    Goals are replaced as a whole list, and the result was entered once, long
+    before the save that rewrites a note. An explicit ``None`` clears a value.
+
+    Raises:
+        ValueError: When the result cannot be right.
+    """
+    old = _same_race(goal, goals, stored)
+    official = {key: goal.get(key, old.get(key)) for key in OFFICIAL_TIME_COLUMNS}
+    race = f"save_athlete_profile: {goal.get('race_name')}"
+    net, gross = official["official_net_seconds"], official["official_gross_seconds"]
+    status = official["official_status"]
+    if status is not None and status not in _OFFICIAL_STATUSES:
+        raise ValueError(
+            f"{race}: official_status must be one of "
+            f"{', '.join(_OFFICIAL_STATUSES)}, not {status!r}"
+        )
+    # A net time is shown without a mark, which reads as final.
+    if net is not None and status is None:
+        raise ValueError(
+            f"{race}: official_net_seconds needs official_status "
+            f"({' or '.join(_OFFICIAL_STATUSES)})"
+        )
+    if net is not None and gross is not None and gross < net:
+        raise ValueError(
+            f"{race}: official_gross_seconds ({gross}) is shorter than "
+            f"official_net_seconds ({net})"
+        )
+    return {**goal, **official}
+
+
 def _append_profile_version(conn: Any, user_id: str, profile: dict[str, Any]) -> int:
     """Append a JSON snapshot of the whole profile and return its version_id."""
     id_row = conn.execute(
@@ -148,7 +212,8 @@ def insert_athlete_profile(profile: dict[str, Any], db_path: str | None = None) 
 
     Raises:
         ValueError: When the profile prose carries emoji (Issue #1428) or
-            internal words (Issue #1847).
+            internal words (Issue #1847), or when a race's official time cannot
+            be right (Issue #1852).
     """
     # The profile prose is shown on the web Goal page.
     prose = {
@@ -175,7 +240,10 @@ def insert_athlete_profile(profile: dict[str, Any], db_path: str | None = None) 
             merged[key] = profile[key] if key in profile else stored[key]
         if merged["week_start_day"] is None:
             merged["week_start_day"] = 0
-        merged["goals"] = merged["goals"] or []
+        goals = merged["goals"] or []
+        merged["goals"] = [
+            _with_official_time(goal, goals, stored["goals"]) for goal in goals
+        ]
         merged["retrospectives"] = merged["retrospectives"] or []
 
         # UPSERT the single-row profile (PK = user_id), refreshing updated_at.
@@ -210,9 +278,12 @@ def insert_athlete_profile(profile: dict[str, Any], db_path: str | None = None) 
                     """
                     INSERT INTO athlete_goals (
                         goal_id, user_id, race_name, race_date, priority,
-                        goal_type, distance_km, target_time_seconds, status, notes
+                        goal_type, distance_km, target_time_seconds, status, notes,
+                        official_net_seconds, official_gross_seconds,
+                        official_announced_seconds, official_status
                     ) VALUES (
-                        nextval('seq_athlete_goals_id'), ?, ?, ?, ?, ?, ?, ?, ?, ?
+                        nextval('seq_athlete_goals_id'),
+                        ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
                     )
                     """,
                     [
@@ -225,6 +296,7 @@ def insert_athlete_profile(profile: dict[str, Any], db_path: str | None = None) 
                         goal.get("target_time_seconds"),
                         goal.get("status", "active"),
                         goal.get("notes"),
+                        *(goal[column] for column in OFFICIAL_TIME_COLUMNS),
                     ],
                 )
 

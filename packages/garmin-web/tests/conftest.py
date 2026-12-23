@@ -879,7 +879,11 @@ _CREATE_ATHLETE_GOALS = """
         status VARCHAR DEFAULT 'active',
         notes VARCHAR,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        official_net_seconds INTEGER,
+        official_gross_seconds INTEGER,
+        official_announced_seconds INTEGER,
+        official_status VARCHAR
     )
 """
 

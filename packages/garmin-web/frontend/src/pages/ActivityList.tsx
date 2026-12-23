@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useActivities, type ActivityRange } from "../api/hooks";
 import EmptyState from "../components/EmptyState";
+import RaceTimeValue from "../components/RaceTimeValue";
 import { PageError, PageLoading } from "../components/PageState";
 import SectionHeading from "../components/SectionHeading";
 import { SESSION_FILL, SESSION_NAME } from "../components/plan/sessionLook";
@@ -13,12 +14,12 @@ import {
   formatDateLabel,
   formatDistanceKm,
   formatDistanceKmValue,
-  formatDuration,
   formatPaceValue,
   toIsoDate,
 } from "../utils/format";
 import type { SessionKind } from "../utils/planDay";
 import { shortDate } from "../utils/planLabels";
+import { raceTime } from "../utils/raceTime";
 import { matchesText, runKind, runLabel, runNote } from "../utils/runKind";
 
 /** "N本 · 合計 XX.X km" summary for a month heading (Issue #214). */
@@ -107,6 +108,8 @@ function parseKind(raw: string | null): KindFilter {
 /** What the run was, in the plan's word and colour, then where or which race. */
 function RunName({ activity }: { activity: ActivitySummary }) {
   const kind = runKind(activity);
+  const time =
+    kind === "race" ? raceTime(activity, activity.total_time_seconds) : null;
   return (
     <span className="col-span-2 row-start-2 flex min-w-0 items-baseline gap-2 text-sm sm:col-span-1 sm:col-start-2 sm:row-start-1">
       <span
@@ -124,9 +127,9 @@ function RunName({ activity }: { activity: ActivitySummary }) {
         <span className="truncate text-ink-muted">{runNote(activity)}</span>
       )}
       {/* The one number a race is remembered by. */}
-      {kind === "race" && activity.total_time_seconds != null && (
+      {time != null && (
         <span className="shrink-0 font-mono font-semibold text-ink">
-          {formatDuration(activity.total_time_seconds)}
+          <RaceTimeValue time={time} />
         </span>
       )}
     </span>

@@ -491,7 +491,7 @@ Save the athlete profile (current focus, race goals, and season retrospectives) 
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
-| `profile` | object | **required** | Profile JSON with user_id (default 'default'), current_focus, focus_notes, week_start_day (0=Mon..6=Sun, default 0), goals (list of {race_name, race_date, priority, goal_type, distance_km, target_time_seconds, status, notes}), and retrospectives (list of {season_label, period_start, period_end, narrative, key_learnings}). Every key but user_id is optional: an omitted key keeps its stored value, a present key (even null / []) replaces it. |
+| `profile` | object | **required** | Profile JSON with user_id (default 'default'), current_focus, focus_notes, week_start_day (0=Mon..6=Sun, default 0), goals (list of {race_name, race_date, priority, goal_type, distance_km, target_time_seconds, status, notes, official_net_seconds, official_gross_seconds, official_announced_seconds, official_status}), and retrospectives (list of {season_label, period_start, period_end, narrative, key_learnings}). Every key but user_id is optional: an omitted key keeps its stored value, a present key (even null / []) replaces it. The official_* keys are the organiser's result of a race already run, never the watch's time: net, gross, or announced when one time was published without saying which it is; official_status is 'provisional' or 'final' and a net time needs it. A goal that omits an official_* key keeps the value stored for the race on the same date; null clears it. |
 
 ### `append_focus_notes`
 

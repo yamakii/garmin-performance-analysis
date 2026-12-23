@@ -5,6 +5,7 @@ import ClampedProse from "../components/ClampedProse";
 import Disclosure from "../components/Disclosure";
 import EmptyState, { CliCommand } from "../components/EmptyState";
 import { PageError, PageLoading } from "../components/PageState";
+import RaceTimeValue from "../components/RaceTimeValue";
 import SectionBlock from "../components/SectionBlock";
 import SectionHeading from "../components/SectionHeading";
 import VerdictLine from "../components/VerdictLine";
@@ -30,6 +31,7 @@ import {
   formatTargetTime,
   pickFeaturedRace,
 } from "../utils/race";
+import { raceTime } from "../utils/raceTime";
 import { monthSummary } from "../utils/planSummary";
 import { splitLead } from "../utils/leadSentence";
 import { goalVerdict, isBehindTarget } from "../utils/verdict";
@@ -40,6 +42,8 @@ const GOAL_TYPE_LABELS: Record<string, string> = {
   half: "ハーフマラソン",
   "10k": "10km",
   "5k": "5km",
+  "2k": "2km",
+  quarter: "クォーターマラソン",
   ultra: "ウルトラ",
 };
 
@@ -242,6 +246,7 @@ function RaceColumn({
   label: string;
 }): JSX.Element {
   const days = daysUntil(race.race_date);
+  const time = raceTime(race, race.result_time_seconds);
   const priority = (race.priority ?? "?").toUpperCase();
   const tagClass =
     priority === "A"
@@ -299,11 +304,11 @@ function RaceColumn({
             {formatTargetTime(race.target_time_seconds)}
           </dd>
         </div>
-        {race.result_time_seconds != null && (
+        {time != null && (
           <div className="flex flex-col justify-end">
-            <dt className="font-mono text-xs text-ink-muted">実績</dt>
+            <dt className="font-mono text-xs text-ink-muted">記録</dt>
             <dd className="mt-0.5 font-mono text-[15px] font-semibold text-ink">
-              {formatTargetTime(race.result_time_seconds)}
+              <RaceTimeValue time={time} />
             </dd>
           </div>
         )}
@@ -454,8 +459,9 @@ function FocusRows({ sections }: { sections: FocusSection[] }): JSX.Element {
 
 /** One registered race that the A / B band does not headline. */
 function OtherRaceRow({ race }: { race: GoalRace }): JSX.Element {
+  const time = raceTime(race, race.result_time_seconds);
   return (
-    <div className="grid items-baseline gap-x-4 gap-y-0.5 border-b border-hairline py-2.5 md:grid-cols-[120px_1fr_100px_120px_70px]">
+    <div className="grid items-baseline gap-x-4 gap-y-0.5 border-b border-hairline py-2.5 md:grid-cols-[90px_1fr_120px_140px_60px]">
       <span className="font-mono text-[13px] text-ink-muted">
         {race.race_date ?? "日程未定"}
       </span>
@@ -467,9 +473,9 @@ function OtherRaceRow({ race }: { race: GoalRace }): JSX.Element {
       </span>
       {/* A bare time beside 完了 reads as the result, so both are named. */}
       <span className="flex flex-col font-mono text-[13px] text-ink-soft">
-        {race.result_time_seconds != null && (
+        {time != null && (
           <span className="font-semibold text-ink">
-            {`実績 ${formatTargetTime(race.result_time_seconds)}`}
+            記録 <RaceTimeValue time={time} />
           </span>
         )}
         <span>{`目標 ${formatTargetTime(race.target_time_seconds)}`}</span>
