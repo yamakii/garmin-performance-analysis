@@ -203,10 +203,12 @@ export interface ActivityRange {
  */
 export function useActivities(
   range?: ActivityRange,
+  enabled = true,
 ): UseQueryResult<ActivitySummary[], Error> {
   return useQuery({
     queryKey: ["activities", range?.from ?? null, range?.to ?? null],
     queryFn: () => fetchActivities(range),
+    enabled,
   });
 }
 

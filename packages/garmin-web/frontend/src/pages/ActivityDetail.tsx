@@ -1,7 +1,9 @@
 import { useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import {
+  useActivities,
   useActivityDetail,
+  useGoal,
   useRunReport,
   useSections,
   useSectionVersions,
@@ -21,6 +23,7 @@ import KmTable from "../components/run/KmTable";
 import NextSessionCard from "../components/run/NextSessionCard";
 import NormalRangeRows from "../components/run/NormalRangeRows";
 import PlanCheck, { formatOverTime } from "../components/run/PlanCheck";
+import RaceResult, { RaceTime } from "../components/run/RaceResult";
 import RunFlow, {
   DEFAULT_FLOW_METRICS,
   FLOW_METRICS,
@@ -53,6 +56,7 @@ import {
   humanizeKey,
   PACE_UNIT,
 } from "../utils/format";
+import { earlierAtDistance, raceLegs, raceOf } from "../utils/raceDay";
 import { runTitle, runWhen } from "../utils/runHeader";
 import {
   drawnSplitIndices,
@@ -312,6 +316,9 @@ export default function ActivityDetail() {
   // Both decorate the page; a failure leaves the line or the tint out.
   const similarQuery = useSimilarRun(id);
   const splitAnomaliesQuery = useSplitAnomalies(id);
+  // A race is recognised by the goals. The page waits for them, so that its
+  // title does not change under the reader; without them a run is a run.
+  const goalQuery = useGoal();
 
   // One response shape for the chart: both queries sample the same rows.
   const base = seriesQuery.data;
@@ -338,13 +345,20 @@ export default function ActivityDetail() {
   );
 
   const loading =
+    goalQuery.isLoading ||
     detailQuery.isPending || sectionsQuery.isPending || reportQuery.isPending;
   // A failed activity / sections fetch is fatal (full-page error); the
   // report, time-series and track panels degrade individually instead.
   const fatalError = detailQuery.error ?? sectionsQuery.error;
   const detail = detailQuery.data ?? null;
   const sections = sectionsQuery.data ?? null;
-  const title = detail != null ? runTitle(detail.activity, report) : undefined;
+  const race =
+    detail != null ? raceOf(detail.activity, goalQuery.data?.goals ?? []) : null;
+  const activitiesQuery = useActivities(undefined, race != null);
+  const title =
+    detail != null
+      ? (race?.race_name ?? runTitle(detail.activity, report))
+      : undefined;
   // The run names the tab; until it lands the previous title stands.
   usePageTitle(title);
   const versions = versionsQuery.data ?? [];
@@ -437,6 +451,27 @@ export default function ActivityDetail() {
       ? "ラップごとの記録"
       : "1kmごとの記録";
   const splitsNote = multiStep ? null : fragmentNote(flow);
+  const raceSeconds =
+    race != null
+      ? (race.result_time_seconds ?? detail.activity.total_time_seconds)
+      : null;
+
+  const planCheck = (
+    <PlanCheck
+      id="section-plan"
+      plan={report?.plan ?? null}
+      purpose={report?.purpose ?? null}
+      judgedShare={report?.judged_share ?? null}
+    />
+  );
+  const normalRange = (
+    <NormalRangeRows
+      id="section-signals"
+      signals={report?.signals ?? []}
+      zones={report?.zones ?? []}
+      notes={runNote?.notes ?? []}
+    />
+  );
 
   return (
     <div className="flex flex-col gap-8 md:gap-10">
@@ -468,7 +503,15 @@ export default function ActivityDetail() {
         {/* The verdict line: how the day's plan went, and what — if anything —
             is worth a second look. No stars: a run is not a score (#1247).
             Left out when nothing was asked and nothing was found (#1833). */}
-        {report != null && (report.plan != null || flagLabels.length > 0) && (
+        {raceSeconds != null && (
+          <RaceTime
+            seconds={raceSeconds}
+            target={race?.target_time_seconds ?? null}
+          />
+        )}
+        {raceSeconds == null &&
+          report != null &&
+          (report.plan != null || flagLabels.length > 0) && (
           <VerdictLine
             size="sub"
             verdict={report.headline.plan_label}
@@ -489,11 +532,30 @@ export default function ActivityDetail() {
         <div className="mt-3 flex flex-col gap-3">
           <VitalsRow
             ariaLabel="このランの数値"
-            items={kpiItems(detail, report)}
+            columns={race != null ? 3 : 4}
+            oneRow={race != null}
+            // A race has its time in the line above.
+            items={kpiItems(detail, report).filter(
+              ({ label }) => race == null || label !== "時間",
+            )}
           />
-          <SimilarRunLine similar={similarQuery.data?.similar_run ?? null} />
+          {race == null && (
+            <SimilarRunLine similar={similarQuery.data?.similar_run ?? null} />
+          )}
         </div>
       </header>
+
+      {race != null && raceSeconds != null && (
+        <RaceResult
+          seconds={raceSeconds}
+          legs={raceLegs(splits, race.distance_km ?? 0)}
+          earlier={earlierAtDistance(
+            activitiesQuery.data ?? [],
+            race,
+            detail.activity,
+          )}
+        />
+      )}
 
       <CoachReview
         id="section-review"
@@ -567,20 +629,25 @@ export default function ActivityDetail() {
         )}
       </RunFlow>
 
-      <PlanCheck
-        id="section-plan"
-        plan={report?.plan ?? null}
-        purpose={report?.purpose ?? null}
-        judgedShare={report?.judged_share ?? null}
-      />
+      {/* A race is read by its own goal; how it sat against the plan's bands and
+          against ordinary runs is there for whoever asks (#1840). */}
+      {race != null ? (
+        report != null && <Disclosure title="計画との照合・いつもと比べて">
+          <div className="flex flex-col gap-8">
+            {planCheck}
+            {normalRange}
+          </div>
+        </Disclosure>
+      ) : (
+        planCheck
+      )}
 
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-x-10 gap-y-8 lg:grid-cols-2">
-        <NormalRangeRows
-          id="section-signals"
-          signals={report?.signals ?? []}
-          zones={report?.zones ?? []}
-          notes={runNote?.notes ?? []}
-        />
+      <div
+        className={`grid grid-cols-[minmax(0,1fr)] gap-x-10 gap-y-8 ${
+          race == null ? "lg:grid-cols-2" : ""
+        }`}
+      >
+        {race == null && normalRange}
 
         {/* The map is omitted when the activity has no GPS data (a successful
             empty fetch), and an error panel when the fetch failed. */}

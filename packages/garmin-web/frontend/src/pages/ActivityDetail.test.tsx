@@ -10,6 +10,7 @@ import {
 import ActivityDetail from "./ActivityDetail";
 import type {
   ActivityDetailResponse,
+  GoalRace,
   RunFlowData,
   RunFlowSegment,
   RunFlowStep,
@@ -195,6 +196,8 @@ function stubFetch(opts: {
   splitAnomalies?: SplitAnomaliesResponse;
   splitAnomaliesStatus?: number;
   similarRun?: SimilarRun | null;
+  goals?: GoalRace[];
+  activities?: unknown[];
 }) {
   vi.stubGlobal(
     "fetch",
@@ -202,7 +205,11 @@ function stubFetch(opts: {
       const url = typeof input === "string" ? input : input.toString();
       let body: unknown;
       let status = 200;
-      if (url.includes("/sections/versions")) {
+      if (url.endsWith("/api/goal")) {
+        body = { profile: null, goals: opts.goals ?? [], retrospectives: [] };
+      } else if (url.endsWith("/api/activities")) {
+        body = opts.activities ?? [];
+      } else if (url.includes("/sections/versions")) {
         body = [];
       } else if (url.includes("/sections")) {
         body = opts.sections;
@@ -336,6 +343,79 @@ describe("ActivityDetail order", () => {
     renderDetail();
     await pageLoaded();
     expect(screen.queryByText("次のセッション")).toBeNull();
+  });
+});
+
+describe("ActivityDetail race day", () => {
+  it("test_race_page_opens_with_the_result", async () => {
+    const splits = Array.from({ length: 21 }, (_, i) => ({
+      ...BASE_DETAIL.splits[0],
+      split_index: i + 1,
+      duration_seconds: i < 10 ? 330 : 340,
+    }));
+    stubFetch({
+      detail: {
+        ...BASE_DETAIL,
+        activity: {
+          ...BASE_DETAIL.activity,
+          total_distance_km: 21.1,
+          total_time_seconds: 7000,
+        },
+        splits,
+      },
+      sections: {},
+      track: [],
+      report: {
+        ...BASE_REPORT,
+        headline: { plan_label: "処方どおり", flag_count: 0, flag_labels: [] },
+      },
+      goals: [
+        {
+          goal_id: 1,
+          race_name: "川沿いハーフ",
+          race_date: "2025-10-09",
+          priority: "B",
+          goal_type: "half",
+          distance_km: 21.0975,
+          target_time_seconds: 7200,
+          status: "completed",
+          notes: null,
+        },
+      ],
+      activities: [
+        {
+          activity_id: 77,
+          activity_date: "2024-10-13",
+          activity_name: "ラン",
+          total_distance_km: 21.2,
+          total_time_seconds: 7300,
+        },
+      ],
+    });
+    renderDetail();
+    await pageLoaded();
+
+    expect(
+      screen.getByRole("heading", { level: 1, name: "川沿いハーフ" }),
+    ).toBeInTheDocument();
+    expect(document.body.textContent).toContain(
+      "1:56:40 · 目標 2:00:00 より 3分20秒 速い",
+    );
+    expect(document.body.textContent).not.toContain("処方どおり");
+    expect(
+      screen.getByRole("region", { name: "ペースの運び" }),
+    ).toHaveTextContent("はじめの10km5:30/km");
+    const earlier = await screen.findByRole("region", {
+      name: "同じ距離のこれまで",
+    });
+    expect(earlier).toHaveTextContent("今回が5分00秒 速い");
+    expect(
+      screen.getByRole("link", { name: "2024/10/13" }),
+    ).toHaveAttribute("href", "/activities/77");
+    // The two comparisons made for training runs are folded away.
+    expect(
+      screen.getByText("計画との照合・いつもと比べて").closest("details"),
+    ).not.toHaveAttribute("open");
   });
 });
 
