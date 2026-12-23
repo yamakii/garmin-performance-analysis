@@ -138,7 +138,7 @@ describe("CoachReview", () => {
     ).toBeInTheDocument();
   });
 
-  it("says so when there is no review at all", () => {
+  it("test_missing_review_takes_one_line_and_no_heading", () => {
     renderReview(
       <CoachReview note={null} legacySummary={undefined} />,
     );
@@ -146,6 +146,8 @@ describe("CoachReview", () => {
     expect(
       screen.getByText("このランの総評はまだありません"),
     ).toBeInTheDocument();
+    // An empty section under a full heading took the best place on the page.
+    expect(screen.queryByRole("heading")).not.toBeInTheDocument();
   });
 });
 

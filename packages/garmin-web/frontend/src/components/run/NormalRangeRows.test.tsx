@@ -292,7 +292,22 @@ describe("NormalRangeRows", () => {
       "2項目すべていつもの範囲",
     );
     expect(normalRangeNote([within, outside])).toBe("2項目のうち1項目が範囲外");
-    expect(normalRangeNote([unread])).toBe("比べられるデータがまだありません");
+    expect(normalRangeNote([unread])).toBeUndefined();
+  });
+
+  it("test_nothing_judged_says_so_instead_of_listing", () => {
+    renderRows(SIGNALS.filter(({ status }) => status === "insufficient"));
+
+    // The answer, once, in the body: seven names of what was not judged
+    // stood out more than the fact that nothing was (#1833).
+    expect(
+      screen.getAllByText("比べられるデータがまだありません"),
+    ).toHaveLength(1);
+    expect(screen.queryByText(/^判定対象外:/)).not.toBeInTheDocument();
+    const folded = screen
+      .getByText(/範囲の図と数値を見る/)
+      .closest("details") as HTMLElement;
+    expect(folded).toContainElement(rowOf("心拍ドリフト"));
   });
 
   it("shows the zone split and the way to the long view", () => {

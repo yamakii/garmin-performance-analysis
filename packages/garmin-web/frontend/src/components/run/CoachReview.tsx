@@ -1,7 +1,6 @@
 import type { JSX } from "react";
 import CoachNote from "../CoachNote";
 import Disclosure from "../Disclosure";
-import EmptyState from "../EmptyState";
 import SectionBlock from "../SectionBlock";
 import MarkdownText from "../report/MarkdownText";
 import { isRecord } from "../report/ReportCard";
@@ -136,24 +135,27 @@ function PointList({
   );
 }
 
-/**
- * The legacy summary section, shown when a run predates the coach's note.
- *
- * An un-analysed or legacy run must not blank the top of the page: the old
- * section's opening sentence and its next action still say something, and
- * when even those are missing one line says so and the page carries on.
- */
-function LegacyReview({
-  section,
-}: {
-  section: SectionResult | undefined;
-}): JSX.Element {
+/** What the old `summary` section still says; null when it says nothing. */
+function legacyText(
+  section: SectionResult | undefined,
+): { summary: string | null; nextAction: string | null } | null {
   const data = section?.data;
   const summary = isRecord(data) ? asString(data.summary) : null;
   const nextAction = isRecord(data) ? asString(data.next_action) : null;
-  if (summary == null && nextAction == null) {
-    return <EmptyState message="このランの総評はまだありません" />;
-  }
+  return summary == null && nextAction == null ? null : { summary, nextAction };
+}
+
+/**
+ * The legacy summary section, shown when a run predates the coach's note: its
+ * opening sentence and its next action still say something.
+ */
+function LegacyReview({
+  summary,
+  nextAction,
+}: {
+  summary: string | null;
+  nextAction: string | null;
+}): JSX.Element {
   const lead = summary != null ? splitLead(summary).lead : null;
   return (
     <div className="flex flex-col gap-4">
@@ -196,9 +198,19 @@ export default function CoachReview({
   legacySummary: SectionResult | undefined;
 }): JSX.Element {
   if (note == null) {
+    const legacy = legacyText(legacySummary);
+    if (legacy == null) {
+      // One line, no heading: an empty section took the best place on the
+      // page of every run nobody analysed (#1833).
+      return (
+        <p id={id} className="text-sm text-ink-muted">
+          このランの総評はまだありません
+        </p>
+      );
+    }
     return (
       <SectionBlock id={id} title="コーチの総評" stacked>
-        <LegacyReview section={legacySummary} />
+        <LegacyReview {...legacy} />
       </SectionBlock>
     );
   }

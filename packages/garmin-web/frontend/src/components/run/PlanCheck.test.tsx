@@ -282,7 +282,7 @@ describe("outcomeText (#1348)", () => {
           reason: "held",
         },
       }),
-    ).toBe("達成");
+    ).toBe("ペースを最後まで保てた");
   });
 
   it("test_outcome_text_breakdown", () => {
@@ -295,8 +295,8 @@ describe("outcomeText (#1348)", () => {
         reason: "came apart",
       },
     });
-    expect(outcomeText(missed(18))).toBe("達成できず（18 km から崩れ）");
-    expect(outcomeText(missed(18.5))).toBe("達成できず（18.5 km から崩れ）");
+    expect(outcomeText(missed(18))).toBe("18 km から崩れ");
+    expect(outcomeText(missed(18.5))).toBe("18.5 km から崩れ");
   });
 
   it("test_outcome_text_absent", () => {
@@ -338,8 +338,9 @@ describe("outcomeText (#1348)", () => {
       />,
     );
     const item = screen.getByTestId("plan-outcome");
-    expect(item).toHaveTextContent("目的の達成");
-    const value = within(item).getByText("達成できず（18 km から崩れ）");
+    // The word the table uses for the same question on a prescribed run.
+    expect(item).toHaveTextContent("継続");
+    const value = within(item).getByText("18 km から崩れ");
     expect(value).toHaveClass("text-status-warn");
     unmount();
 
@@ -439,7 +440,10 @@ describe("purpose display by prescribed / unprescribed (#1354)", () => {
       />,
     );
 
-    expect(screen.getByTestId("plan-outcome")).toHaveTextContent("達成");
+    // 処方なし beside a bare 達成 left open what had been achieved (#1833).
+    const item = screen.getByTestId("plan-outcome");
+    expect(item).toHaveTextContent("ペースを最後まで保てた");
+    expect(item).not.toHaveTextContent("達成");
   });
 
   it("test_plan_check_continuity_axis_label", () => {

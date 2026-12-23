@@ -401,6 +401,39 @@ describe("RunFlow panels", () => {
     expect(seriesNamed(option, "ペース（実測）")?.data?.[0]).toEqual([0, 400]);
   });
 
+  it("test_pace_axis_ignores_standing_and_gps_jumps", () => {
+    // Most readings are no running at all: a standing watch creeping at
+    // 5 cm/s, and a GPS fix jumping at 18 m/s. They outvoted the percentiles
+    // and stretched the axis past 100:00, below zero at the other end (#1833).
+    const speed = SERIES.timestamps.map(
+      (_, index) => [2.6, 0.05, 2.5, 0.05, 18][index % 5],
+    );
+    const option = renderFlow(STEADY_FLOW, [], [], null, {
+      series: { ...SERIES, metrics: { ...SERIES.metrics, speed } },
+    });
+
+    const axis = option.yAxis?.[1];
+    expect(axis?.min).toBeGreaterThanOrEqual(300);
+    expect(axis?.max).toBeLessThanOrEqual(480);
+    // The kilometres themselves are inside, and not pinned to an edge.
+    expect(axis?.min).toBeLessThan(360);
+    expect(axis?.max).toBeGreaterThan(400);
+    const thin = seriesNamed(option, "ペース（実測）")?.data ?? [];
+    expect(thin.some(([, pace]) => pace == null)).toBe(true);
+    expect(thin.some(([, pace]) => pace != null)).toBe(true);
+  });
+
+  it("test_a_lone_kilometre_is_off_the_edge_of_its_panel", () => {
+    // Every reading slower than the kilometre's own average: the thick line
+    // lay on the top grid line (#1833).
+    const speed = SERIES.timestamps.map(() => 1.4);
+    const option = renderFlow(flowOf([STEADY_SEGMENTS[0]]), [], [], null, {
+      series: { ...SERIES, metrics: { ...SERIES.metrics, speed } },
+    });
+
+    expect(option.yAxis?.[1]?.min).toBeLessThanOrEqual(370);
+  });
+
   it("draws a stop as a gap, not as a line to the bottom", () => {
     const speed = SERIES.metrics.speed.map((value, index) =>
       index === 8 ? 0 : index === 9 ? 0.4 : value,
@@ -840,7 +873,7 @@ describe("RunFlow scene list", () => {
       moment("m1", "steady", [3, 5], { label_ja: "3–5 km" }),
       moment("m2", "work_set", [1, 5], { label_ja: "本編 0.9–5.9 km" }),
       moment("m3", "rep", [1, 1], { unit: "step", label_ja: "1本目" }),
-    ], []);
+    ], [TIMELINE[0]]);
 
     const rows = screen.getAllByRole("listitem");
     expect(rows[0]).toHaveTextContent("3–5 km");
@@ -854,7 +887,7 @@ describe("RunFlow scene list", () => {
     renderFlow(
       STEADY_FLOW,
       [moment("m1", "strides", [3, 4], { unit: "step", label_ja: "" })],
-      [],
+      [TIMELINE[0]],
     );
 
     const rows = screen.getAllByRole("listitem");
@@ -1000,13 +1033,32 @@ describe("RunFlow scene list", () => {
           label_ja: "10・18・19・20・21・22・23・24・25・26・27・28 km 付近",
         }),
       ],
-      [],
+      [TIMELINE[0]],
     );
 
     const label = screen.getByTestId("scene-label");
     const column = label.parentElement;
     expect(column?.className).not.toContain("whitespace-nowrap");
     expect(column?.className).toContain("[overflow-wrap:anywhere]");
+  });
+
+  it("test_scenes_without_words_are_one_legend_line", () => {
+    renderFlow(STEPPED_FLOW, MOMENTS, []);
+
+    // The numbers on the chart still need their names, but four rows with
+    // nothing beside them said the names a second time (#1833).
+    expect(screen.queryAllByRole("listitem")).toHaveLength(0);
+    const legend = screen.getByTestId("scene-legend");
+    expect(legend).toHaveTextContent(/①\s*1 km.*②\s*2 km.*③\s*4 km.*④\s*5 km/);
+  });
+
+  it("test_plain_scenes_without_words_are_not_listed", () => {
+    renderFlow(STEADY_FLOW, MOMENTS, []);
+
+    // No number on the chart to explain, and no sentence: "2 km" alone says
+    // nothing.
+    expect(screen.queryAllByRole("listitem")).toHaveLength(0);
+    expect(screen.queryByTestId("scene-legend")).toBeNull();
   });
 
   it("test_scene_without_timeline_text_has_empty_text", () => {

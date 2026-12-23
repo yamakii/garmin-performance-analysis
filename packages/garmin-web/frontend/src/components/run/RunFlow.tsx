@@ -549,6 +549,28 @@ export function stepPoints(
 }
 
 /**
+ * Readings between these are running or walking, in seconds per km.
+ *
+ * Faster than 2:00 is a GPS fix jumping, slower than 15:00 a watch that is
+ * standing still. On a short run with long stops such readings are most of the
+ * samples, so no percentile trims them: the axis reached from below zero to
+ * past 100:00 and the pace was a flat line at its edge (#1833).
+ */
+const FASTEST_READING = 120;
+const SLOWEST_READING = 900;
+
+/** The readings a panel's range may be built from. */
+function rangeReadings(key: string, raw: FlowPoint[]): (number | null)[] {
+  const values = raw.map(([, value]) => value);
+  return key === "speed"
+    ? values.filter(
+        (pace) =>
+          pace != null && pace >= FASTEST_READING && pace <= SLOWEST_READING,
+      )
+    : values;
+}
+
+/**
  * The y range of one panel, snapped to three round labels.
  *
  * Built from the segment values and the readings together, so neither line
@@ -562,14 +584,20 @@ function panelAxis(
   raw: FlowPoint[],
   hrCeiling: number | null,
 ) {
-  const readings = raw.map(([, value]) => value);
+  const readings = rangeReadings(key, raw);
   const own = axisRangeFor(key, steps, hrCeiling);
+  const drawn = steps.filter((value) => value != null);
+  if (key === "speed" && drawn.length === 1) {
+    // A lone kilometre has no spread to pad, and would lie on the panel's edge.
+    own.lo -= axisUnitFor(key, own.lo, own.hi);
+    own.hi += axisUnitFor(key, own.lo, own.hi);
+  }
   const fromRaw = robustAxisBounds(readings);
   const peak =
     key === "heart_rate"
       ? Math.max(...readings.filter((value) => value != null))
       : -Infinity;
-  const stepsDrawn = steps.some((value) => value != null);
+  const stepsDrawn = drawn.length > 0;
   const lo = Math.min(
     stepsDrawn ? own.lo : Infinity,
     fromRaw?.min ?? Infinity,
@@ -1013,6 +1041,11 @@ export function policyTitle(
   return `${kind}：${purposeName}では${verdict}`;
 }
 
+/** The report's own label for a scene, else the name of its kind. */
+function sceneName(moment: RunMoment): string {
+  return moment.label_ja || KIND_LABELS[moment.kind] || moment.kind;
+}
+
 /** What the two line weights are, and the axis when it is not distance. */
 export function flowNote(flow: RunFlowData, hasSeries: boolean): string {
   const unit = flow.axis === "time" ? "区間" : "1km";
@@ -1098,6 +1131,13 @@ export default function RunFlow({
     return null;
   }
   const textOf = new Map(timeline.map((item) => [item.moment_id, item.text]));
+  // Without one sentence or judgement the list would only repeat the names
+  // the table below gives (#1833).
+  const listed = moments.some(
+    ({ id: momentId, policy }) =>
+      (textOf.get(momentId) ?? "") !== "" ||
+      (policy != null && policy.verdict !== "neutral"),
+  );
   const hasSeries = (series?.timestamps.length ?? 0) > 0;
 
   return (
@@ -1123,7 +1163,20 @@ export default function RunFlow({
         </p>
       )}
       {notice}
-      {moments.length > 0 && (
+      {/* The numbers on the chart still need their names. */}
+      {!listed && numbered && moments.length > 0 && (
+        <p
+          data-testid="scene-legend"
+          className="mt-4 flex flex-wrap gap-x-4 gap-y-1 font-mono text-[13px] text-ink-muted"
+        >
+          {moments.map((moment, index) => (
+            <span key={moment.id}>
+              {SCENE_MARKERS[index] ?? index + 1} {sceneName(moment)}
+            </span>
+          ))}
+        </p>
+      )}
+      {listed && (
         <ol className="mt-4 flex flex-col gap-3 md:gap-2">
           {moments.map((moment, index) => (
             <li
@@ -1141,7 +1194,7 @@ export default function RunFlow({
                   </span>
                 )}
                 <span data-testid="scene-label">
-                  {moment.label_ja || KIND_LABELS[moment.kind] || moment.kind}
+                  {sceneName(moment)}
                 </span>
               </span>
               {/* Empty when the coach wrote nothing about this scene: the
