@@ -27,10 +27,13 @@ export function purposeText(purpose: RunPurpose | null | undefined): string | nu
 }
 
 /**
- * "達成" / "達成できず（18 km から崩れ）" — whether the run delivered its
- * purpose (#1348), or null when the report did not judge it (intervals,
- * fartlek, recovery, too little to judge). The verdict is the report's
- * (#1340); nothing is re-judged here.
+ * "最後まで大きな崩れなし" / "18 km から崩れ" — whether the run came apart
+ * (#1348), or null when the report did not judge it (intervals, fartlek,
+ * recovery, too little to judge). The verdict is the report's (#1340); nothing
+ * is re-judged here.
+ *
+ * It says what was judged, not 達成: beside 処方なし a bare 達成 left open
+ * what had been achieved (#1833).
  */
 export function outcomeText(purpose: RunPurpose | null | undefined): string | null {
   const outcome = purpose?.outcome;
@@ -38,11 +41,11 @@ export function outcomeText(purpose: RunPurpose | null | undefined): string | nu
     return null;
   }
   if (outcome.met) {
-    return "達成";
+    return "最後まで大きな崩れなし";
   }
   return outcome.breakdown_from_km == null
-    ? "達成できず"
-    : `達成できず（${formatNumber(outcome.breakdown_from_km, 1)} km から崩れ）`;
+    ? "最後に崩れ"
+    : `${formatNumber(outcome.breakdown_from_km, 1)} km から崩れ`;
 }
 
 /**
@@ -489,7 +492,7 @@ export default function PlanCheck({
           )}
           {outcomeLabel != null && (
             <div className="contents" data-testid="plan-outcome">
-              <dt className="text-ink-muted">目的の達成</dt>
+              <dt className="text-ink-muted">継続</dt>
               <dd
                 className={
                   purpose?.outcome?.met === true

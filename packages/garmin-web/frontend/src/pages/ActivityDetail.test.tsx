@@ -246,14 +246,14 @@ afterEach(() => {
 
 /** The page is up once its first section is. */
 async function pageLoaded() {
-  await screen.findByRole("heading", { name: "コーチの総評" });
+  await screen.findByRole("region", { name: "このランの数値" });
 }
 
 describe("ActivityDetail order", () => {
   it("test_blocks_follow_the_order_of_the_questions", async () => {
     stubFetch({
       detail: LONG_RUN_DETAIL,
-      sections: {},
+      sections: noteSections(),
       track: [],
       report: {
         ...LONG_RUN_REPORT,
@@ -633,6 +633,43 @@ describe("ActivityDetail header", () => {
     for (const value of ["22.14", "2:08:25", "5:48", "148"]) {
       expect(within(kpis).getByText(value)).toBeInTheDocument();
     }
+  });
+
+  it("test_header_has_no_verdict_line_without_plan_or_flags", async () => {
+    stubFetch({
+      detail: BASE_DETAIL,
+      sections: {},
+      track: [],
+      report: BASE_REPORT,
+    });
+    renderDetail();
+
+    await screen.findByRole("heading", { level: 1 });
+    // Nothing was asked and nothing was found: the largest line under the
+    // title has nothing to say (#1833).
+    expect(screen.queryByText(/特記なし/)).not.toBeInTheDocument();
+    expect(screen.queryByText("処方なし", { selector: "p *" })).toBeNull();
+  });
+
+  it("test_header_keeps_flags_without_a_plan", async () => {
+    stubFetch({
+      detail: BASE_DETAIL,
+      sections: {},
+      track: [],
+      report: {
+        ...BASE_REPORT,
+        headline: {
+          plan_label: "処方なし",
+          flag_count: 1,
+          flag_labels: ["接地時間が長め"],
+        },
+      },
+    });
+    renderDetail();
+
+    expect(
+      await screen.findByText("注意 1件: 接地時間が長め"),
+    ).toHaveClass("text-status-warn");
   });
 
   it("test_header_flag_is_warn_toned", async () => {
@@ -1430,7 +1467,15 @@ describe("ActivityDetail scene snapshot (#1328)", () => {
       detail: BASE_DETAIL,
       sections: {},
       track: [],
-      report: { ...BASE_REPORT, moments: LIVE_SCENES },
+      report: {
+        ...BASE_REPORT,
+        // One judged scene: a list with no words at all is not drawn (#1833).
+        moments: LIVE_SCENES.map((scene, index) =>
+          index === 0
+            ? { ...scene, policy: { verdict: "concern", reason: "test" } }
+            : scene,
+        ),
+      },
     });
     renderDetail();
 

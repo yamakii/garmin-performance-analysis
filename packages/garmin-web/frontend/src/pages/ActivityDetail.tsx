@@ -466,8 +466,9 @@ export default function ActivityDetail() {
           {title}
         </h1>
         {/* The verdict line: how the day's plan went, and what — if anything —
-            is worth a second look. No stars: a run is not a score (#1247). */}
-        {report != null && (
+            is worth a second look. No stars: a run is not a score (#1247).
+            Left out when nothing was asked and nothing was found (#1833). */}
+        {report != null && (report.plan != null || flagLabels.length > 0) && (
           <VerdictLine
             size="sub"
             verdict={report.headline.plan_label}

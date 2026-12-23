@@ -258,12 +258,15 @@ function SignalGroups({
   );
 }
 
-/** "7項目すべていつもの範囲" — the section's answer, before any track. */
+/**
+ * "7項目すべていつもの範囲" — the section's answer, before any track. None
+ * when nothing was judged: the body says that instead (#1833).
+ */
 export function normalRangeNote(signals: RunSignal[]): string | undefined {
   const judged = signals.filter((signal) => signal.status !== "insufficient");
   const outside = judged.filter((signal) => signal.status === "outside");
   if (judged.length === 0) {
-    return signals.length > 0 ? "比べられるデータがまだありません" : undefined;
+    return undefined;
   }
   return outside.length === 0
     ? `${judged.length}項目すべていつもの範囲`
@@ -318,7 +321,11 @@ export default function NormalRangeRows({
         {outside.length > 0 && (
           <SignalGroups signals={outside} noteOf={noteOf} />
         )}
-        {folded.length > 0 && (
+        {signals.length > 0 && unread.length === signals.length ? (
+          <p className="text-sm leading-[1.7] text-ink-soft">
+            比べられるデータがまだありません
+          </p>
+        ) : folded.length > 0 && (
           <div className="flex flex-col gap-1 text-sm leading-[1.7] text-ink-soft">
             {usual.length > 0 && (
               <p>
