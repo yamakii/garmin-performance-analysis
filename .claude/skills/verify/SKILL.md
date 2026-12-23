@@ -2,7 +2,7 @@
 name: verify
 description: Run the app and look at a change working end to end — start the MCP server and call get_run_report over stdio, then start garmin-web and screenshot the run page with Playwright. Use when asked to verify / try / see a change in the running app (例:「動かして確認して」「Web で見て」「/verify」), or before shipping a change whose effect tests cannot show (web look, report payload shape). Pass/fail stays with check.sh / CI / acceptance tests.
 argument-hint: "[activity_id]  (cloud: fixture 12345678901 / local: a real run)"
-allowed-tools: Bash, Read, Write
+allowed-tools: Bash, Read, Write, Edit, Agent
 ---
 
 # /verify — 動かして見る
@@ -97,10 +97,38 @@ const { chromium } = require('playwright');
 
 確かめること: `/api/...` がすべて 200、`pageerrors: 0`、スクリーンショットで変更した箇所が描画されている（Read でスクリーンショットを見る）。変更したのが別ページなら URL を差し替える（ページ一覧は `docs/garmin-web.md` の Pages）。
 
-## 3. 後片付けと記録
+## 3. 見た目の見直し（画面の見え方を変える PR だけ）
+
+対象は、ブラウザに出る見え方（配置・色・文字・グラフ・表示文言）が変わる PR。見え方が変わらない変更（API・ロジック・型・テスト・依存更新など）と、画面を見るだけの `/verify` では飛ばす。
+
+§2 が通った画面を初稿とみなし、次を 1 周とする。**最大 2 周**で、1 周目に直すものが無ければそこで終える。
+
+1. **撮る**: 変えた箇所のある画面を全体（`fullPage: true`）と、変えた箇所の拡大（`locator(...).screenshot()`）で撮る。スマホでも見る画面なので、幅 390 でも同じ 2 枚を撮る。ファイル名は `/tmp/verify/r<周>-*.png`
+2. **批評させる**: 毎周、新しいサブエージェントを 1 つ起動する。渡すのは画像のパスと、誰が何のために見る画面かの 1 行だけ。差分・Issue・何を変えたか・自分の懸念・前の周の指摘は渡さない（作った側の前提に引っ張られないため）
+
+   ```
+   Agent(subagent_type="general-purpose", prompt="あなたは目の厳しい画面デザインの専門家です。次の画像を Read で全部見て、
+   弱い所を悪い順に最大 5 件挙げてください: {画像の絶対パス}。画面の目的: {誰が何のために見るか}。
+   各件に、どの画像のどこか・何が悪いか・見る人が何に困るかを書いてください。画像以外（リポジトリ・PR・Issue）は読まず、
+   ファイルも変えないでください。画像で判断できないことは『確かめられない』と分け、問題が無ければ『指摘なし』と返してください。")
+   ```
+
+3. **仕分ける**: 指摘を自分でも画像で確かめる（批評も間違える）。直すのは、画像で本当にそう見えて、かつ頼まれた変更の範囲にあるものだけ。範囲外の指摘（元からある問題、別の画面、新しい要望）は直さず一覧に残し、当たらない指摘と、決めてある見た目（`docs/garmin-web.md` の Design system）に反する指摘は、理由を 1 行残して直さない
+4. **直す**: 悪い順に直し、§2 をやり直して API・pageerrors・描画を確かめる
+
+2 周目で直したあとは撮り直して自分で見て終え、3 周目の批評はしない。残った指摘は「まだ弱い所」に書く。
+
+## 4. 後片付けと記録
 
 ```bash
 kill "$(cat /tmp/verify/web.pid)"
 ```
 
 自分が起動したプロセスだけを止める。PR の `## Verification` に、MCP の出力 3 行・API ステータス・pageerrors 数・スクリーンショット（Project files / PR 添付）を載せる。期待と違ったら、それは検証の失敗として報告する（スキル側で合否を緩めない）。
+
+§3 を通した PR では、`## Verification` に次も書く（無ければ「なし」）:
+
+- 見た目の見直し: 回した周の数と、直したもの
+- まだ弱い所: 範囲内だが直しきれなかったもの
+- 確かめられなかった所: フィクスチャに無いデータの表示、実機、撮っていない画面の状態など
+- 範囲外の指摘: 直さずに残した一覧
