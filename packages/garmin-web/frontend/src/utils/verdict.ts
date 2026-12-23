@@ -241,8 +241,8 @@ export interface PerformanceKpis {
  * worth roughly 6 s/km, and the pace at one heart rate wanders a percent or two
  * between two months of the same training.
  */
-const VDOT_MOVE = 0.3;
-const EASY_PACE_MOVE_PCT = 2;
+export const VDOT_MOVE = 0.3;
+export const EASY_PACE_MOVE_PCT = 2;
 
 type Move = "up" | "down" | "flat" | null;
 

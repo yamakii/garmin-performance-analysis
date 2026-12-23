@@ -204,10 +204,9 @@ describe("Performance", () => {
     expect(
       await screen.findByText("VDOTも、同じ心拍でのペースも上昇。"),
     ).toBeInTheDocument();
-    // Twice: once as the verdict's lead, once inside the folded full text.
     expect(
-      await screen.findAllByText(/今週は距離を維持しながらHRを抑えられています/),
-    ).toHaveLength(2);
+      await screen.findByText(/今週は距離を維持しながらHRを抑えられています/),
+    ).toBeInTheDocument();
     expect(
       screen.getByText("10/13〜10/19 のコーチ解説"),
     ).toBeInTheDocument();
@@ -355,7 +354,20 @@ describe("Performance", () => {
 
     // The verdict still stands on its numbers; only the prose is missing.
     expect(await screen.findByText("速くなっている。")).toBeInTheDocument();
-    expect(screen.queryByText("コーチ解説の全文")).toBeNull();
+    expect(screen.queryByText(/のコーチ解説$/)).toBeNull();
+  });
+
+  it("test_performance_opens_with_the_two_measures", async () => {
+    stubFetch();
+    renderPerformance();
+
+    expect(
+      await screen.findByText(
+        "4週で、実走からのVDOTは 34.5 から 35.2 になりました。心拍140のペースは1kmあたり40秒速くなりました。",
+      ),
+    ).toBeInTheDocument();
+    const writeUp = await screen.findByText(/のコーチ解説$/);
+    expect(writeUp.closest("details")).not.toHaveAttribute("open");
   });
 
   it("says so when the period holds no long run", async () => {

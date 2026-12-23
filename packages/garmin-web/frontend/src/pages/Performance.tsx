@@ -14,9 +14,7 @@ import QueryBoundary from "../components/QueryBoundary";
 import SectionBlock from "../components/SectionBlock";
 import Segment, { type SegmentOption } from "../components/Segment";
 import SectionNav from "../components/SectionNav";
-import TrendNarrationCard, {
-  narrationLead,
-} from "../components/TrendNarrationCard";
+import TrendNarrationCard from "../components/TrendNarrationCard";
 import VerdictLine from "../components/VerdictLine";
 import VitalsRow, { type VitalItem } from "../components/VitalsRow";
 import { dayTime, shortDay } from "../components/timeAxis";
@@ -24,7 +22,11 @@ import { usePageTitle } from "../hooks/usePageTitle";
 import type { DurabilityActivity } from "../types";
 import { formatPaceValue, toIsoDate } from "../utils/format";
 import { formatSigned } from "../utils/formatNumber";
-import { performanceVerdict } from "../utils/verdict";
+import {
+  EASY_PACE_MOVE_PCT,
+  VDOT_MOVE,
+  performanceVerdict,
+} from "../utils/verdict";
 import DurabilityBlock, {
   FADE_LINE_PCT,
   isReference,
@@ -35,7 +37,8 @@ import FormBlock from "./trends/FormBlock";
 import IntensityBlock from "./trends/IntensityBlock";
 import VolumeBlock from "./trends/VolumeBlock";
 import {
-  easyPaceChangePct,
+  type Change,
+  easyPaceChange,
   intensityBars,
   monthlyPaces,
   paceMonthsBefore,
@@ -47,7 +50,7 @@ import {
 /**
  * "速くなっているか?" — the longitudinal performance read (#1121, #1771).
  *
- * The page opens with the verdict and the coach's first paragraph, then the
+ * The page opens with the verdict and what moved in four weeks, then the
  * four numbers behind it, then one section per question: how fast, how fast at
  * the same heart rate, how much, how hard, how well it holds, and the form. One
  * period switch moves every chart, so the sections can be read against each
@@ -78,6 +81,33 @@ const PERIOD_OPTIONS: SegmentOption<Period>[] = [
 /** Days from `from` to `to`, both ISO days. */
 function daysBetween(from: string, to: string): number {
   return Math.round((dayTime(to) - dayTime(from)) / DAY_MS);
+}
+
+/**
+ * The verdict's reason in words (#1842): what each of its two measures did. The
+ * coach's weekly write-up took this place, but it is about one week and runs to
+ * a paragraph. The pace is given as a difference: its four-week value is not the
+ * month's median shown just below, and two near-equal paces read as an error.
+ */
+function changeSentence(vdot: Change | null, pace: Change | null): string {
+  const parts: string[] = [];
+  if (vdot != null) {
+    const [from, to] = [vdot.from.toFixed(1), vdot.to.toFixed(1)];
+    parts.push(
+      Math.abs(vdot.to - vdot.from) <= VDOT_MOVE
+        ? `実走からのVDOTは ${to} でほぼ同じです。`
+        : `実走からのVDOTは ${from} から ${to} になりました。`,
+    );
+  }
+  if (pace != null) {
+    const seconds = Math.round(Math.abs(pace.to - pace.from));
+    parts.push(
+      Math.abs(pace.from / pace.to - 1) * 100 <= EASY_PACE_MOVE_PCT
+        ? "心拍140のペースはほぼ同じです。"
+        : `心拍140のペースは1kmあたり${seconds}秒${pace.to < pace.from ? "速く" : "遅く"}なりました。`,
+    );
+  }
+  return parts.length > 0 ? `4週で、${parts.join("")}` : "";
 }
 
 /** The four numbers the page is read for, each linked to its section. */
@@ -177,16 +207,19 @@ export default function Performance() {
   // themselves still surface their own failures through `QueryBoundary`.
   const narration = narrationQuery.data ?? null;
   const curve = fitnessQuery.data?.objective_curve ?? [];
-  const vdotDelta = vdotChange(curve, FOUR_WEEKS_DAYS);
+  const vdotMove = vdotChange(curve, FOUR_WEEKS_DAYS);
+  const vdotDelta = vdotMove != null ? vdotMove.to - vdotMove.from : null;
+  const paceMove = easyPaceChange(
+    easyPaceQuery.data ?? [],
+    today,
+    FOUR_WEEKS_DAYS,
+  );
   const verdict = performanceVerdict(narration, {
     vdotDelta4w: vdotDelta,
-    easyPaceDeltaPct4w: easyPaceChangePct(
-      easyPaceQuery.data ?? [],
-      today,
-      FOUR_WEEKS_DAYS,
-    ),
+    easyPaceDeltaPct4w:
+      paceMove != null ? (paceMove.from / paceMove.to - 1) * 100 : null,
   });
-  const lead = narration != null ? narrationLead(narration) : "";
+  const lead = changeSentence(vdotMove, paceMove);
 
   // One list drives both the in-page table of contents and the blocks, so the
   // nav can never point at an anchor that is not rendered.
@@ -262,26 +295,11 @@ export default function Performance() {
   return (
     <div className="flex flex-col gap-12">
       <div className="flex flex-col gap-4">
-        {/*
-          The coach's own words carry the verdict: its opening paragraph is the
-          rationale, the rest of the write-up is folded away below it.
-        */}
         <VerdictLine
           verdict={verdict.verdict}
           verdictTone={verdict.tone}
           rest={verdict.rest}
-          lead={
-            lead !== "" && narration != null ? (
-              <>
-                {/* The write-up says 今週 about its own period, which trails
-                    the charts below by up to a week (#1758). */}
-                <span className="block text-[13px] text-ink-muted">
-                  {`${shortDay(narration.period_start)}〜${shortDay(narration.period_end)} のコーチ解説`}
-                </span>
-                <span>{lead}</span>
-              </>
-            ) : undefined
-          }
+          lead={lead !== "" ? lead : undefined}
         />
         <TrendNarrationCard granularity="week" />
       </div>

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "../test/utils";
-import TrendNarrationCard, { narrationLead } from "./TrendNarrationCard";
+import TrendNarrationCard from "./TrendNarrationCard";
 import type { TrendNarration } from "../api/trends";
 
 function jsonResponse(payload: unknown, status = 200): Response {
@@ -67,7 +67,7 @@ describe("TrendNarrationCard", () => {
     // The prose lives behind the disclosure, not under a heading of its own:
     // the page's only h1 is its verdict and the metric blocks own the h2s.
     expect(
-      screen.getByText("コーチ解説の全文"),
+      screen.getByText("10/6〜10/12 のコーチ解説"),
     ).toBeInTheDocument();
     expect(screen.queryByRole("heading")).toBeNull();
   });
@@ -111,29 +111,13 @@ describe("TrendNarrationCard", () => {
 
     render(<TrendNarrationCard granularity="week" />);
 
-    expect(await screen.findByText("コーチ解説の全文")).toBeInTheDocument();
+    expect(await screen.findByText("10/6〜10/12 のコーチ解説")).toBeInTheDocument();
     expect(await screen.findByLabelText("版を選択:")).toBeInTheDocument();
     expect(
       screen.getByText(/12段落目の詳細な解説テキストです。/),
     ).toBeInTheDocument();
     // The old 続きを読む clamp is gone: the fold is the progressive disclosure.
     expect(screen.queryByRole("button", { name: "続きを読む" })).toBeNull();
-  });
-
-  it("test_narration_lead_first_paragraph", () => {
-    expect(
-      narrationLead(makeNarration("一段落目。\n\n二段落目", "2025-10-14")),
-    ).toBe("一段落目。");
-    // Nothing quotable in the payload -> an empty lead, not "undefined".
-    expect(
-      narrationLead({
-        granularity: "week",
-        period_start: "2025-10-06",
-        period_end: "2025-10-12",
-        analysis_data: { points: ["箇条書きは見出しにしない"] },
-        created_at: null,
-      }),
-    ).toBe("");
   });
 
   it("test_narration_card_renders_nothing_while_pending", () => {

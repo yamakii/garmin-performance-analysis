@@ -1,5 +1,6 @@
 import type { JSX } from "react";
-import { useGoal, useRaceReadiness } from "../api/hooks";
+import { Link } from "react-router-dom";
+import { useGoal, useMonthPlan, useRaceReadiness } from "../api/hooks";
 import ClampedProse from "../components/ClampedProse";
 import Disclosure from "../components/Disclosure";
 import EmptyState, { CliCommand } from "../components/EmptyState";
@@ -21,6 +22,7 @@ import {
   formatDateLabel,
   formatDateTime,
   formatDistanceKm,
+  toIsoDate,
 } from "../utils/format";
 import {
   daysUntil,
@@ -28,6 +30,8 @@ import {
   formatTargetTime,
   pickFeaturedRace,
 } from "../utils/race";
+import { monthSummary } from "../utils/planSummary";
+import { splitLead } from "../utils/leadSentence";
 import { goalVerdict, isBehindTarget } from "../utils/verdict";
 
 const GOAL_TYPE_LABELS: Record<string, string> = {
@@ -345,6 +349,49 @@ function RaceColumn({
   );
 }
 
+/**
+ * What the phase is for: its first sentence as the heading (#1842). The rest is
+ * usually the coming weeks written out, which the plan page draws day by day.
+ */
+function PhaseFocus({ text }: { text: string }): JSX.Element {
+  const { lead, body } = splitLead(text);
+  // Which phase it is, in the plan page's words. Only a block that holds today
+  // counts: the month's summary falls back to any block of the month.
+  const plan = useMonthPlan().data;
+  const today = toIsoDate(new Date());
+  const inBlock = plan?.blocks?.some(
+    ({ start_date: start, end_date: end }) =>
+      start != null && end != null && start <= today && today <= end,
+  );
+  const summary =
+    inBlock && Array.isArray(plan?.weeks) ? monthSummary(plan, today) : null;
+  return (
+    <div className="flex flex-col gap-1">
+      {summary?.phase != null && (
+        <p className="text-sm text-ink-soft">
+          {summary.phase}期
+          {summary.weekIndex != null && summary.weekTotal != null
+            ? ` ${summary.weekIndex}/${summary.weekTotal}週目`
+            : ""}
+        </p>
+      )}
+      <p className="text-[17px] leading-[1.6] font-bold text-ink md:text-xl md:leading-snug">
+        {lead}
+      </p>
+      {body !== "" && (
+        <Disclosure title="ねらいの続き">
+          <p className="text-sm leading-relaxed whitespace-pre-line text-ink-soft">
+            {body}
+          </p>
+        </Disclosure>
+      )}
+      <Link to="/plan" className="self-start text-[13px]">
+        この先の予定は計画ページで →
+      </Link>
+    </div>
+  );
+}
+
 /** One `【見出し】本文` section of `focus_notes`, as a ruled row. */
 function FocusRow({ section }: { section: FocusSection }): JSX.Element {
   return (
@@ -444,16 +491,11 @@ function Learning({ text }: { text: string }): JSX.Element {
   );
 }
 
-/**
- * One past season. The latest season's learning is the one still worth acting
- * on, so it is shown; older ones fold away behind their own trigger.
- */
+/** One past season: its story and what it taught. */
 function RetrospectiveRow({
   retro,
-  showLearning,
 }: {
   retro: SeasonRetrospective;
-  showLearning: boolean;
 }): JSX.Element {
   const learning = retro.key_learnings;
   const hasLearning = learning != null && learning.trim() !== "";
@@ -474,14 +516,7 @@ function RetrospectiveRow({
         {retro.narrative != null && (
           <ClampedProse text={retro.narrative} lines={3} />
         )}
-        {hasLearning &&
-          (showLearning ? (
-            <Learning text={learning} />
-          ) : (
-            <Disclosure title="学びを表示">
-              <Learning text={learning} />
-            </Disclosure>
-          ))}
+        {hasLearning && <Learning text={learning} />}
       </div>
     </div>
   );
@@ -544,6 +579,8 @@ export default function Goal() {
     featuredRaces[0] ?? pickFeaturedRace(goals),
   );
   const lead = fitnessLead(readiness);
+  // The latest season is the one still worth acting on; the others wait.
+  const [latestRetro, ...olderRetros] = newestSeasonFirst(retrospectives);
 
   return (
     <div className="flex flex-col gap-12">
@@ -583,11 +620,7 @@ export default function Goal() {
         {hasProfile ? (
           <div className="flex flex-col gap-4">
             {profile.current_focus != null && (
-              // A phase line runs to a few sentences; at 20px bold it read as
-              // a wall of heading on a phone, so it steps down there.
-              <p className="text-[17px] leading-[1.6] font-bold text-ink md:text-xl md:leading-snug">
-                {profile.current_focus}
-              </p>
+              <PhaseFocus text={profile.current_focus} />
             )}
             {focusSections.length > 0 && (
               <FocusRows sections={focusSections} />
@@ -631,15 +664,16 @@ export default function Goal() {
 
       {/* 6. What last season taught */}
       <SectionBlock title="昨季の振り返り">
-        {retrospectives.length > 0 ? (
-          <div className="border-t border-hairline">
-            {newestSeasonFirst(retrospectives).map((retro, index) => (
-              <RetrospectiveRow
-                key={retro.retro_id}
-                retro={retro}
-                showLearning={index === 0}
-              />
-            ))}
+        {latestRetro != null ? (
+          <div className="flex flex-col gap-3 border-t border-hairline">
+            <RetrospectiveRow retro={latestRetro} />
+            {olderRetros.length > 0 && (
+              <Disclosure title={`それより前の振り返り ${olderRetros.length}件`}>
+                {olderRetros.map((retro) => (
+                  <RetrospectiveRow key={retro.retro_id} retro={retro} />
+                ))}
+              </Disclosure>
+            )}
           </div>
         ) : (
           <EmptyState

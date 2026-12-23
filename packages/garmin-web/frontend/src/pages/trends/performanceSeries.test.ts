@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  easyPaceChangePct,
+  easyPaceChange,
   intensityBars,
   monthlyPaces,
   paceMonthsBefore,
@@ -100,7 +100,7 @@ describe("vdotSteps", () => {
 
   it("reads the four-week change off the curve", () => {
     const curve = [effort("2026-06-01", 34), effort("2026-07-10", 35.5)];
-    expect(vdotChange(curve, 28)).toBeCloseTo(1.5);
+    expect(vdotChange(curve, 28)).toEqual({ from: 34, to: 35.5 });
     expect(vdotChange(curve.slice(1), 28)).toBeNull();
     expect(vdotChange([], 28)).toBeNull();
   });
@@ -129,12 +129,12 @@ describe("the pace at one heart rate", () => {
     const recent = ["2026-07-03", "2026-07-10", "2026-07-20"].map((d) =>
       run(d, 400),
     );
-    // 40 s/km faster from 440 s/km: 10% more speed.
-    expect(easyPaceChangePct([...prior, ...recent], "2026-07-28", 28)).toBeCloseTo(
-      10,
-    );
+    expect(easyPaceChange([...prior, ...recent], "2026-07-28", 28)).toEqual({
+      from: 440,
+      to: 400,
+    });
     expect(
-      easyPaceChangePct([...prior, ...recent.slice(1)], "2026-07-28", 28),
+      easyPaceChange([...prior, ...recent.slice(1)], "2026-07-28", 28),
     ).toBeNull();
   });
 });
