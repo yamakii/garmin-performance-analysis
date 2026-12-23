@@ -180,3 +180,20 @@ def test_get_objective_fitness_trend_empty():
         "garmin_vo2max": [],
         "optimism_gap": None,
     }
+
+
+@pytest.mark.integration
+def test_get_objective_fitness_trend_uses_half_distance():
+    """A steady half marathon sets the curve as a 21 km effort, not a 10 km one."""
+    conn = _trend_conn()
+    try:
+        conn.execute("INSERT INTO activities VALUES (9200000003, '2026-05-10')")
+        conn.executemany(
+            "INSERT INTO splits VALUES (?, ?, ?, ?)",
+            [(9200000003, i, 1.0, 330.0) for i in range(21)],
+        )
+        result = get_objective_fitness_trend(conn)
+    finally:
+        conn.close()
+
+    assert result["objective_curve"][-1]["source_distance_km"] == 21.0

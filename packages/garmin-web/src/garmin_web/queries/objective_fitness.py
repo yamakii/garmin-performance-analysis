@@ -6,15 +6,16 @@ import duckdb
 from garmin_mcp.fitness.vdot import VDOTCalculator
 from garmin_mcp.objective_fitness.critical_speed import quarterly_critical_speed
 from garmin_mcp.objective_fitness.curve import rolling_max_curve
-from garmin_mcp.objective_fitness.segments import run_best_efforts
+from garmin_mcp.objective_fitness.segments import (
+    FITNESS_CURVE_BUCKETS_KM,
+    run_best_efforts,
+)
 
 # Reference distance used to translate a VDOT difference into a pace gap. 5 km is
 # the canonical benchmark and lands the Epic #526 spike gap at ~63 s/km.
 _GAP_REFERENCE_DISTANCE_KM = 5.0
 # Trailing window (days) for the rolling-max objective fitness curve (#561).
 _WINDOW_DAYS = 90
-# Nominal best-effort distance buckets extracted per run (#558).
-_BUCKETS_KM = (2.0, 5.0, 10.0)
 
 
 def get_quarterly_critical_speed(conn: duckdb.DuckDBPyConnection) -> list[dict]:
@@ -149,7 +150,7 @@ def _build_objective_curve(split_rows: list[tuple]) -> list[dict]:
             }
             for (_aid, _date, split_index, distance, duration_seconds) in run_rows
         ]
-        for effort in run_best_efforts(splits, _BUCKETS_KM):
+        for effort in run_best_efforts(splits, FITNESS_CURVE_BUCKETS_KM):
             per_run_vdot.append((date, effort.vdot, effort.target_distance_km))
 
     curve = rolling_max_curve(per_run_vdot, window_days=_WINDOW_DAYS)

@@ -2,7 +2,7 @@
 
 Pure functions (no DB/IO) shared by readers and the web app. Given a run's
 ordered per-split data, slide a contiguous window to find the fastest stretch
-covering a nominal distance bucket (2/5/10km), then compute the Daniels
+covering a nominal distance bucket (2/5/10/21km), then compute the Daniels
 performance VDOT for that effort via :class:`VDOTCalculator`.
 
 The all-run average VDOT is noisy because warmups, cooldowns and easy running
@@ -16,13 +16,21 @@ from dataclasses import dataclass
 
 from garmin_mcp.fitness.vdot import VDOTCalculator
 
+# Distance buckets (km) behind the objective fitness curve, shared by the MCP
+# reader and the web app. The last one lets a half marathon count as the whole
+# race: the best 10 km inside it implies a lower VDOT than the race itself, so
+# the half prediction came out slower than the half just run (#1848). It is 21.0
+# rather than 21.0975 so that a watch measuring the course slightly short still
+# fills it; the VDOT comes from the pace, which is the same.
+FITNESS_CURVE_BUCKETS_KM: tuple[float, ...] = (2.0, 5.0, 10.0, 21.0)
+
 
 @dataclass(frozen=True)
 class BestEffort:
     """Fastest contiguous effort covering a nominal distance bucket.
 
     Attributes:
-        target_distance_km: Nominal bucket (2.0 / 5.0 / 10.0).
+        target_distance_km: Nominal bucket (e.g. 2.0 / 5.0 / 10.0 / 21.0).
         actual_distance_km: Summed split distance of the chosen window
             (>= target_distance_km).
         duration_seconds: Total duration of the window.
