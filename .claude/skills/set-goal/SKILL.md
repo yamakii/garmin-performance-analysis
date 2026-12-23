@@ -74,7 +74,11 @@ mcp__garmin-db__get_athlete_profile()
 - `season_label`: シーズン名（例: 「2025 秋シーズン」）
 - `period_start` / `period_end`: 振り返り対象期間（`YYYY-MM-DD`、任意。分かる範囲で）
 - `narrative`: 振り返りの本文（うまくいった点・課題・経過の所感）
-- `key_learnings`: 次に活かす学び（簡潔に）
+- `key_learnings`: 次に活かす学び
+
+`narrative` と `key_learnings` は、走者があとでスマホで読み返す文章です。コーチの覚え書きではなく、
+`.claude/rules/analysis/analysis-standards.md` §3 の姿勢と言葉で、走者に話すように書きます。Step 1 で読んだ profile の
+いちばん新しい振り返りは走者がこの書き方でよいと認めたものなので、文章の手本にします。
 
 既存の振り返りを残したまま新シーズン分を**追加**する場合は、既存分も含めて全件を `retrospectives` に詰める（洗い替えのため）。
 

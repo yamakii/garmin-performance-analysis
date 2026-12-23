@@ -40,6 +40,11 @@ mcp__garmin-db__get_training_blocks()
 
 各ブロックで確認する項目（phase・期間・purpose・weight_mode・質練の本数と種類・long_run_ladder・cutback_rule・notes。形と値の正本は `save_training_blocks` のツール説明）を、既存値を初期値にして聞く。
 
+`notes` は、走者があとでスマホで読み返す文章です。コーチの覚え書きではなく、
+`.claude/rules/analysis/analysis-standards.md` §3 の姿勢と言葉で、走者に話すように書きます。Step 1 で読んだ登録済みの
+`notes` を文章の手本にします。計画を直したときは、経緯を後ろに足していくのではなく、いまの計画を説明する文章に書き直します
+（以前の版は履歴に残る）。
+
 ### Step 2.5: アンカーなしの対案（大きな計画判断のときだけ）
 
 登録済みの計画から考えると、考え直しを求められても小さな手直しで終わりやすい（既存案がアンカーになる）。
