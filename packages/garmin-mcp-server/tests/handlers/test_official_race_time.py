@@ -27,7 +27,15 @@ _HALF = {
 _OFFICIAL = {
     "official_net_seconds": 7000,
     "official_gross_seconds": 7030,
+    "official_announced_seconds": None,
     "official_status": "provisional",
+}
+# A small meet publishes one time and does not say whether it is net or gross.
+_ANNOUNCED = {
+    "official_net_seconds": None,
+    "official_gross_seconds": None,
+    "official_announced_seconds": 7025,
+    "official_status": None,
 }
 
 
@@ -51,10 +59,13 @@ def _official(db_path: Path) -> dict[str, Any]:
 
 
 @pytest.mark.integration
-def test_official_time_is_saved_and_read_back(initialized_db_path: Path) -> None:
-    _save(initialized_db_path, goals=[{**_HALF, **_OFFICIAL}])
+@pytest.mark.parametrize("official", [_OFFICIAL, _ANNOUNCED])
+def test_official_time_is_saved_and_read_back(
+    initialized_db_path: Path, official: dict[str, Any]
+) -> None:
+    _save(initialized_db_path, goals=[{**_HALF, **official}])
 
-    assert _official(initialized_db_path) == _OFFICIAL
+    assert _official(initialized_db_path) == official
 
 
 @pytest.mark.integration
@@ -88,7 +99,7 @@ def test_official_time_changes_only_where_the_save_says_so(
 
     _save(initialized_db_path, goals=[{**_HALF, "official_gross_seconds": None}])
     assert _official(initialized_db_path) == {
-        "official_net_seconds": 7000,
+        **_OFFICIAL,
         "official_gross_seconds": None,
         "official_status": "final",
     }
@@ -98,7 +109,7 @@ def test_official_time_changes_only_where_the_save_says_so(
 @pytest.mark.parametrize(
     "wrong",
     [
-        # Shown without a mark, a time reads as final: nobody said it is.
+        # A net time without a mark reads as final: nobody said it is.
         {"official_net_seconds": 7000},
         {**_OFFICIAL, "official_status": "速報"},
         # Net starts at the line, so it is never longer than gross.
@@ -139,4 +150,4 @@ def test_migration_adds_official_time_and_keeps_the_goals(
         rows = conn.execute(
             f"SELECT race_name, {', '.join(_OFFICIAL)} FROM athlete_goals"
         ).fetchall()
-    assert rows == [("見本ハーフ", None, None, None)]
+    assert rows == [("見本ハーフ", None, None, None, None)]

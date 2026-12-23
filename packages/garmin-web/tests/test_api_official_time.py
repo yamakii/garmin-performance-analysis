@@ -47,6 +47,7 @@ def test_goal_and_run_list_carry_the_official_time(goal_db_path) -> None:
     for row in (goal, runs[902]):
         assert row["official_net_seconds"] == _NET
         assert row["official_gross_seconds"] == _GROSS
+        assert row["official_announced_seconds"] is None
         assert row["official_status"] == "provisional"
     assert runs[902]["total_time_seconds"] == _WATCH
     # The warm-up of the day is a run of its own.
