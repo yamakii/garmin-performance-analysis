@@ -90,6 +90,18 @@ def test_month_plan_prescription_has_rating_and_rationale(plan_conn) -> None:
 
 
 @pytest.mark.integration
+def test_month_plan_prescription_carries_created_on(plan_conn) -> None:
+    """The home page tells a plan revised this morning from an older one (#1837)."""
+    plan_conn.execute(
+        "UPDATE weekly_prescriptions SET created_at = TIMESTAMP '2026-09-06 22:10:29'"
+    )
+    plan = get_month_plan(plan_conn, "2026-09")
+
+    row = _day(plan, "2026-09-13")["prescriptions"][0]
+    assert row["created_on"] == "2026-09-06"
+
+
+@pytest.mark.integration
 def test_get_month_plan_week_adherence(plan_conn) -> None:
     """Week 9/14 (done / done / skipped / pending) counts as 4 prescribed."""
     plan = get_month_plan(plan_conn, "2026-09")

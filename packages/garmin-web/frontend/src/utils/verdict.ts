@@ -1,9 +1,5 @@
 import type { TrendNarration } from "../api/trends";
-import { purposeLabel, stridesSummary } from "./planLabels";
-import {
-  RECOMMENDATION_LABELS,
-  RECOVERY_STATE_LABELS,
-} from "../labels/recovery";
+import { RECOVERY_STATE_LABELS } from "../labels/recovery";
 import type {
   GoalRace,
   PlanActivity,
@@ -15,23 +11,17 @@ import type {
   WellnessBaselineDeviation,
 } from "../types";
 import { adverseMetricLabels } from "./baselineZ";
+import { isRun, sessionKind, sessionName } from "./planDay";
+import { purposeLabel } from "./planLabels";
 import { daysUntil, formatTargetTime } from "./race";
 
-/**
- * The home page's opening sentence, as data (Morning Brief, #1117).
- *
- * The brief opens with one line: the morning go/no-go verdict, then what that
- * means for today's prescribed session. Both halves are derived here rather
- * than in the component so the wording and the tone are unit-testable without
- * rendering, and so the verdict word stays the shared label every other
- * surface uses (#915).
- */
+/** A page's opening sentence, as data (Morning Brief, #1117). */
 export interface Verdict {
-  /** Bold half: the recommendation word plus a full stop ("休養推奨。"). */
+  /** Bold half, with its full stop. */
   verdict: string;
   /** Colour of the bold half; only 注意 / 悪 get one. */
   tone: "neutral" | "warn" | "bad";
-  /** Regular-weight half: what today's prescription asks for. */
+  /** Regular-weight half. */
   rest: string;
 }
 
@@ -41,71 +31,111 @@ const TONE_BY_RECOMMENDATION: Record<string, Verdict["tone"]> = {
   easy: "warn",
 };
 
-/** "10km" / "8.5km" — a target distance without a trailing ".0". */
-function kmText(km: number): string {
-  return `${Number.isInteger(km) ? String(km) : km.toFixed(1)}km`;
+/**
+ * What the body said this morning, for the line under the home heading: the
+ * state, then what is outside its usual range. The recommendation's own reason
+ * stands in when nothing is, so one low reading is not named twice. `null` when nothing was read.
+ */
+export function bodyState(
+  status: RecoveryStatus | null,
+  baseline: WellnessBaselineDeviation | null,
+): { label: string; tone: Verdict["tone"]; reasons: string } | null {
+  if (status == null) {
+    return null;
+  }
+  const outside = adverseMetricLabels(baseline);
+  return {
+    label:
+      RECOVERY_STATE_LABELS[status.recommendation] ??
+      RECOVERY_STATE_LABELS.unknown,
+    tone: TONE_BY_RECOMMENDATION[status.recommendation] ?? "neutral",
+    reasons:
+      outside.length > 0
+        ? `${outside.join("・")}がいつもの範囲の外。`
+        : status.reasons[0] != null
+          ? `${status.reasons[0]}。`
+          : "",
+  };
 }
 
 /**
- * "イージー 10km、心拍 145 以下。" / "イージー 35分＋流し4本、心拍 145 以下。" —
- * what the prescription asks for.
+ * Whether today's session was planned before this morning's low recovery and
+ * still asks for more than the body is ready for (#1837).
+ *
+ * A plan saved today was made with the reading at hand, so it stands. On an
+ * `easy` morning an easy run is what the reading asks for already.
  */
-function prescriptionText(prescription: Prescription): string {
-  if (prescription.session_type === "rest") {
-    return "今日は休養日。";
+export function needsReview(
+  status: RecoveryStatus | null,
+  prescription: Prescription | null,
+  todayIso: string,
+): boolean {
+  if (
+    status?.date !== todayIso ||
+    prescription?.created_on == null ||
+    prescription.created_on >= todayIso ||
+    !isRun(prescription)
+  ) {
+    return false;
   }
-  const parts = [purposeLabel(prescription)];
-  if (prescription.target_km != null) {
-    parts.push(kmText(prescription.target_km));
-  } else if (prescription.target_minutes != null) {
-    parts.push(`${Math.round(prescription.target_minutes)}分`);
-  }
-  const session = parts.join(" ") + stridesSummary(prescription.strides);
-  return prescription.hr_high != null
-    ? `今日は${session}、心拍 ${prescription.hr_high} 以下。`
-    : `今日は${session}。`;
+  return (
+    status.recommendation === "rest" ||
+    (status.recommendation === "easy" && sessionKind(prescription) !== "easy")
+  );
 }
 
-/**
- * "今日は 10.0km を走りました。" — what already happened today, as the day's
- * total: a warm-up recorded on its own must not stand in for the race after it.
- */
+/** "今日は 10.0km 走りました。" — the day's total, warm-ups included. */
 function activityText(activities: PlanActivity[]): string {
   const km = activities.reduce(
     (sum, activity) => sum + (activity.total_distance_km ?? 0),
     0,
   );
   return km > 0
-    ? `今日は ${km.toFixed(1)}km を走りました。`
+    ? `今日は ${km.toFixed(1)}km 走りました。`
     : "今日のランは記録済みです。";
 }
 
 /**
- * The verdict line of the home page: the morning recommendation plus today's
- * prescription. A day with no prescription says so rather than guessing — the
- * plan is the coach's, not the page's.
+ * The home page's heading: what to do today, and nothing beside it (#1837).
+ *
+ * It used to open with the recovery recommendation and follow it with the
+ * plan, so a morning on which the two disagreed gave two answers. The body is
+ * the reason under the heading now; it takes the heading only when it calls a
+ * plan into question that was made before it.
  *
  * Once today's run is recorded the sentence reports it instead of still asking
  * for it: the prescription's own status can lag the run by a review (#1758).
  */
 export function homeVerdict(
-  status: RecoveryStatus,
+  status: RecoveryStatus | null,
   prescription: Prescription | null,
-  activities: PlanActivity[] = [],
+  activities: PlanActivity[],
+  todayIso: string,
 ): Verdict {
-  const label =
-    RECOMMENDATION_LABELS[status.recommendation] ??
-    RECOMMENDATION_LABELS.unknown;
-  return {
-    verdict: `${label}。`,
-    tone: TONE_BY_RECOMMENDATION[status.recommendation] ?? "neutral",
-    rest:
-      activities.length > 0
-        ? activityText(activities)
-        : prescription != null
-          ? prescriptionText(prescription)
-          : "今日の処方はありません。",
-  };
+  const plain = (verdict: string, rest = ""): Verdict => ({
+    verdict,
+    tone: "neutral",
+    rest,
+  });
+  if (activities.length > 0) {
+    return plain(activityText(activities));
+  }
+  if (prescription == null) {
+    return plain("今日の予定はありません。");
+  }
+  if (prescription.session_type === "rest") {
+    return plain("今日は休養日。");
+  }
+  if (prescription.status === "skipped") {
+    return plain(`今日の${purposeLabel(prescription)}はやめました。`);
+  }
+  if (needsReview(status, prescription, todayIso)) {
+    return { verdict: "走る前に見直し。", tone: "warn", rest: "" };
+  }
+  return plain(
+    `${sessionName(prescription)}。`,
+    prescription.hr_high != null ? `心拍 ${prescription.hr_high} 以下。` : "",
+  );
 }
 
 /**
@@ -114,10 +144,8 @@ export function homeVerdict(
  * recent runs stay in their own section: scanning for them takes long enough
  * that the heading would grow after it was read (#1835).
  *
- * The verdict word is the recommendation read as a state (`回復不足。`), not
- * the prescription word the home page uses (`休養推奨。`): the same value, said
- * in the tense of the question each page asks. Both wordings live in the
- * shared label maps, so a third one cannot appear in a component (#915).
+ * The verdict word is the recommendation read as a state (`回復不足。`), the
+ * same word the home page gives as its reason (#915).
  *
  * A missing reading is not an all-clear: a `baseline` that failed to load
  * drops out of the sentence rather than being reported as 基準内.
@@ -146,24 +174,32 @@ export function conditionVerdict(
 }
 
 /**
- * Today's prescribed session out of the current plan week, or null when the
- * day carries none. The first row wins: a day holds at most one run in
- * practice, and the brief has room for one sentence.
+ * The session a day is about, or null when it carries none: the run before the
+ * strength work beside it, a run still on before one written off.
  */
-export function todayPrescription(
-  week: PlanWeek | null,
-  todayIso: string,
+export function prescriptionOn(
+  weeks: PlanWeek[],
+  dateIso: string,
 ): Prescription | null {
-  const day = week?.days.find((planDay) => planDay.date === todayIso) ?? null;
-  return day?.prescriptions[0] ?? null;
+  const rows =
+    weeks
+      .flatMap((week) => week.days)
+      .find((planDay) => planDay.date === dateIso)?.prescriptions ?? [];
+  const runs = rows.filter(isRun);
+  return (
+    runs.find((row) => row.status !== "skipped") ?? runs[0] ?? rows[0] ?? null
+  );
 }
 
 /** Every run recorded today; empty while the day is still ahead. */
 export function todayActivities(
-  week: PlanWeek | null,
+  weeks: PlanWeek[],
   todayIso: string,
 ): PlanActivity[] {
-  return week?.days.find((day) => day.date === todayIso)?.activities ?? [];
+  return (
+    weeks.flatMap((week) => week.days).find((day) => day.date === todayIso)
+      ?.activities ?? []
+  );
 }
 
 /**

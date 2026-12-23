@@ -71,6 +71,7 @@ _PRESCRIPTION_KEYS = (
     "rating",
     "rationale",
     "status",
+    "created_on",
 )
 
 _ACTIVITY_KEYS = (
@@ -91,7 +92,8 @@ _SELECT_PRESCRIPTIONS = """
     )
     SELECT p.prescription_id, p.date, p.session_type, p.title, p.target_km,
            p.target_minutes, p.hr_high, p.strides, p.purpose, p.allowances,
-           p.structure, p.rating, p.rationale, p.status
+           p.structure, p.rating, p.rationale, p.status,
+           CAST(p.created_at AS DATE) AS created_on
     FROM weekly_prescriptions p
     JOIN latest l ON p.week_start_date = l.week_start_date
                  AND p.batch_id = l.batch_id

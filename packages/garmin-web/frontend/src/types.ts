@@ -1121,6 +1121,8 @@ export interface Prescription {
   /** The coach's one-line comment on the session. */
   rationale?: string | null;
   status: PrescriptionStatus | string;
+  /** The day this version of the plan was saved (#1837). */
+  created_on?: string | null;
 }
 
 /** The run that actually happened on a plan day. */

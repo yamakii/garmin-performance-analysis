@@ -156,11 +156,11 @@ QueryBoundary によるカード単位の失敗、URL に持つフィルタ)は�
 ### 1. Home `/` — `Home Redesign - Morning Brief.dc.html`
 
 Layout: `flex flex-col gap-12`。
-1. **VerdictLine** — verdict = `RECOMMENDATION_LABELS[recommendation]` + 「。」、rest = 当日処方から
-   `今日は{purposeLabel} {target_km}km、心拍 {hr_high} 以下。`(処方なし → `今日の処方はありません。`)。
-   tone: rest → bad, easy → warn, それ以外 neutral。lead = `reasons[0]`、基準外メトリクスがあれば
-   `<span class="text-status-warn font-bold">` で強調。actions: 主ボタン「今日のメニュー詳細」(`px-4 py-2.5 bg-ink text-paper text-sm font-bold rounded-sm`、`/plan` へ)と mono リンク「判定の根拠 → 体調」(`/condition`)。
-2. **VitalsRow** 4 セル: HRV 夜間(`latest_ms` ms、note `基準内 · {lo}–{hi}` / 基準外は warn `+{delta} · 上振れ {days}日目`)、安静時心拍(`median_7d`)、睡眠 / 準備度(`74 / 68` を `/` mono 13 muted 区切り、note 睡眠時間)、負荷 ACWR(note `{status label} · 直近7日 {acute_load_7d}km`)。各セルは `/condition#recovery` 等へリンク。**Hero のチップと SnapshotTiles は削除**(重複排除)。
+1. **今日やること**（#1837）— 見出しは処方だけ（`{purposeLabel} {量}。` + `心拍 {hr_high} 以下。`）。体の判定は並べない。
+   lead = 処方の `rationale`、段取り（`structure`）があれば 1 段 1 行、その下に体の状態と理由を 1 行（色は状態の語だけ）+「体調 →」。
+   判定が rest で走る予定がある日、または easy でポイント練・ロング・レースの日に、処方が今日より前の保存なら、見出しは「走る前に見直し。」（warn）にして元のメニューを下に残す。
+   続けて **明日**: 名前・段取り・コメント。ポイント練の量は `target_minutes`（主練習だけ）ではなく段取りの合計。
+2. **VitalsRow** 4 セル: HRV 夜間(`latest_ms` ms、note `いつもは {lo}–{hi}` / 外れたら warn `いつもの {lo}–{hi} より低い`（高い）)、安静時心拍(`median_7d`)、睡眠 / 準備度(`74 / 68` を `/` mono 13 muted 区切り、note 睡眠時間)、負荷 ACWR(note `{status label} · 直近7日 {acute_load_7d}km`)。各セルは `/condition#recovery` 等へリンク。**Hero のチップと SnapshotTiles は削除**(重複排除)。
 3. **今週** — 見出し `今週` + mono note `MM/DD – MM/DD · {phase} {n}/{total}週 · 走った {km}km`（計画 km は時間で処方した日が 0km になるので出さない）、右に「月間計画 →」。
    **WeekStrip**: Plan と同じ部品で描く。`md` 未満は **WeekList**（見出しなし、1 日 1 行）、`md` 以上は曜日の行と **DayCell** 7 つ。横スクロールなし。隣の月の日も薄くしない。
    休養と代替に注意色は使わない（どちらも問題ではないため）。

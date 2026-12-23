@@ -12,10 +12,12 @@ import type {
 import {
   conditionVerdict,
   goalVerdict,
+  bodyState,
   homeVerdict,
   isBehindTarget,
   performanceVerdict,
-  todayPrescription,
+  needsReview,
+  prescriptionOn,
   type PerformanceKpis,
 } from "./verdict";
 
@@ -47,52 +49,77 @@ function prescription(overrides: Partial<Prescription> = {}): Prescription {
   };
 }
 
+/** The day `status()` was read. */
+const DAY = "2026-09-13";
+const DAY_BEFORE = "2026-09-12";
+
 describe("homeVerdict", () => {
-  it("test_home_verdict_with_prescription", () => {
-    expect(homeVerdict(status("moderate"), prescription())).toEqual({
-      verdict: "通常ラン OK。",
+  it("test_home_headline_is_the_session_alone", () => {
+    expect(homeVerdict(status("moderate"), prescription(), [], DAY)).toEqual({
+      verdict: "イージー 10km。",
       tone: "neutral",
-      rest: "今日はイージー 10km、心拍 145 以下。",
+      rest: "心拍 145 以下。",
     });
+    expect(
+      homeVerdict(null, prescription({ hr_high: null }), [], DAY).rest,
+    ).toBe("");
   });
 
-  it("test_home_verdict_rest_tone", () => {
-    const rest = homeVerdict(status("rest"), null);
-    expect(rest.tone).toBe("bad");
-    expect(rest.verdict).toBe("休養推奨。");
-    expect(rest.rest).toBe("今日の処方はありません。");
-
-    expect(homeVerdict(status("easy"), null).tone).toBe("warn");
-    expect(homeVerdict(status("quality"), null).tone).toBe("neutral");
+  it("test_home_asks_for_a_review_when_recovery_is_low_and_the_plan_is_older", () => {
+    const older = prescription({ created_on: DAY_BEFORE });
+    expect(homeVerdict(status("rest"), older, [], DAY)).toEqual({
+      verdict: "走る前に見直し。",
+      tone: "warn",
+      rest: "",
+    });
+    // A rest day asks for nothing that could be reviewed.
+    expect(
+      needsReview(status("rest"), { ...older, session_type: "rest" }, DAY),
+    ).toBe(false);
+    // Yesterday's reading says nothing about this morning.
+    expect(
+      needsReview({ ...status("rest"), date: DAY_BEFORE }, older, DAY),
+    ).toBe(false);
+    expect(needsReview(null, older, DAY)).toBe(false);
   });
 
-  it("falls back to minutes and drops a missing HR ceiling", () => {
+  it("test_home_keeps_the_session_once_the_plan_was_revised_today", () => {
     expect(
       homeVerdict(
-        status("quality"),
-        prescription({
-          session_type: "long",
-          target_km: null,
-          target_minutes: 150,
-        }),
-      ).rest,
-    ).toBe("今日はロング 150分、心拍 145 以下。");
+        status("rest"),
+        prescription({ created_on: DAY }),
+        [],
+        DAY,
+      ).verdict,
+    ).toBe("イージー 10km。");
+  });
 
-    expect(
-      homeVerdict(status("quality"), prescription({ hr_high: null })).rest,
-    ).toBe("今日はイージー 10km。");
+  it("test_easy_recovery_does_not_question_an_easy_run", () => {
+    const older = { created_on: DAY_BEFORE };
+    expect(needsReview(status("easy"), prescription(older), DAY)).toBe(false);
+    for (const session_type of ["long", "threshold"]) {
+      expect(
+        needsReview(status("easy"), prescription({ ...older, session_type }), DAY),
+      ).toBe(true);
+      expect(
+        needsReview(
+          status("moderate"),
+          prescription({ ...older, session_type }),
+          DAY,
+        ),
+      ).toBe(false);
+    }
   });
 
   it("test_home_verdict_names_the_session_as_the_plan_does", () => {
     expect(
       homeVerdict(
-        status("easy"),
+        status("quality"),
         prescription({ purpose: "recovery", target_km: null, target_minutes: 20 }),
-      ).rest,
-    ).toBe("今日はリカバリー 20分、心拍 145 以下。");
-  });
-
-  it("states the strides add-on of an easy run", () => {
+        [],
+        DAY,
+      ).verdict,
+    ).toBe("リカバリー 20分。");
     expect(
       homeVerdict(
         status("quality"),
@@ -101,8 +128,10 @@ describe("homeVerdict", () => {
           target_minutes: 35,
           strides: { reps: 4 },
         }),
-      ).rest,
-    ).toBe("今日はイージー 35分＋流し4本、心拍 145 以下。");
+        [],
+        DAY,
+      ).verdict,
+    ).toBe("イージー 35分 ＋流し4本。");
   });
 
   it("test_home_verdict_reports_todays_run_once_recorded", () => {
@@ -114,22 +143,44 @@ describe("homeVerdict", () => {
       avg_heart_rate: 140,
     });
 
-    // The whole day counts, not the warm-up that happens to be recorded first.
-    expect(
-      homeVerdict(status("easy"), prescription({ session_type: "long" }), [
-        run(1, 2.0),
-        run(2, 10.04),
-      ]).rest,
-    ).toBe("今日は 12.0km を走りました。");
-  });
-
-  it("says 休養日 for a prescribed rest day", () => {
+    // The whole day counts, not the warm-up that happens to be recorded first,
+    // and a run already done is not sent back for review.
     expect(
       homeVerdict(
         status("rest"),
-        prescription({ session_type: "rest", target_km: null, hr_high: null }),
-      ).rest,
-    ).toBe("今日は休養日。");
+        prescription({ session_type: "long", created_on: DAY_BEFORE }),
+        [run(1, 2.0), run(2, 10.04)],
+        DAY,
+      ),
+    ).toEqual({
+      verdict: "今日は 12.0km 走りました。",
+      tone: "neutral",
+      rest: "",
+    });
+  });
+
+  it("names a rest day, a dropped session and a day without a plan", () => {
+    const say = (row: Prescription | null) =>
+      homeVerdict(status("moderate"), row, [], DAY).verdict;
+    expect(say(prescription({ session_type: "rest", target_km: null }))).toBe(
+      "今日は休養日。",
+    );
+    expect(say(prescription({ status: "skipped" }))).toBe(
+      "今日のイージーはやめました。",
+    );
+    expect(say(null)).toBe("今日の予定はありません。");
+  });
+});
+
+describe("bodyState", () => {
+  it("gives the state, its first reason and what is outside the usual range", () => {
+    const reading = { ...status("rest"), reasons: ["睡眠が短い", "二つ目"] };
+    expect(bodyState(reading, null)).toEqual({
+      label: "回復不足",
+      tone: "bad",
+      reasons: "睡眠が短い。",
+    });
+    expect(bodyState(null, null)).toBeNull();
   });
 });
 
@@ -282,13 +333,13 @@ describe("conditionVerdict", () => {
   });
 });
 
-describe("todayPrescription", () => {
+describe("prescriptionOn", () => {
   it("test_today_prescription_picks_today_row", () => {
-    const week = makeMonthPlan().weeks[1];
+    const weeks = makeMonthPlan().weeks;
 
-    expect(todayPrescription(week, "2026-09-13")?.prescription_id).toBe(2);
-    expect(todayPrescription(week, "2026-09-12")).toBeNull();
-    expect(todayPrescription(null, "2026-09-13")).toBeNull();
+    expect(prescriptionOn(weeks, "2026-09-13")?.prescription_id).toBe(2);
+    expect(prescriptionOn(weeks, "2026-09-12")).toBeNull();
+    expect(prescriptionOn([], "2026-09-13")).toBeNull();
   });
 });
 

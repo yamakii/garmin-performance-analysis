@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { JSX } from "react";
 import { Link } from "react-router-dom";
 import {
   useActivities,
@@ -17,28 +17,37 @@ import QueryBoundary, { type QueryLike } from "../components/QueryBoundary";
 import SectionHeading from "../components/SectionHeading";
 import VerdictLine from "../components/VerdictLine";
 import VitalsRow, { type VitalItem } from "../components/VitalsRow";
-import { distanceRun } from "../utils/planDay";
-import { phaseLabel } from "../utils/planLabels";
+import { distanceRun, sessionName } from "../utils/planDay";
+import { phaseLabel, shortDate } from "../utils/planLabels";
 import { usePageTitle } from "../hooks/usePageTitle";
 import type {
   AcwrStatus,
   AcwrTrend,
   MonthPlan,
   PlanWeek,
+  Prescription,
   RecoveryStatus,
   RecoveryTrend,
   WeeklyReview,
   WellnessBaselineDeviation,
 } from "../types";
-import { BASELINE_METRIC_LABELS, baselineBand, hrvNote } from "../utils/baselineZ";
+import { hrvNote, usualNote } from "../utils/baselineZ";
 import {
   formatDateLabel,
   formatSleepDuration,
   toIsoDate,
 } from "../utils/format";
 import { formatNumber } from "../utils/formatNumber";
-import { homeVerdict, todayActivities, todayPrescription } from "../utils/verdict";
+import {
+  bodyState,
+  homeVerdict,
+  needsReview,
+  prescriptionOn,
+  todayActivities,
+  type Verdict,
+} from "../utils/verdict";
 import ProgressRow from "./dashboard/ProgressRow";
+import SessionDetail from "./dashboard/SessionDetail";
 import WeekStrip from "./dashboard/WeekStrip";
 
 /** The three endpoints behind the vitals row, as one block's worth of data. */
@@ -123,33 +132,119 @@ function weekCaption(plan: MonthPlan | null, week: PlanWeek): string {
   return parts.join(" · ");
 }
 
+/** The day after an ISO date. */
+function dayAfter(iso: string): string {
+  const day = new Date(`${iso}T12:00:00`);
+  day.setDate(day.getDate() + 1);
+  return toIsoDate(day);
+}
+
+const STATE_TONE: Record<Verdict["tone"], string> = {
+  neutral: "text-ink",
+  warn: "text-status-warn",
+  bad: "text-status-bad",
+};
+
+interface TodayData {
+  weeks: PlanWeek[];
+  status: RecoveryStatus | null;
+}
+
 /**
- * The verdict's rationale: the reader's leading reason, plus the baseline
- * metric that is out of band when the reason has not already named it.
+ * ① 今日やること: one answer in the heading, then what it rests on — the
+ * coach's note with its point to stop at, the steps, and the body's state.
  */
-function verdictLead(
-  status: RecoveryStatus,
-  baseline: WellnessBaselineDeviation | null,
-): ReactNode {
-  const reason = status.reasons[0] ?? null;
-  const adverse = (["hrv", "rhr", "readiness"] as const).find(
-    (metric) => baseline?.[metric].adverse === true,
-  );
-  const name = adverse != null ? BASELINE_METRIC_LABELS[adverse] : null;
-  const unmentioned = name != null && !(reason ?? "").includes(name);
-  if (reason == null && !unmentioned) {
-    return null;
-  }
+function Today({
+  weeks,
+  status,
+  baseline,
+  todayIso,
+}: TodayData & {
+  baseline: WellnessBaselineDeviation | null;
+  todayIso: string;
+}): JSX.Element {
+  const prescription = prescriptionOn(weeks, todayIso);
+  const activities = todayActivities(weeks, todayIso);
+  const verdict = homeVerdict(status, prescription, activities, todayIso);
+  const review =
+    activities.length === 0 && needsReview(status, prescription, todayIso);
+  const body = bodyState(status, baseline);
+  const ahead =
+    prescription != null &&
+    activities.length === 0 &&
+    prescription.status !== "skipped"
+      ? prescription
+      : null;
   return (
-    <>
-      {reason}
-      {unmentioned && (
-        <span className="font-bold text-status-warn">
-          {reason != null ? " " : ""}
-          {name}が基準外
-        </span>
+    <div className="flex flex-col gap-5">
+      <VerdictLine
+        verdict={verdict.verdict}
+        verdictTone={verdict.tone}
+        rest={verdict.rest !== "" ? verdict.rest : null}
+        lead={
+          review ? (
+            <>
+              回復が低く、今日の計画はその前に決めたままです。
+              <CliCommand>/daily-checkin</CliCommand> で決め直せます。
+            </>
+          ) : (
+            (ahead?.rationale ?? null)
+          )
+        }
+      />
+      {ahead != null && review && (
+        <div className="flex flex-col gap-1 border-l-2 border-hairline pl-4">
+          <p className="font-mono text-xs text-ink-muted">元のメニュー</p>
+          <SessionSummary prescription={ahead} />
+        </div>
       )}
-    </>
+      {ahead != null && !review && <SessionDetail prescription={ahead} />}
+      {body != null && (
+        <p className="max-w-[640px] text-[15px] leading-[1.7] text-ink-soft">
+          <strong className={STATE_TONE[body.tone]}>{body.label}。</strong>
+          {body.reasons}
+          {status?.date != null && status.date !== todayIso && (
+            <span className="text-ink-muted">
+              （{shortDate(status.date)} の記録）
+            </span>
+          )}
+          <Link
+            to="/condition"
+            className="ml-2 font-mono text-[13px] whitespace-nowrap"
+          >
+            体調 →
+          </Link>
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** A session's name, cap, steps and note, where it is not the heading. */
+function SessionSummary({
+  prescription,
+}: {
+  prescription: Prescription;
+}): JSX.Element {
+  const rest = prescription.session_type === "rest";
+  return (
+    <div className="flex flex-col gap-2">
+      <p className="text-[17px] text-ink">
+        <strong>{rest ? "休養日" : sessionName(prescription)}</strong>
+        {prescription.hr_high != null && (
+          <span className="ml-2 text-[15px] text-ink-soft">
+            心拍 {prescription.hr_high} 以下
+          </span>
+        )}
+      </p>
+      {/* Before the steps: it says on what condition they are run at all. */}
+      {prescription.rationale != null && prescription.rationale !== "" && (
+        <p className="max-w-[640px] text-[15px] leading-[1.7] text-ink-soft">
+          {prescription.rationale}
+        </p>
+      )}
+      <SessionDetail prescription={prescription} />
+    </div>
   );
 }
 
@@ -162,14 +257,10 @@ function vitalsItems(
   const rhr = recovery?.rhr ?? null;
   const acwr = load?.current ?? null;
 
+  const readiness = baseline?.readiness ?? null;
   const hrvLine = hrvNote(baseline?.hrv ?? null, hrv);
   const rhrBaseline = baseline?.rhr ?? null;
-  const rhrBand = baselineBand(rhrBaseline);
   const rhrShown = rhrBaseline?.today ?? rhr?.median_7d ?? null;
-  const rhrDelta =
-    rhrBaseline?.today != null && rhrBaseline.mean != null
-      ? rhrBaseline.today - rhrBaseline.mean
-      : null;
 
   return [
     {
@@ -186,12 +277,7 @@ function vitalsItems(
       // median stands in only when the night was not recorded (#1758).
       value: rhrShown != null ? formatNumber(rhrShown, 0) : "—",
       unit: "bpm",
-      note:
-        rhrBaseline?.adverse === true && rhrDelta != null
-          ? `${rhrDelta > 0 ? "+" : ""}${formatNumber(rhrDelta, 0)} · 基準外`
-          : rhrBand != null
-            ? `基準 ${rhrBand}`
-            : "7日中央値",
+      note: usualNote(rhrBaseline) ?? "7日中央値",
       noteTone: rhrBaseline?.adverse === true ? "warn" : "muted",
       to: "/condition#recovery",
     },
@@ -212,7 +298,13 @@ function vitalsItems(
       // long the night was, which is the number a reader checks a low score
       // against. Body Battery has its own cell on Condition, so repeating it
       // here spent the line on a number shown elsewhere (#1153).
-      note: `睡眠 ${formatSleepDuration(status?.sleep_seconds)}`,
+      note: [
+        `睡眠 ${formatSleepDuration(status?.sleep_seconds)}`,
+        readiness?.adverse === true ? `準備度は${usualNote(readiness) ?? "低い"}` : "",
+      ]
+        .filter((part) => part !== "")
+        .join(" · "),
+      noteTone: readiness?.adverse === true ? "warn" : "muted",
       to: "/condition#today",
     },
     {
@@ -232,9 +324,9 @@ function vitalsItems(
 }
 
 /**
- * Home: the morning brief. It reads as one page top-down — the verdict and
- * today's session, the four numbers behind it, the week it sits in, and how
- * far the season has come.
+ * Home: the morning brief. It reads as one page top-down — what to do today
+ * and why, what tomorrow asks for, the four numbers behind it, the week it sits
+ * in, and how far the season has come.
  *
  * Every block keeps its own `QueryBoundary` (#895): one broken endpoint
  * degrades into a retryable alert in place of that block instead of replacing
@@ -262,6 +354,25 @@ export default function Dashboard() {
         (week) => week.week_start <= todayIso && todayIso <= week.week_end,
       ) ?? null)
     : null;
+
+  const tomorrowIso = dayAfter(todayIso);
+  const tomorrow = Array.isArray(weeks)
+    ? prescriptionOn(weeks, tomorrowIso)
+    : null;
+
+  // The heading is the plan's, so only a missing plan fails it; a recovery
+  // reading that did not load leaves out the reason under it. It waits for
+  // both, and for the baseline the reason names, so that it appears once.
+  const todayQuery: QueryLike<TodayData> = {
+    data:
+      weeks === undefined ||
+      recoveryStatusQuery.isPending ||
+      baselineQuery.isPending
+        ? undefined
+        : { weeks, status: recoveryStatusQuery.data ?? null },
+    error: monthPlanQuery.error,
+    refetch: monthPlanQuery.refetch,
+  };
 
   // The vitals row reads as one block, so it gets one boundary: it shows the
   // first failure (retrying all three) and otherwise renders as soon as any
@@ -304,37 +415,29 @@ export default function Dashboard() {
 
   return (
     <div className="flex flex-col gap-12">
-      {/* ① 判定: 今日どう動くか */}
-      <QueryBoundary label="今日の判定" query={recoveryStatusQuery}>
-        {(status) => {
-          const verdict = homeVerdict(
-            status,
-            todayPrescription(currentWeek, todayIso),
-            todayActivities(currentWeek, todayIso),
-          );
-          return (
-            <VerdictLine
-              verdict={verdict.verdict}
-              verdictTone={verdict.tone}
-              rest={verdict.rest}
-              lead={verdictLead(status, baseline)}
-              actions={
-                <>
-                  <Link
-                    to="/plan"
-                    className="inline-block rounded-sm bg-ink px-4 py-2.5 text-sm font-bold text-paper"
-                  >
-                    今日のメニュー詳細
-                  </Link>
-                  <Link to="/condition" className="font-mono text-[13px]">
-                    判定の根拠 → 体調
-                  </Link>
-                </>
-              }
+      <div className="flex flex-col gap-8">
+        {/* ① 今日やること */}
+        <QueryBoundary label="今日のメニュー" query={todayQuery}>
+          {(data) => (
+            <Today {...data} baseline={baseline} todayIso={todayIso} />
+          )}
+        </QueryBoundary>
+
+        {/* 明日: 前の晩に知りたいこと */}
+        {tomorrow != null && (
+          <section
+            aria-label="明日"
+            className="flex flex-col gap-2 border-t border-hairline pt-4"
+          >
+            <SectionHeading
+              as="h2"
+              title="明日"
+              note={formatDateLabel(tomorrowIso)}
             />
-          );
-        }}
-      </QueryBoundary>
+            <SessionSummary prescription={tomorrow} />
+          </section>
+        )}
+      </div>
 
       {/* ② 今朝の数値: 判定を支える4つの読み */}
       <QueryBoundary label="今朝の数値" query={vitalsQuery}>
