@@ -52,7 +52,7 @@ const EMPTY_MONTH_ADHERENCE = {
   pending: 0,
 };
 
-function monthPlan(prescriptions: unknown[] = []) {
+function monthPlan(prescriptions: unknown[] = [], activities: unknown[] = []) {
   return {
     month: "2026-06",
     week_start_day: 0,
@@ -69,7 +69,7 @@ function monthPlan(prescriptions: unknown[] = []) {
             date: "2026-06-16",
             in_month: true,
             prescriptions,
-            activities: [],
+            activities,
           },
         ],
       },
@@ -82,14 +82,17 @@ function monthPlan(prescriptions: unknown[] = []) {
 function renderDetail(
   reviewData: WeeklyReviewData,
   prescriptions: unknown[] = [],
+  activities: unknown[] = [],
 ) {
-  return renderVersions([reviewData], prescriptions);
+  return renderVersions([reviewData], prescriptions, activities);
 }
 
 /** Renders the page with one saved version per review payload (newest first). */
 function renderVersions(
   reviewDataList: WeeklyReviewData[],
   prescriptions: unknown[] = [],
+  activities: unknown[] = [],
+  planStatus = 200,
 ) {
   const versions = reviewDataList.map((reviewData, i) => ({
     review_id: i + 1,
@@ -109,11 +112,11 @@ function renderVersions(
     vi.fn().mockImplementation((input: RequestInfo | URL) => {
       const url = typeof input === "string" ? input : input.toString();
       const payload = url.includes("/api/plan/month")
-        ? monthPlan(prescriptions)
+        ? monthPlan(prescriptions, activities)
         : versions;
       return Promise.resolve(
         new Response(JSON.stringify(payload), {
-          status: 200,
+          status: url.includes("/api/plan/month") ? planStatus : 200,
           headers: { "Content-Type": "application/json" },
         }),
       );
@@ -135,15 +138,152 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+const LONG_22 = {
+  prescription_id: 11,
+  session_type: "long",
+  title: "ロング 22km",
+  target_km: 22,
+  target_minutes: null,
+  hr_high: 150,
+  rating: "🟡",
+  rationale: "心拍を上げないように。",
+  status: "prescribed",
+};
+
+const RUN_21 = {
+  activity_id: 9000000301,
+  activity_name: "ラン",
+  total_distance_km: 21.4,
+  avg_pace_seconds_per_km: 380,
+  avg_heart_rate: 146,
+};
+
 describe("WeeklyReviewDetail", () => {
-  it("WeeklyReviewDetail still shows 週次レビュー heading and 一覧へ link", async () => {
+  it("test_week_page_title_names_the_week_and_links_its_neighbours", async () => {
     renderDetail(fullReview);
 
     expect(
-      await screen.findByRole("heading", { level: 1, name: "週次レビュー" }),
+      await screen.findByRole("heading", { level: 1, name: "6/15〜6/21 の週" }),
     ).toBeInTheDocument();
-    const backLink = screen.getByRole("link", { name: "← 一覧へ" });
-    expect(backLink).toHaveAttribute("href", "/weekly-reviews");
+    const link = (name: string) => screen.getByRole("link", { name });
+    expect(link("← 一覧へ")).toHaveAttribute("href", "/weekly-reviews");
+    expect(link("前の週")).toHaveAttribute("href", "/weekly-reviews/2026-06-08");
+    expect(link("次の週")).toHaveAttribute("href", "/weekly-reviews/2026-06-22");
+  });
+
+  it("test_week_page_opens_with_the_overall_comment", async () => {
+    renderDetail(fullReview);
+
+    const overall = await screen.findByText("総じて順調です。");
+    expect(screen.getByText("コーチの見立て（6/22 時点）")).toBeInTheDocument();
+    const days = screen.getByRole("heading", { level: 2, name: "7日間" });
+    expect(
+      overall.compareDocumentPosition(days) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    // What the review was weighed from is one fold, closed.
+    const fold = screen.getByText("レビューの材料").closest("details");
+    expect(fold).not.toHaveAttribute("open");
+    expect(within(fold!).getByText("目標との整合")).toBeInTheDocument();
+  });
+
+  it("test_week_days_pair_the_plan_with_the_run", async () => {
+    renderDetail(fullReview, [LONG_22], [RUN_21]);
+
+    const run = await screen.findByRole("link", { name: /21\.4km/ });
+    expect(run).toHaveAttribute("href", "/activities/9000000301");
+    const day = run.closest("li");
+    expect(day).toHaveTextContent("16 火");
+    expect(day).toHaveTextContent("ロング 22km");
+    expect(day).toHaveTextContent("6:20/km · 146bpm");
+    // The prescription's own comment wins over the stored verdict (#1021).
+    expect(day).toHaveTextContent("心拍を上げないように。");
+    expect(day).not.toHaveTextContent("good");
+    expect(screen.getByText("走った 21.4km · 1回")).toBeInTheDocument();
+  });
+
+  it("test_week_page_has_no_table_to_scroll_for_the_days", async () => {
+    renderDetail(fullReview, [LONG_22]);
+
+    const days = await screen.findByRole("region", { name: "7日間" });
+    expect(within(days).getByText("ロング 22km")).toBeInTheDocument();
+    expect(days.querySelector("table")).toBeNull();
+  });
+
+  it("test_empty_actuals_are_not_drawn", async () => {
+    renderDetail({ ...fullReview, this_week: { note: "自由記述だけ" } });
+
+    await screen.findByText("総じて順調です。");
+    expect(screen.queryByText("実績サマリー")).not.toBeInTheDocument();
+    expect(screen.queryByText("実績データがありません")).not.toBeInTheDocument();
+  });
+
+  it("test_stale_version_shows_its_own_plan", async () => {
+    renderVersions(
+      [
+        { ...fullReview, overall: "最新版の総評です。" },
+        {
+          ...fullReview,
+          overall: "旧版の総評です。",
+          verdict: [{ date: "2026-06-16", session: "閾値走", rating: "✅" }],
+        },
+      ],
+      [LONG_22],
+    );
+
+    expect(await screen.findByText("ロング 22km")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("版を選択:"), {
+      target: { value: "1" },
+    });
+    expect(screen.getByText("旧版の総評です。")).toBeInTheDocument();
+    expect(screen.getByText("前に保存した版のレビューです。")).toBeInTheDocument();
+    expect(screen.getByText("閾値走")).toBeInTheDocument();
+    expect(screen.queryByText("ロング 22km")).not.toBeInTheDocument();
+  });
+
+  it("opens the next week at its latest version", async () => {
+    renderVersions(
+      [
+        { ...fullReview, overall: "最新版の総評です。" },
+        { ...fullReview, overall: "旧版の総評です。" },
+      ],
+      [LONG_22],
+    );
+    fireEvent.change(await screen.findByLabelText("版を選択:"), {
+      target: { value: "1" },
+    });
+    expect(screen.getByText("旧版の総評です。")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("link", { name: "次の週" }));
+    expect(await screen.findByText("最新版の総評です。")).toBeInTheDocument();
+    expect(
+      screen.queryByText("前に保存した版のレビューです。"),
+    ).not.toBeInTheDocument();
+  });
+
+  it("says when the plan could not be read, not that nobody ran", async () => {
+    renderVersions([{ overall: "総評です。" }], [], [], 500);
+    expect(
+      await screen.findByText(/予定と記録を読み込めませんでした/),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("予定も記録もありません")).not.toBeInTheDocument();
+  });
+
+  it("test_unreviewed_week_still_shows_its_days", async () => {
+    renderVersions([], [LONG_22], [RUN_21]);
+
+    expect(
+      await screen.findByText("この週のレビューはありません"),
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByRole("link", { name: /21\.4km/ }),
+    ).toBeInTheDocument();
+  });
+
+  it("shows the review's own rows for a week without prescriptions", async () => {
+    renderDetail(fullReview);
+
+    expect(await screen.findByText("Easy Run", { selector: "span" })).toBeInTheDocument();
+    expect(screen.getByText("good")).toBeInTheDocument();
   });
 
   it("test_renders_garmin_next_week_table", async () => {
@@ -194,55 +334,6 @@ describe("WeeklyReviewDetail", () => {
     expect(
       screen.queryByRole("heading", { name: "来週のGarminワークアウト" }),
     ).toBeNull();
-  });
-
-  it("test_renders_prescriptions_with_status_chips", async () => {
-    renderDetail(fullReview, [
-      {
-        prescription_id: 11,
-        session_type: "long",
-        title: "ロング 22km",
-        target_km: 22,
-        target_minutes: null,
-        hr_high: 150,
-        status: "done",
-      },
-    ]);
-
-    // The structured row replaces the prose verdict row for that day, keeping
-    // the coach's rating and comment alongside the target and status.
-    expect(await screen.findByText("ロング 22km")).toBeInTheDocument();
-    expect(screen.getByText("22km ≤150")).toBeInTheDocument();
-    expect(screen.getByText("実施")).toBeInTheDocument();
-    // The 2026-06-16 verdict merged onto the prescription of that day.
-    expect(screen.getByText("good")).toBeInTheDocument();
-    expect(
-      screen.getByRole("columnheader", { name: "目標" }),
-    ).toBeInTheDocument();
-  });
-
-  it("prefers prescription.rating/rationale over the stored verdict", async () => {
-    renderDetail(fullReview, [
-      {
-        prescription_id: 12,
-        session_type: "long",
-        title: "ロング 22km",
-        target_km: 22,
-        target_minutes: null,
-        hr_high: 150,
-        rating: "✅",
-        rationale: "ラダー2段目。HR 150 を超えないように。",
-        status: "done",
-      },
-    ]);
-
-    // The prescription row is canonical (#1021): its rating and comment win
-    // over the same day's stored verdict ("◎" / "good").
-    expect(
-      await screen.findByText("ラダー2段目。HR 150 を超えないように。"),
-    ).toBeInTheDocument();
-    expect(screen.getByText("良好")).toBeInTheDocument();
-    expect(screen.queryByText("good")).not.toBeInTheDocument();
   });
 
   it("test_renders_intensity_distribution", async () => {
@@ -366,45 +457,6 @@ describe("WeeklyReviewDetail", () => {
     expect(screen.queryByText("週次ランプ")).not.toBeInTheDocument();
   });
 
-  it("renders three group headings 実績 / 評価 / 次アクション", async () => {
-    renderDetail(fullReview);
-
-    expect(
-      await screen.findByRole("region", { name: ACTUALS_GROUP }),
-    ).toBeInTheDocument();
-    expect(screen.getByRole("region", { name: "評価" })).toBeInTheDocument();
-    expect(
-      screen.getByRole("region", { name: "次アクション" }),
-    ).toBeInTheDocument();
-  });
-
-  it("test_weekly_group_headings", async () => {
-    renderDetail(fullReview);
-
-    // The groups are the page's h2s...
-    for (const name of [ACTUALS_GROUP, "評価", "次アクション"]) {
-      expect(
-        await screen.findByRole("heading", { level: 2, name }),
-      ).toBeInTheDocument();
-    }
-
-    // ...and every card inside a group is an h3 under it, so the outline
-    // reflects the grouping instead of one flat run of h2 cards (#912).
-    const group = screen.getByRole("region", { name: ACTUALS_GROUP });
-    expect(
-      within(group).getByRole("heading", { level: 3, name: "実績サマリー" }),
-    ).toBeInTheDocument();
-    expect(
-      within(group).getByRole("heading", { level: 3, name: "体重トラッキング" }),
-    ).toBeInTheDocument();
-    expect(
-      within(screen.getByRole("region", { name: "評価" })).getByRole("heading", {
-        level: 3,
-        name: "対象週プラン評価",
-      }),
-    ).toBeInTheDocument();
-  });
-
   it("places 実績サマリー under the actuals group", async () => {
     renderDetail(fullReview);
 
@@ -439,13 +491,6 @@ describe("WeeklyReviewDetail", () => {
     expect(screen.queryByText("今週の実績")).not.toBeInTheDocument();
   });
 
-  it("places 対象週プラン評価 under 評価 group", async () => {
-    renderDetail(fullReview);
-
-    const group = await screen.findByRole("region", { name: "評価" });
-    expect(within(group).getByText("対象週プラン評価")).toBeInTheDocument();
-  });
-
   it("still hides 目標逆算フェーズ when periodization absent", async () => {
     renderDetail({ this_week: { volume_km: 30 } });
 
@@ -453,48 +498,6 @@ describe("WeeklyReviewDetail", () => {
       await screen.findByRole("heading", { level: 3, name: "実績サマリー" }),
     ).toBeInTheDocument();
     expect(screen.queryByText("目標逆算フェーズ")).not.toBeInTheDocument();
-  });
-
-  it("omits 目標逆算フェーズ from nav when periodization absent", async () => {
-    renderDetail({ this_week: { volume_km: 30 } });
-
-    const nav = await screen.findByRole("navigation", {
-      name: "セクション目次",
-    });
-    expect(within(nav).queryByText("目標逆算フェーズ")).not.toBeInTheDocument();
-  });
-
-  it("includes 実績サマリー and 総評 in nav when present", async () => {
-    renderDetail(fullReview);
-
-    const nav = await screen.findByRole("navigation", {
-      name: "セクション目次",
-    });
-    const actuals = within(nav).getByRole("link", { name: "実績サマリー" });
-    const overall = within(nav).getByRole("link", { name: "総評" });
-    expect(actuals).toHaveAttribute("href", "#wr-actuals");
-    expect(overall).toHaveAttribute("href", "#wr-overall");
-
-    // The corresponding Section cards carry the matching anchor ids.
-    expect(document.getElementById("wr-actuals")).not.toBeNull();
-    expect(document.getElementById("wr-overall")).not.toBeNull();
-  });
-
-  it("renders 総評 last when present", async () => {
-    renderDetail(fullReview);
-
-    const overallHeading = await screen.findByRole("heading", {
-      level: 2,
-      name: "総評",
-    });
-    expect(overallHeading).toBeInTheDocument();
-    // 総評 is standalone: not nested inside the 次アクション group region.
-    expect(
-      overallHeading.closest('section[aria-label="次アクション"]'),
-    ).toBeNull();
-    // ...and it is the last Section card heading in DOM order.
-    const cardHeadings = screen.getAllByRole("heading", { level: 2 });
-    expect(cardHeadings[cardHeadings.length - 1]).toHaveTextContent("総評");
   });
 
   it("test_actuals_rendered_as_stat_tiles", async () => {
@@ -584,67 +587,10 @@ describe("WeeklyReviewDetail", () => {
     expect(phase).not.toHaveAttribute("data-tone");
   });
 
-  it("test_verdict_ratings_as_badges", async () => {
-    renderDetail({
-      verdict: [
-        { date: "2026-06-16", session: "Easy Run", rating: "✅" },
-        { date: "2026-06-18", session: "Tempo", rating: "🟡" },
-        { date: "2026-06-20", session: "Long Run", rating: "🔴" },
-      ],
-    });
-
-    await screen.findByRole("heading", { level: 3, name: "対象週プラン評価" });
-
-    // The badge is the word alone now, so the tone sits on the element that
-    // carries the text.
-    expect(screen.getByText("良好")).toHaveAttribute("data-tone", "good");
-    expect(screen.getByText("注意")).toHaveAttribute("data-tone", "warn");
-    expect(screen.getByText("要改善")).toHaveAttribute("data-tone", "bad");
-  });
-
-  it("test_verdict_emoji_has_text", async () => {
-    renderDetail({
-      verdict: [
-        { date: "2026-06-16", session: "Easy Run", rating: "✅" },
-        { date: "2026-06-18", session: "Tempo", rating: "🟡" },
-        { date: "2026-06-20", session: "Long Run", rating: "🔴" },
-      ],
-    });
-
-    await screen.findByRole("heading", { level: 3, name: "対象週プラン評価" });
-
-    // The word is the whole verdict: the decorative mark is gone from the DOM
-    // entirely, so colour and emoji can no longer be the only carrier (#912).
-    expect(screen.getByText("要改善").textContent).toBe("要改善");
-    expect(document.body.textContent).not.toMatch(/[✅🟡🔴]/u);
-  });
-
-  it("test_verdict_table_header_matches_splits", async () => {
-    renderDetail({
-      verdict: [{ date: "2026-06-16", session: "Easy Run", rating: "✅" }],
-    });
-
-    await screen.findByRole("heading", { level: 3, name: "対象週プラン評価" });
-
-    // Every table head on the page wears the ActivityDetail Splits styling.
-    const heads = document.querySelectorAll("thead tr");
-    expect(heads.length).toBeGreaterThan(0);
-    for (const head of heads) {
-      expect(head).toHaveClass(
-        "border-b",
-        "border-ink",
-        "font-mono",
-        "text-[11px]",
-        "tracking-[0.04em]",
-        "text-ink-muted",
-      );
-    }
-  });
-
   it("test_prose_sections_clamped", async () => {
     renderDetail({ overall: LONG_OVERALL });
 
-    await screen.findByRole("heading", { level: 2, name: "総評" });
+    await screen.findByRole("region", { name: "総評" });
 
     const toggle = screen.getByRole("button", { name: "続きを読む" });
     fireEvent.click(toggle);
@@ -662,12 +608,12 @@ describe("WeeklyReviewDetail", () => {
       ],
     });
 
-    await screen.findByRole("heading", { level: 3, name: "推奨アクション" });
+    await screen.findByRole("heading", { level: 2, name: "申し送り" });
 
     // The lead action stands on its own, outside the disclosure.
     expect(screen.getByText("月曜は休養に充てる").closest("details")).toBeNull();
 
-    const details = screen.getByText("他の推奨 2件").closest("details");
+    const details = screen.getByText("残りの申し送り 2件").closest("details");
     expect(details).not.toBeNull();
     expect(details!.hasAttribute("open")).toBe(false);
     expect(within(details!).getByText("水曜はテンポ走を20分")).toBeInTheDocument();
@@ -683,11 +629,11 @@ describe("WeeklyReviewDetail", () => {
       recommendations: ["**26km を既定**とする", "補強は **25分**"],
     });
 
-    await screen.findByRole("heading", { level: 3, name: "推奨アクション" });
+    await screen.findByRole("heading", { level: 2, name: "申し送り" });
 
     // The lead action and the folded ones are markdown, not raw asterisks.
     expect(screen.getByText("26km を既定").tagName).toBe("STRONG");
-    const details = screen.getByText("他の推奨 1件").closest("details");
+    const details = screen.getByText("残りの申し送り 1件").closest("details");
     expect(within(details!).getByText("25分").tagName).toBe("STRONG");
     expect(document.body.textContent).not.toContain("**");
   });
@@ -765,66 +711,4 @@ describe("WeeklyReviewDetail", () => {
     expect(text).not.toHaveAttribute("data-tone");
   });
 
-  it("test_weekly_review_tables_have_scroll_wrapper", async () => {
-    renderDetail(
-      {
-        ...fullReview,
-        garmin_conflicts: [
-          {
-            date: "2026-06-20",
-            garmin_title: "Anaerobic Base",
-            reason: "ロング走の前日に高強度が入っています",
-          },
-        ],
-      },
-      [
-        {
-          prescription_id: 11,
-          session_type: "rest",
-          title: "完全休養（ロング翌日）",
-          target_km: null,
-          target_minutes: null,
-          hr_high: null,
-          status: "registered",
-        },
-      ],
-    );
-
-    await screen.findByRole("heading", { level: 3, name: "対象週プラン評価" });
-
-    // On a 390px screen the comment column used to fall off the page with no
-    // way to reach it: every table scrolls inside its own wrapper (#1144).
-    const tables = document.querySelectorAll("table");
-    expect(tables.length).toBeGreaterThan(0);
-    for (const table of tables) {
-      expect(table.parentElement).toHaveClass("overflow-x-auto");
-      expect(table.className).toMatch(/min-w-\[/);
-    }
-  });
-
-  it("test_version_select_and_sections_nav_unchanged", async () => {
-    renderVersions([
-      { ...fullReview, overall: "最新版の総評です。" },
-      { ...fullReview, overall: "旧版の総評です。" },
-    ]);
-
-    const select = await screen.findByLabelText("版を選択:");
-    expect(screen.getByText("全2版")).toBeInTheDocument();
-    expect(screen.getByText("最新版の総評です。")).toBeInTheDocument();
-
-    // The in-page nav still links every rendered Section card.
-    const nav = screen.getByRole("navigation", { name: "セクション目次" });
-    expect(
-      within(nav).getByRole("link", { name: "実績サマリー" }),
-    ).toHaveAttribute("href", "#wr-actuals");
-    expect(within(nav).getByRole("link", { name: "総評" })).toHaveAttribute(
-      "href",
-      "#wr-overall",
-    );
-
-    // Switching versions still swaps the rendered payload.
-    fireEvent.change(select, { target: { value: "1" } });
-    expect(screen.getByText("旧版の総評です。")).toBeInTheDocument();
-    expect(screen.queryByText("最新版の総評です。")).not.toBeInTheDocument();
-  });
 });

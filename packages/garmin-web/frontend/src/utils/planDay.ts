@@ -25,7 +25,9 @@ const QUALITY_PURPOSES = new Set(["intervals", "progression", "fartlek"]);
 /** Rows that ask for something other than a run. */
 const NON_RUN_TYPES = new Set(["rest", "strength", "cross"]);
 
-export function isRun(prescription: Prescription): boolean {
+export function isRun(
+  prescription: Pick<Prescription, "session_type">,
+): boolean {
   return !NON_RUN_TYPES.has(prescription.session_type);
 }
 

@@ -108,7 +108,7 @@ Detail and fallback routes (no nav entry):
 |-------|--------------|---------|
 | `/activities/:id` | activity list, recent runs | One run, read in the order a runner asks (no stars, no points): header (when and where, purpose + distance as the name, 処方の判定と注意フラグ, KPI row, one sentence against the last run of the same kind and a like distance from `/similar-run`) → コーチの総評 (`run_note`: story and 持ち越す 1 点 open, the points and the question folded) → ランの流れ (one chart on a real distance or elapsed-time axis: a panel per metric with the `report.flow` steps over the `/time-series` readings, the elevation below; the scenes of `report.moments`, numbered on the chart only on a multi-step session; then every split in a four-column table, or the 区間 table with its laps folded) → 計画との照合 (`report.plan.checks`: a table only for what was off) → いつもと比べて (`report.signals`: a track only for what left the athlete's own range + HR zones) and コースと条件 (conditions, GPS track) → 次のセッション (`report.next_session`, only when the plan names it) → phases and `以前の分析（旧形式）` behind disclosures。フォーム異常のあるスプリット行を強調（`/split-anomalies`）、過去分析の版切り替えあり |
 | `/weekly-reviews` | plan grid | Weekly review list, latest version per week |
-| `/weekly-reviews/:weekStart` | plan grid, review list, home plan card | One week's review plus its version switch |
+| `/weekly-reviews/:weekStart` | plan grid, review list, home plan card | One week as a page: the coach's overall comment, seven days of plan / run / comment, the hand-over note, and folded material; earlier versions at the end |
 | `*` | mistyped or stale URLs | 404 page rendered inside the layout, so the nav stays one click away |
 
 Cross-cutting behaviour worth knowing before editing a page:
