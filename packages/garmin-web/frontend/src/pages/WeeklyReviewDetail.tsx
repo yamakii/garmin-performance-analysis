@@ -2,21 +2,17 @@ import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useMonthPlan, useWeeklyReviewVersions } from "../api/hooks";
 import { CARD_CLASS } from "../components/Card";
+import CoachNote from "../components/CoachNote";
 import ClampedProse from "../components/ClampedProse";
 import Disclosure from "../components/Disclosure";
 import EmptyState from "../components/EmptyState";
 import { PageError, PageLoading } from "../components/PageState";
 import SectionHeading from "../components/SectionHeading";
-import SectionNav, { type NavItem } from "../components/SectionNav";
-import StatusBadge from "../components/StatusBadge";
 import VitalsRow, { type VitalItem } from "../components/VitalsRow";
 import VersionSelect from "../components/VersionSelect";
-import {
-  sessionLabel,
-  statusLabel,
-  statusTone,
-  targetSummary,
-} from "../utils/planLabels";
+import WeekDays from "../components/plan/WeekDays";
+import { distanceRun } from "../utils/planDay";
+import { shortDate } from "../utils/planLabels";
 import MarkdownText from "../components/report/MarkdownText";
 
 import { usePageTitle } from "../hooks/usePageTitle";
@@ -24,38 +20,34 @@ import {
   formatDate,
   formatIntensityShare,
   intensityLabel,
+  toIsoDate,
   weekEndIso,
 } from "../utils/format";
 import { formatNumber, formatSigned } from "../utils/formatNumber";
-import { ratingMeta } from "../utils/verdictRating";
 import type { WeeklyReviewEnergy } from "../types";
 import { verdictText, verdictTone } from "./trends/energyBalanceLabels";
 
 /**
  * One card. Its title is an h3 because the card lives inside a `Group` whose
- * title is the h2 (#912); the standalone 総評 card belongs to no group and
- * passes `level={2}` so the outline never claims it as a child of 次アクション.
+ * title is the h2 (#912).
  */
 function Section({
   id,
   title,
-  level = 3,
   children,
 }: {
   id?: string;
   title: string;
-  level?: 2 | 3;
   children: React.ReactNode;
 }) {
-  const Heading = level === 2 ? "h2" : "h3";
   return (
     <section
       id={id}
       className={`scroll-mt-20 ${CARD_CLASS}`}
     >
-      <Heading className="mb-3 text-base font-semibold text-ink">
+      <h3 className="mb-3 text-base font-semibold text-ink">
         {title}
-      </Heading>
+      </h3>
       {children}
     </section>
   );
@@ -172,20 +164,6 @@ function StatVitals({
   return <VitalsRow items={shown} ariaLabel={ariaLabel} columns={3} size="sm" />;
 }
 
-/**
- * Verdict cell: the word the rating stands for, and nothing else (#1187).
- *
- * The emoji used to ride along as a decorative scanning aid, but the word is
- * what is announced and read, and a page of coloured circles is exactly the
- * noise the brief is trying to remove. `good` is the badge's unfilled default,
- * so an ordinary week stays quiet. An unrecognized rating is shown as-is, since
- * its text is all we know.
- */
-function VerdictBadge({ rating }: { rating: string }) {
-  const { tone, label } = ratingMeta(rating);
-  return <StatusBadge tone={tone}>{label}</StatusBadge>;
-}
-
 /** "Aレース（フルマラソン）まで 12週" countdown label, or null when unknown. */
 function raceCountdown(
   label: string,
@@ -200,27 +178,50 @@ function raceCountdown(
   return `${label}レース${name}まで ${remaining}`;
 }
 
+/** The ISO day `days` after another; null for a string that is not a date. */
+function shiftDay(iso: string | undefined, days: number): string | null {
+  const date = new Date(`${iso}T00:00:00Z`);
+  if (Number.isNaN(date.getTime())) {
+    return null;
+  }
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
 /**
- * Page title + the way back to the list. Shared with the empty state so an
- * unknown week is still a navigable page rather than a dead end.
+ * The week as the page's title, with the weeks either side and the list.
+ * Shared with the empty state, so a week nobody reviewed is not a dead end.
  */
-function PageHeader() {
+function PageHeader({ weekStart }: { weekStart: string | undefined }) {
+  const end = shiftDay(weekStart, 6);
+  const previous = shiftDay(weekStart, -7);
+  const next = shiftDay(weekStart, 7);
   return (
-    <div className="flex items-start justify-between gap-3">
-      <SectionHeading title="週次レビュー" />
-      <Link
-        to="/weekly-reviews"
-        className="font-mono text-[13px]"
+    <div className="flex flex-col gap-3">
+      <nav
+        aria-label="週の移動"
+        className="flex flex-wrap items-baseline gap-x-5 gap-y-1 font-mono text-[13px]"
       >
-        ← 一覧へ
-      </Link>
+        <Link to="/weekly-reviews">← 一覧へ</Link>
+        {previous != null && (
+          <Link to={`/weekly-reviews/${previous}`}>前の週</Link>
+        )}
+        {next != null && <Link to={`/weekly-reviews/${next}`}>次の週</Link>}
+      </nav>
+      <SectionHeading
+        title={
+          weekStart != null && end != null
+            ? `${shortDate(weekStart)}〜${shortDate(end)} の週`
+            : "週次レビュー"
+        }
+      />
     </div>
   );
 }
 
 export default function WeeklyReviewDetail() {
   const { weekStart } = useParams<{ weekStart: string }>();
-  usePageTitle(weekStart != null ? `週次レビュー ${weekStart}` : "週次レビュー");
+  usePageTitle(weekStart != null ? `${shortDate(weekStart)} の週` : "週次レビュー");
   const [selectedIndex, setSelectedIndex] = useState(0);
   const versionsQuery = useWeeklyReviewVersions(weekStart);
   const versions = versionsQuery.data ?? [];
@@ -241,10 +242,20 @@ export default function WeeklyReviewDetail() {
   }
   // An unreviewed (or mistyped) week has no versions. It used to render
   // nothing at all — a white page with no explanation and no way back (#914).
+  const planWeeks = monthPlanQuery.data?.weeks;
+  const planWeek = Array.isArray(planWeeks)
+    ? (planWeeks.find((week) => week.week_start === weekStart) ?? null)
+    : null;
+  const days = planWeek?.days ?? [];
+  const todayIso = toIsoDate(new Date());
+
   if (versions.length === 0) {
+    const planned = days.some(
+      (day) => day.prescriptions.length > 0 || day.activities.length > 0,
+    );
     return (
       <div className="flex flex-col gap-8">
-        <PageHeader />
+        <PageHeader weekStart={weekStart} />
         <EmptyState
           message="この週のレビューはありません"
           hint={
@@ -256,12 +267,16 @@ export default function WeeklyReviewDetail() {
             </Link>
           }
         />
+        {planned && (
+          <WeekDays days={days} verdict={[]} asWritten={false} todayIso={todayIso} />
+        )}
       </div>
     );
   }
 
   const review = versions[Math.min(selectedIndex, versions.length - 1)];
   const data = review.review_data;
+  const written = review.created_at ?? review.review_date;
   const thisWeek = data?.this_week;
   const periodization = data?.periodization;
   const verdict = data?.verdict ?? [];
@@ -272,20 +287,6 @@ export default function WeeklyReviewDetail() {
   // keep their raw planned-workout table.
   const garminConflicts = data?.garmin_conflicts ?? [];
   const showConflicts = garminConflicts.length > 0;
-  const planWeeks = monthPlanQuery.data?.weeks;
-  const planWeek = Array.isArray(planWeeks)
-    ? (planWeeks.find((week) => week.week_start === weekStart) ?? null)
-    : null;
-  const prescriptions = (planWeek?.days ?? []).flatMap((day) =>
-    day.prescriptions.map((prescription) => ({ ...prescription, date: day.date })),
-  );
-  // The verdict is per day, so it merges onto the prescription of that day
-  // instead of being replaced by it.
-  const verdictByDate = new Map(
-    verdict
-      .filter((row) => row.date != null)
-      .map((row) => [row.date as string, row]),
-  );
   const intensityDistribution = thisWeek?.intensity_distribution;
   const intensityEntries =
     intensityDistribution != null
@@ -318,64 +319,52 @@ export default function WeeklyReviewDetail() {
       ? `実績（${formatDate(actualsWeekStart)} 〜 ${formatDate(actualsWeekEnd)}）`
       : "実績";
   const [firstRecommendation, ...moreRecommendations] = recommendations;
-  const hasNextActions =
-    recommendations.length > 0 ||
-    garminNextWeek.length > 0 ||
-    showConflicts ||
-    data?.continuity_note != null;
-
-  // In-page nav: list only the Section cards that actually render below.
-  const navItems: NavItem[] =
-    data == null
-      ? []
-      : [
-          { id: "wr-actuals", label: "実績サマリー" },
-          weightTracking != null
-            ? { id: "wr-weight", label: "体重トラッキング" }
-            : null,
-          typeof recovery === "string"
-            ? { id: "wr-recovery", label: "リカバリー" }
-            : null,
-          { id: "wr-verdict", label: "対象週プラン評価" },
-          data.goal_alignment != null
-            ? { id: "wr-goal", label: "目標との整合" }
-            : null,
-          periodization != null
-            ? { id: "wr-periodization", label: "目標逆算フェーズ" }
-            : null,
-          typeof weeklyRamp === "string"
-            ? { id: "wr-ramp", label: "週次ランプ" }
-            : null,
-          recommendations.length > 0
-            ? { id: "wr-recommendations", label: "推奨アクション" }
-            : null,
-          showConflicts
-            ? { id: "wr-garmin", label: "Garmin との衝突" }
-            : garminNextWeek.length > 0
-              ? { id: "wr-garmin", label: "来週のGarminワークアウト" }
-              : null,
-          data.continuity_note != null
-            ? { id: "wr-continuity", label: "前回からの継続性" }
-            : null,
-          data.overall != null ? { id: "wr-overall", label: "総評" } : null,
-        ].filter((item): item is NavItem => item !== null);
+  // An earlier version keeps the plan it was written for; only the latest one
+  // goes with the prescriptions as they stand.
+  const isStale = selectedIndex > 0;
+  const reviewDays =
+    days.length > 0
+      ? days
+      : verdict
+          .filter((row) => row.date != null)
+          .map((row) => ({
+            date: row.date as string,
+            in_month: true,
+            prescriptions: [],
+            activities: [],
+          }))
+          .filter(
+            (day, index, all) =>
+              all.findIndex((other) => other.date === day.date) === index,
+          );
+  const km = distanceRun(days);
+  const runCount = days.flatMap((day) => day.activities).length;
+  // The saved figures of the week before. Reviews that keep them only as free
+  // notes have nothing to draw, and an empty card says less than none (#1839).
+  const hasActuals =
+    typeof thisWeek?.volume_km === "number" ||
+    typeof thisWeek?.run_count === "number" ||
+    thisWeek?.hr_discipline != null ||
+    intensityEntries.length > 0 ||
+    (Array.isArray(thisWeek?.highlights) && thisWeek.highlights.length > 0);
+  const hasMaterial =
+    hasActuals || weightTracking != null || typeof recovery === "string";
+  const hasAssessment =
+    data?.goal_alignment != null ||
+    periodization != null ||
+    typeof weeklyRamp === "string";
+  const hasCarryOver =
+    showConflicts || garminNextWeek.length > 0 || data?.continuity_note != null;
 
   return (
     <div className="flex flex-col gap-8">
-      <PageHeader />
-      <p className="font-mono text-sm text-ink-muted">
-        {formatDate(review.week_start_date)} 〜 {formatDate(review.week_end_date)}
-      </p>
+      <PageHeader weekStart={weekStart} />
 
-      <VersionSelect
-        id="version-select"
-        options={versions.map((v) => ({
-          key: String(v.review_id),
-          stamp: v.created_at ?? v.review_date,
-        }))}
-        selectedIndex={selectedIndex}
-        onSelect={setSelectedIndex}
-      />
+      {isStale && (
+        <p className="text-sm font-bold text-status-warn">
+          前に保存した版のレビューです。
+        </p>
+      )}
 
       {data == null ? (
         <p className="py-4 text-center text-sm text-ink-muted">
@@ -383,14 +372,74 @@ export default function WeeklyReviewDetail() {
         </p>
       ) : (
         <>
-          {/* Sticky in-page table of contents (rendered sections only) */}
-          <SectionNav items={navItems} />
+          {/* What the coach made of the week comes first (#1839). */}
+          {data.overall != null && (
+            <section
+              aria-label="総評"
+              className="flex max-w-[720px] flex-col gap-1"
+            >
+              {/* Written before the week was run, so it says when: on a week
+                  gone by it would read as the verdict on the result. */}
+              {written != null && (
+                <p className="text-[13px] text-ink-muted">
+                  コーチの見立て（{shortDate(written)} 時点）
+                </p>
+              )}
+              <ClampedProse text={data.overall} lines={8} markdown />
+            </section>
+          )}
 
-          {/* ① Actuals week (W-1) — actuals, body, recovery */}
+          <section aria-label="7日間" className="flex flex-col gap-3">
+            <SectionHeading
+              as="h2"
+              title="7日間"
+              note={
+                runCount > 0
+                  ? `走った ${formatNumber(km, 1)}km · ${runCount}回`
+                  : undefined
+              }
+            />
+            {reviewDays.length > 0 ? (
+              <WeekDays
+                days={reviewDays}
+                verdict={verdict}
+                asWritten={isStale}
+                todayIso={todayIso}
+              />
+            ) : (
+              <p className="text-sm text-ink-muted">予定も記録もありません</p>
+            )}
+          </section>
+
+          {recommendations.length > 0 && (
+            <section aria-label="申し送り" className="flex flex-col gap-3">
+              <SectionHeading as="h2" title="申し送り" />
+              {/* The lead action is the one to act on; the rest are folded
+                  away so the block states a single next step (#906). */}
+              <CoachNote>{firstRecommendation}</CoachNote>
+              {moreRecommendations.length > 0 && (
+                <Disclosure title={`残りの申し送り ${moreRecommendations.length}件`}>
+                  <ul className="max-w-[720px] list-disc space-y-1 pl-5 text-sm leading-[1.7] text-ink-soft">
+                    {moreRecommendations.map((rec, i) => (
+                      // eslint-disable-next-line react-x/no-array-index-key
+                      <li key={i}>
+                        <MarkdownText inline>{rec}</MarkdownText>
+                      </li>
+                    ))}
+                  </ul>
+                </Disclosure>
+              )}
+            </section>
+          )}
+
+          {(hasMaterial || hasAssessment || hasCarryOver) && (
+            <Disclosure title="レビューの材料">
+              <div className="flex flex-col gap-8">
+          {hasMaterial && (
           <Group title={actualsTitle}>
-            {/* Actuals-week totals */}
+            {hasActuals && (
             <Section id="wr-actuals" title="実績サマリー">
-              {thisWeek != null ? (
+              {thisWeek != null && (
                 <div className="space-y-3 text-sm text-ink-soft">
                   <StatVitals
                     ariaLabel="今週の数値"
@@ -430,10 +479,9 @@ export default function WeeklyReviewDetail() {
                       </ul>
                     )}
                 </div>
-              ) : (
-                <p className="text-sm text-ink-muted">実績データがありません</p>
               )}
             </Section>
+            )}
 
             {/* Weight tracking (#597) */}
             {weightTracking != null && (
@@ -495,157 +543,9 @@ export default function WeeklyReviewDetail() {
               </Section>
             )}
           </Group>
-
-          {/* ② Assessment — plan verdict, goal alignment, periodization, ramp */}
+          )}
+          {hasAssessment && (
           <Group title="評価">
-            {/* Prescriptions (with the verdict merged in) — target-week plan
-                evaluation. Weeks that predate the structured rows keep the
-                verdict-only table below. */}
-            <Section id="wr-verdict" title="対象週プラン評価">
-              {prescriptions.length > 0 ? (
-                <ScrollTable>
-                  <thead>
-                    <tr className="border-b border-ink font-mono text-[11px] tracking-[0.04em] text-ink-muted">
-                      <th
-                        scope="col"
-                        className={`px-2 py-2 text-left font-medium ${NOWRAP_CELL}`}
-                      >
-                        日付
-                      </th>
-                      <th
-                        scope="col"
-                        className={`min-w-[8rem] px-2 py-2 text-left font-medium ${NOWRAP_CELL}`}
-                      >
-                        セッション
-                      </th>
-                      <th
-                        scope="col"
-                        className={`px-2 py-2 text-left font-medium ${NOWRAP_CELL}`}
-                      >
-                        目標
-                      </th>
-                      <th
-                        scope="col"
-                        className={`px-2 py-2 text-center font-medium ${NOWRAP_CELL}`}
-                      >
-                        状態
-                      </th>
-                      <th
-                        scope="col"
-                        className={`px-2 py-2 text-center font-medium ${NOWRAP_CELL}`}
-                      >
-                        評価
-                      </th>
-                      <th scope="col" className="px-2 py-2 text-left font-medium">
-                        コメント
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-hairline">
-                    {prescriptions.map((prescription) => {
-                      // The prescription row is the canonical plan, rating and
-                      // comment included (#1021); the stored verdict is only a
-                      // fallback for weeks saved before the split.
-                      const graded = verdictByDate.get(prescription.date);
-                      const rating = prescription.rating ?? graded?.rating;
-                      const comment = prescription.rationale ?? graded?.comment;
-                      return (
-                        <tr
-                          key={prescription.prescription_id}
-                          className="hover:bg-surface"
-                        >
-                          <td
-                            className={`px-2 py-2 text-left font-mono text-ink-soft ${NOWRAP_CELL}`}
-                          >
-                            {prescription.date}
-                          </td>
-                          <td className="min-w-[8rem] px-2 py-2 text-left text-ink-soft">
-                            {prescription.title ||
-                              sessionLabel(prescription.session_type)}
-                          </td>
-                          <td
-                            className={`px-2 py-2 text-left font-mono text-ink-muted ${NOWRAP_CELL}`}
-                          >
-                            {targetSummary(prescription) || "-"}
-                          </td>
-                          <td className={`px-2 py-2 text-center ${NOWRAP_CELL}`}>
-                            <StatusBadge tone={statusTone(prescription.status)}>
-                              {statusLabel(prescription.status)}
-                            </StatusBadge>
-                          </td>
-                          <td className={`px-2 py-2 text-center ${NOWRAP_CELL}`}>
-                            {rating != null ? (
-                              <VerdictBadge rating={rating} />
-                            ) : (
-                              "-"
-                            )}
-                          </td>
-                          <td className="px-2 py-2 text-left text-ink-muted">
-                            {comment ?? "-"}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </ScrollTable>
-              ) : verdict.length > 0 ? (
-                <ScrollTable minWidthClass="min-w-[32rem]">
-                  <thead>
-                    <tr className="border-b border-ink font-mono text-[11px] tracking-[0.04em] text-ink-muted">
-                      <th
-                        scope="col"
-                        className={`px-2 py-2 text-left font-medium ${NOWRAP_CELL}`}
-                      >
-                        日付
-                      </th>
-                      <th
-                        scope="col"
-                        className={`min-w-[8rem] px-2 py-2 text-left font-medium ${NOWRAP_CELL}`}
-                      >
-                        セッション
-                      </th>
-                      <th
-                        scope="col"
-                        className={`px-2 py-2 text-center font-medium ${NOWRAP_CELL}`}
-                      >
-                        評価
-                      </th>
-                      <th scope="col" className="px-2 py-2 text-left font-medium">
-                        コメント
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-hairline">
-                    {verdict.map((v, i) => (
-                      // eslint-disable-next-line react-x/no-array-index-key
-                      <tr key={i} className="hover:bg-surface">
-                        <td
-                          className={`px-2 py-2 text-left font-mono text-ink-soft ${NOWRAP_CELL}`}
-                        >
-                          {v.date ?? "-"}
-                        </td>
-                        <td className="min-w-[8rem] px-2 py-2 text-left text-ink-soft">
-                          {v.session ?? "-"}
-                        </td>
-                        <td className={`px-2 py-2 text-center ${NOWRAP_CELL}`}>
-                          {v.rating != null ? (
-                            <VerdictBadge rating={v.rating} />
-                          ) : (
-                            "-"
-                          )}
-                        </td>
-                        <td className="px-2 py-2 text-left text-ink-muted">
-                          {v.comment ?? "-"}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </ScrollTable>
-              ) : (
-                <p className="text-sm text-ink-muted">評価データがありません</p>
-              )}
-            </Section>
-
             {/* Goal alignment */}
             {data.goal_alignment != null && (
               <Section id="wr-goal" title="目標との整合">
@@ -708,36 +608,9 @@ export default function WeeklyReviewDetail() {
               </Section>
             )}
           </Group>
-
-          {/* ③ Next — recommendations, planned workouts, continuity */}
-          {hasNextActions && (
-            <Group title="次アクション">
-              {/* Recommendations */}
-              {recommendations.length > 0 && (
-                <Section id="wr-recommendations" title="推奨アクション">
-                  {/* The lead action is the one to act on; the rest are folded
-                      away so the card states a single next step (#906). */}
-                  <p className="text-sm font-medium text-ink-soft">
-                    <MarkdownText inline>{firstRecommendation}</MarkdownText>
-                  </p>
-                  {moreRecommendations.length > 0 && (
-                    <Disclosure
-                      title={`他の推奨 ${moreRecommendations.length}件`}
-                      className="mt-3"
-                    >
-                      <ul className="list-disc space-y-1 pl-5 text-sm text-ink-soft">
-                        {moreRecommendations.map((rec, i) => (
-                          // eslint-disable-next-line react-x/no-array-index-key
-                          <li key={i}>
-                            <MarkdownText inline>{rec}</MarkdownText>
-                          </li>
-                        ))}
-                      </ul>
-                    </Disclosure>
-                  )}
-                </Section>
-              )}
-
+          )}
+          {hasCarryOver && (
+            <Group title="Garmin と前回のレビュー">
               {/* Garmin conflicts (#980): only the calendar items that
                   contradict the block are worth acting on. */}
               {showConflicts && (
@@ -849,19 +722,21 @@ export default function WeeklyReviewDetail() {
               )}
             </Group>
           )}
-
-          {/* Overall — closing verdict, standalone (no parent Group → h2) */}
-          {data.overall != null && (
-            <Section id="wr-overall" title="総評" level={2}>
-              <ClampedProse
-                text={data.overall}
-                lines={PROSE_CLAMP_LINES}
-                markdown
-              />
-            </Section>
+              </div>
+            </Disclosure>
           )}
         </>
       )}
+
+      <VersionSelect
+        id="version-select"
+        options={versions.map((v) => ({
+          key: String(v.review_id),
+          stamp: v.created_at ?? v.review_date,
+        }))}
+        selectedIndex={selectedIndex}
+        onSelect={setSelectedIndex}
+      />
     </div>
   );
 }
