@@ -124,7 +124,7 @@ QueryBoundary によるカード単位の失敗、URL に持つフィルタ)は�
 
 | 既存 | 変更 |
 |---|---|
-| `components/Layout.tsx` | 2段ヘッダー。1段目: ブランド(`text-[15px] font-bold`)+ 右端に日付 `font-mono text-xs text-ink-muted` (`YYYY-MM-DD DDD`)。2段目: nav 6 リンク `gap-5 text-sm`、active は `font-bold text-ink border-b-2 border-ink -mb-px`、非 active は `text-ink-muted`。`flex-wrap` で折り返し(横スクロール禁止)。ヘッダー全体 `border-b border-hairline`、sticky・shadow なし。`<main>` は `max-w-[880px] mx-auto px-6 pt-10 pb-24 flex flex-col gap-12`。skip link は維持。 |
+| `components/Layout.tsx` | 2段ヘッダー。1段目: ブランド(`text-[15px] font-bold`)+ 右端に日付 `font-mono text-xs text-ink-muted` (`YYYY-MM-DD DDD`)。2段目: nav 6 リンク `gap-5 text-sm`、active は `font-bold text-ink border-b-2 border-ink -mb-px`、非 active は `text-ink-muted`。名前は幅 390 で 1 段に収まる長さにし、折り返しも横スクロールもしない（#1835）。ヘッダー全体 `border-b border-hairline`、sticky・shadow なし。`<main>` は `max-w-[880px] mx-auto px-6 pt-10 pb-24 flex flex-col gap-12`。skip link は維持。 |
 | `components/Card.ts` `CARD_CLASS` | `"border-t border-hairline pt-4"` に変更(白カード廃止)。`Card.test.ts` の禁止文字列も更新し、`rounded-xl`, `shadow-sm`, `bg-gradient-to-br` を新たに禁止。 |
 | `components/SectionHeading.tsx` | eyebrow(英語アイブロウ)を削除。`as="h2"` は `text-lg font-bold`。新 prop `note?: string` を右に `font-mono text-xs text-ink-muted` で。 |
 | `components/StatusBadge.tsx` | 丸ピル廃止。`font-mono text-[11px] font-medium tracking-[0.04em] px-1.5 py-[3px] rounded-sm border`。tone: `good` → `border-hairline text-ink-soft`(無塗り)、`info` → 同じ、`warn` → `bg-warn-tint border-warn-line text-status-warn`、`bad` → `bg-bad-tint border-bad-line text-status-bad`。新 tone `today` → `bg-accent text-paper border-accent`。 |
@@ -159,8 +159,8 @@ Layout: `flex flex-col gap-12`。
 1. **VerdictLine** — verdict = `RECOMMENDATION_LABELS[recommendation]` + 「。」、rest = 当日処方から
    `今日は{purposeLabel} {target_km}km、心拍 {hr_high} 以下。`(処方なし → `今日の処方はありません。`)。
    tone: rest → bad, easy → warn, それ以外 neutral。lead = `reasons[0]`、基準外メトリクスがあれば
-   `<span class="text-status-warn font-bold">` で強調。actions: 主ボタン「今日のメニュー詳細」(`px-4 py-2.5 bg-ink text-paper text-sm font-bold rounded-sm`、`/plan` へ)と mono リンク「判定の根拠 → コンディション」(`/condition`)。
-2. **VitalsRow** 4 セル: HRV 夜間(`latest_ms` ms、note `基準内 · {lo}–{hi}` / 基準外は warn `+{delta} · 上振れ {days}日目`)、安静時心拍(`median_7d`)、睡眠 / 準備度(`74 / 68` を `/` mono 13 muted 区切り、note 睡眠時間)、負荷 ACWR(note `{status label} · 週 {load_km}km`)。各セルは `/condition#recovery` 等へリンク。**Hero のチップと SnapshotTiles は削除**(重複排除)。
+   `<span class="text-status-warn font-bold">` で強調。actions: 主ボタン「今日のメニュー詳細」(`px-4 py-2.5 bg-ink text-paper text-sm font-bold rounded-sm`、`/plan` へ)と mono リンク「判定の根拠 → 体調」(`/condition`)。
+2. **VitalsRow** 4 セル: HRV 夜間(`latest_ms` ms、note `基準内 · {lo}–{hi}` / 基準外は warn `+{delta} · 上振れ {days}日目`)、安静時心拍(`median_7d`)、睡眠 / 準備度(`74 / 68` を `/` mono 13 muted 区切り、note 睡眠時間)、負荷 ACWR(note `{status label} · 直近7日 {acute_load_7d}km`)。各セルは `/condition#recovery` 等へリンク。**Hero のチップと SnapshotTiles は削除**(重複排除)。
 3. **今週** — 見出し `今週` + mono note `MM/DD – MM/DD · {phase} {n}/{total}週 · 走った {km}km`（計画 km は時間で処方した日が 0km になるので出さない）、右に「月間計画 →」。
    **WeekStrip**: Plan と同じ部品で描く。`md` 未満は **WeekList**（見出しなし、1 日 1 行）、`md` 以上は曜日の行と **DayCell** 7 つ。横スクロールなし。隣の月の日も薄くしない。
    休養と代替に注意色は使わない（どちらも問題ではないため）。

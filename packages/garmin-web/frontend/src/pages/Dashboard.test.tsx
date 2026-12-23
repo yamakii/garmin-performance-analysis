@@ -268,9 +268,6 @@ describe("Dashboard", () => {
     expect(screen.getByText(/Garmin基準割れ 2日連続/)).toHaveClass(
       "text-status-warn",
     );
-    // The same words as 体調: the km are the seven days the ratio is made of,
-    // not a calendar week (#1835).
-    expect(screen.getByText("最適 · 直近7日 26.4km")).toBeInTheDocument();
 
     // ③ 今週: seven days with today marked, plus the coach note.
     expect(
@@ -294,6 +291,18 @@ describe("Dashboard", () => {
     expect(
       screen.getByRole("link", { name: "すべてのラン →" }),
     ).toBeInTheDocument();
+  });
+
+  it("test_home_acwr_note_names_the_last_seven_days", async () => {
+    mockAll();
+    renderDashboard();
+
+    // The same words as 体調: the km are the seven days the ratio is made of,
+    // not a calendar week (#1835).
+    expect(
+      await screen.findByText("最適 · 直近7日 26.4km"),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/ 週 6\.5km/)).not.toBeInTheDocument();
   });
 
   it("test_dashboard_week_caption_states_the_distance_run", async () => {

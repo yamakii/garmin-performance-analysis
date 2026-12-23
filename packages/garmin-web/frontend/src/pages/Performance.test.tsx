@@ -227,6 +227,24 @@ describe("Performance", () => {
     }
   });
 
+  it("test_hard_time_is_not_a_warning_colour", async () => {
+    stubFetch();
+    renderPerformance();
+    await screen.findByRole("img", {
+      name: "走行時間と低い強度の割合のグラフ",
+    });
+
+    // Hard running is a share of the month, not a fault (#1835).
+    const hard = charts
+      .get("走行時間と低い強度の割合のグラフ")
+      ?.series?.find((series) => series.name === "Z3以上");
+    expect(hard?.itemStyle?.color).toBe(HARD_TIME_COLOR);
+    expect([
+      METRIC_COLORS.heart_rate,
+      ...Object.values(THRESHOLD_LINE),
+    ]).not.toContain(HARD_TIME_COLOR);
+  });
+
   it("test_period_switch_moves_every_chart", async () => {
     stubFetch();
     renderPerformance();
@@ -253,17 +271,6 @@ describe("Performance", () => {
     expect(
       charts.get("走行時間と低い強度の割合のグラフ")?.xAxis.data,
     ).toHaveLength(12);
-
-    // test_hard_time_is_not_a_warning_colour: a share of the month, not a
-    // fault (#1835).
-    const hard = charts.get("走行時間と低い強度の割合のグラフ")?.series?.find(
-      (series) => series.name === "Z3以上",
-    );
-    expect(hard?.itemStyle?.color).toBe(HARD_TIME_COLOR);
-    expect([
-      METRIC_COLORS.heart_rate,
-      ...Object.values(THRESHOLD_LINE),
-    ]).not.toContain(HARD_TIME_COLOR);
 
     const segment = screen.getByRole("group", { name: "期間" });
     fireEvent.click(within(segment).getByRole("button", { name: "半年" }));
