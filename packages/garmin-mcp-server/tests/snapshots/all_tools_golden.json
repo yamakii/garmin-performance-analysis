@@ -121,7 +121,7 @@
   },
   {
     "name": "insert_section_analysis_dict",
-    "description": "Register a run_note coach review: append it to section_analyses as a new version (fresh run_id; readers treat the latest version as canonical, prior versions are kept). The same gates as the analyze-activity merge run first: the section schema (only run_note passes), no emoji in the prose, and the grounding gate (the run report must exist and every evidence key, moment and signal must resolve against it); the report's scenes are stored with the note. A rejected section writes nothing. Returns {success, activity_id, section_type, errors}.",
+    "description": "Register a run_note coach review: append it to section_analyses as a new version (fresh run_id; readers treat the latest version as canonical, prior versions are kept). The same gates as the analyze-activity merge run first: the section schema (only run_note passes), no emoji or internal words (field names, status values) in the prose, and the grounding gate (the run report must exist and every evidence key, moment and signal must resolve against it); the report's scenes are stored with the note. A rejected section writes nothing. Returns {success, activity_id, section_type, errors}.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -152,7 +152,7 @@
   },
   {
     "name": "validate_section_json",
-    "description": "Validate a run_note coach review against its Pydantic schema. Returns {valid: bool, errors: list[str]}. Only section_type run_note is accepted. This checks the schema only: the grounding gate (every evidence key must resolve against the run report) runs at merge, so valid: true does not mean the merge will accept it.",
+    "description": "Validate a run_note coach review against its Pydantic schema. Returns {valid: bool, errors: list[str]}. Only section_type run_note is accepted. Internal words (field names, status values) in the prose are errors too. Nothing else is checked: the grounding gate (every evidence key must resolve against the run report) runs at merge, so valid: true does not mean the merge will accept it.",
     "inputSchema": {
       "type": "object",
       "properties": {

@@ -21,9 +21,31 @@ import json
 import logging
 from typing import Any
 
-from garmin_mcp.validation.pictographs import reject_pictographs
+from garmin_mcp.validation.internal_words import (
+    find_internal_words,
+    internal_words_message,
+)
+from garmin_mcp.validation.pictographs import find_pictographs
 
 logger = logging.getLogger(__name__)
+
+
+# Copied from the CONTEXT bundle as data; the prose fields sit beside them.
+_COPIED_DATA_KEYS = frozenset({"headline_metrics", "fusion_flags"})
+
+
+def trend_prose_problems(analysis_data: Any) -> list[str]:
+    """Why the narration cannot be shown to the athlete (empty when it can)."""
+    problems: list[str] = []
+    emoji_paths = find_pictographs(analysis_data)
+    if emoji_paths:
+        problems.append(
+            f"emoji in prose at {', '.join(emoji_paths)}; write the word instead"
+        )
+    hits = find_internal_words(analysis_data, exempt_keys=_COPIED_DATA_KEYS)
+    if hits:
+        problems.append(internal_words_message(hits))
+    return problems
 
 
 def insert_trend_analysis(trend: dict[str, Any], db_path: str | None = None) -> bool:
@@ -40,10 +62,13 @@ def insert_trend_analysis(trend: dict[str, Any], db_path: str | None = None) -> 
         ``True`` on success.
 
     Raises:
-        ValueError: When the narration carries emoji (Issue #1428).
+        ValueError: When the narration carries emoji (Issue #1428) or internal
+            words (Issue #1847).
     """
     # The narration is rendered on the web Trends page.
-    reject_pictographs(trend.get("analysis_data"), where="save_trend_narration")
+    problems = trend_prose_problems(trend.get("analysis_data"))
+    if problems:
+        raise ValueError(f"save_trend_narration: {'; '.join(problems)}")
 
     if db_path is None:
         from garmin_mcp.utils.paths import get_database_dir

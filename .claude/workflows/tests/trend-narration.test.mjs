@@ -172,3 +172,14 @@ test('test_no_proofread_stage', () => {
   assert.doesNotMatch(src, /proofread/i)
   assert.equal(src.match(/phase: 'Finalize'/g).length, 1)
 })
+
+test('test_narration_prompt_checks_the_draft_before_it_is_saved', () => {
+  const out = narrationPrompt({
+    tempDir: '/tmp/trend_week_2026-06-15',
+    periodStart: '2026-06-15',
+    periodEnd: '2026-06-21',
+    granularity: 'week',
+  })
+  // The save refuses internal words, so the writer has to clear them itself (#1847).
+  assert.match(out, /save_trend_narration \/tmp\/trend_week_2026-06-15 --check/)
+})

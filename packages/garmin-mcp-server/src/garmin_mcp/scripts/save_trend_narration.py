@@ -19,11 +19,38 @@ import json
 import os
 from typing import Any
 
-from garmin_mcp.database.inserters.trend_analyses import insert_trend_analysis
+from garmin_mcp.database.inserters.trend_analyses import (
+    insert_trend_analysis,
+    trend_prose_problems,
+)
 
 _REQUIRED_KEYS = ("granularity", "period_start", "period_end", "analysis_data")
 
 AGENT_NAME = "trend-narration"
+
+
+def check_trend_narration(analysis_data: dict[str, Any]) -> list[str]:
+    """What the narrator has to rewrite before the save accepts the draft."""
+    return trend_prose_problems(analysis_data)
+
+
+def _load_trend(temp_dir: str) -> dict[str, Any]:
+    """Read ``<temp_dir>/trend.json`` and check its structure (fail-closed)."""
+    path = os.path.join(temp_dir, "trend.json")
+    if not os.path.exists(path):
+        raise FileNotFoundError(f"trend.json not found in {temp_dir}")
+
+    with open(path, encoding="utf-8") as fh:
+        data: dict[str, Any] = json.load(fh)
+
+    missing = [k for k in _REQUIRED_KEYS if k not in data]
+    if missing:
+        raise ValueError(f"trend.json missing required keys: {missing}")
+    if not isinstance(data["analysis_data"], dict):
+        raise ValueError("trend.json 'analysis_data' must be an object")
+    if data["granularity"] not in ("week", "month"):
+        raise ValueError(f"invalid granularity: {data['granularity']!r}")
+    return data
 
 
 def save_trend_narration(temp_dir: str, db_path: str | None = None) -> dict[str, Any]:
@@ -41,21 +68,7 @@ def save_trend_narration(temp_dir: str, db_path: str | None = None) -> dict[str,
         ValueError: When a required key is missing or ``analysis_data`` is not a
             dict (fail-closed — never persist a malformed narration row).
     """
-    path = os.path.join(temp_dir, "trend.json")
-    if not os.path.exists(path):
-        raise FileNotFoundError(f"trend.json not found in {temp_dir}")
-
-    with open(path, encoding="utf-8") as fh:
-        data = json.load(fh)
-
-    missing = [k for k in _REQUIRED_KEYS if k not in data]
-    if missing:
-        raise ValueError(f"trend.json missing required keys: {missing}")
-    if not isinstance(data["analysis_data"], dict):
-        raise ValueError("trend.json 'analysis_data' must be an object")
-    if data["granularity"] not in ("week", "month"):
-        raise ValueError(f"invalid granularity: {data['granularity']!r}")
-
+    data = _load_trend(temp_dir)
     trend = {
         "granularity": data["granularity"],
         "period_start": data["period_start"],
@@ -81,7 +94,19 @@ def main() -> int:
         default=None,
         help="Explicit DuckDB path (default: configured database).",
     )
+    parser.add_argument(
+        "--check",
+        action="store_true",
+        help="Only list what the save would refuse; writes nothing.",
+    )
     args = parser.parse_args()
+
+    if args.check:
+        problems = check_trend_narration(_load_trend(args.temp_dir)["analysis_data"])
+        print(
+            json.dumps({"ok": not problems, "problems": problems}, ensure_ascii=False)
+        )
+        return 1 if problems else 0
 
     result = save_trend_narration(args.temp_dir, db_path=args.db_path)
     print(json.dumps(result, default=str))

@@ -149,11 +149,18 @@ def _insert_section_analysis_dict(
 def _validate_section_json(
     reader: GarminDBReader, p: ValidateSectionJsonParams
 ) -> dict[str, Any]:
+    from garmin_mcp.validation.internal_words import (
+        find_internal_words,
+        internal_words_message,
+    )
     from garmin_mcp.validation.section_schemas import validate_section_data
 
     valid, errors = validate_section_data(p.section_type, p.analysis_data)
+    word_hits = find_internal_words(p.analysis_data)
+    if word_hits:
+        errors = [*errors, internal_words_message(word_hits)]
     return {
-        "valid": valid,
+        "valid": valid and not word_hits,
         "errors": errors,
         "section_type": p.section_type,
     }
@@ -223,7 +230,8 @@ ANALYSIS_TOOLS: list[ToolDef] = [
             "a new version (fresh run_id; readers treat the latest version as "
             "canonical, prior versions are kept). The same gates as the "
             "analyze-activity merge run first: the section schema (only "
-            "run_note passes), no emoji in the prose, and the grounding gate "
+            "run_note passes), no emoji or internal words (field names, status "
+            "values) in the prose, and the grounding gate "
             "(the run report must exist and every evidence key, moment and "
             "signal must resolve against it); the report's scenes are stored "
             "with the note. A rejected section writes nothing. Returns "
@@ -240,7 +248,8 @@ ANALYSIS_TOOLS: list[ToolDef] = [
         description=(
             "Validate a run_note coach review against its Pydantic schema. "
             "Returns {valid: bool, errors: list[str]}. Only section_type "
-            "run_note is accepted. This checks the schema only: the grounding "
+            "run_note is accepted. Internal words (field names, status values) in "
+            "the prose are errors too. Nothing else is checked: the grounding "
             "gate (every evidence key must resolve against the run report) runs "
             "at merge, so valid: true does not mean the merge will accept it."
         ),
