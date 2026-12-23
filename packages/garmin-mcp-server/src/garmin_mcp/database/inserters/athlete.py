@@ -43,10 +43,16 @@ import logging
 import re
 from typing import Any
 
-from garmin_mcp.validation.internal_words import reject_internal_words
+from garmin_mcp.validation.internal_words import (
+    DEFAULT_EXEMPT_KEYS,
+    reject_internal_words,
+)
 from garmin_mcp.validation.pictographs import reject_pictographs
 
 logger = logging.getLogger(__name__)
+
+# Workout names a weekly review copies from Garmin Connect: data, not prose.
+_COPIED_GARMIN_KEYS = frozenset({"garmin_title", "garmin_next_week"})
 
 
 _GOAL_FIELDS = (
@@ -428,7 +434,11 @@ def insert_weekly_review(review: dict[str, Any], db_path: str | None = None) -> 
         )
     # The review prose is rendered by the web app.
     reject_pictographs(review_data, where="save_weekly_review")
-    reject_internal_words(review_data, where="save_weekly_review")
+    reject_internal_words(
+        review_data,
+        where="save_weekly_review",
+        exempt_keys=DEFAULT_EXEMPT_KEYS | _COPIED_GARMIN_KEYS,
+    )
 
     if db_path is None:
         from garmin_mcp.utils.paths import get_database_dir

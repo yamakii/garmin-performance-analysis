@@ -6,6 +6,7 @@ athlete. Every tool that stores prose the web app shows refuses it, names where
 it is, and writes nothing, so the coach rewrites it before it is read.
 """
 
+import json
 from pathlib import Path
 from typing import Any
 
@@ -13,7 +14,10 @@ import pytest
 
 from garmin_mcp.database.connection import get_connection
 from garmin_mcp.database.db_reader import GarminDBReader
-from garmin_mcp.scripts.save_trend_narration import check_trend_narration
+from garmin_mcp.scripts.save_trend_narration import (
+    check_trend_narration,
+    save_trend_narration,
+)
 from garmin_mcp.worker import handle
 
 _REVIEW = {
@@ -123,7 +127,7 @@ def test_save_tool_refuses_internal_words(
     resp = _save(initialized_db_path, tool, args)
 
     assert "error" in str(resp)
-    assert path in str(resp) and word in str(resp)
+    assert f"{path} ({word}" in str(resp)
     assert _count(initialized_db_path, table) == before
 
 
@@ -200,3 +204,75 @@ def test_trend_narration_check_lists_every_internal_word() -> None:
         assert word in problems
     assert "headline_metrics" not in problems
     assert "key_learnings" not in problems
+
+
+@pytest.mark.integration
+def test_save_refuses_a_trend_narration_that_skipped_the_check(
+    initialized_db_path: Path, tmp_path: Path
+) -> None:
+    trend = {
+        "granularity": "week",
+        "period_start": "2026-09-21",
+        "period_end": "2026-09-27",
+        "analysis_data": {"narrative": "負荷は undertraining の範囲です。"},
+    }
+    (tmp_path / "trend.json").write_text(json.dumps(trend), encoding="utf-8")
+
+    with pytest.raises(ValueError, match=r"narrative \(undertraining\)"):
+        save_trend_narration(str(tmp_path), db_path=str(initialized_db_path))
+
+    assert _count(initialized_db_path, "trend_analyses") == 0
+
+
+@pytest.mark.integration
+def test_insert_refuses_a_run_note_that_skipped_the_validation(
+    initialized_db_path: Path,
+) -> None:
+    note = {
+        "story": "hr_drift が小さく、落ち着いた走りです。",
+        "good_points": [
+            {"text": "後半も余裕がありました。", "evidence": "signals.hr_drift"}
+        ],
+        "growth_points": [],
+        "next_challenge": "次も同じリズムを最後まで保ちましょう。",
+        "next_challenge_evidence": "signals.hr_drift",
+        "timeline": [{"moment_id": "m1", "text": "同じリズムで刻めています。"}],
+        "notes": [],
+    }
+
+    data = _save(
+        initialized_db_path,
+        "insert_section_analysis_dict",
+        {
+            "activity_id": 990001847,
+            "activity_date": "2026-09-27",
+            "section_type": "run_note",
+            "analysis_data": note,
+        },
+    )["data"]
+
+    assert data["success"] is False
+    assert "story (hr_drift)" in str(data["errors"])
+    assert _count(initialized_db_path, "section_analyses") == 0
+
+
+@pytest.mark.integration
+def test_weekly_review_keeps_workout_names_copied_from_garmin(
+    initialized_db_path: Path,
+) -> None:
+    review_data = {
+        "overall": "予定どおり進める週です",
+        "garmin_next_week": [{"date": "2026-09-23", "title": "Z2_30min ジョグ"}],
+        "garmin_conflicts": [
+            {"date": "2026-09-23", "garmin_title": "Z2_30min ジョグ", "reason": "x"}
+        ],
+    }
+
+    resp = _save(
+        initialized_db_path,
+        "save_weekly_review",
+        {"review": {**_REVIEW, "review_data": review_data}},
+    )
+
+    assert resp["ok"], resp
+    assert _count(initialized_db_path, "weekly_reviews") == 1
