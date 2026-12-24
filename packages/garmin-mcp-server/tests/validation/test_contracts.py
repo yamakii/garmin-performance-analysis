@@ -219,16 +219,17 @@ def test_contract_growth_points_match_the_gate():
 
 
 @pytest.mark.unit
-def test_contract_off_plan_alone_is_not_a_growth_point():
-    """A deviation is where to look; the carried point may be an on-plan one (#1868).
+def test_contract_missed_pace_band_alone_is_not_a_growth_point():
+    """A pace miss counts only with the effort; an on-plan point may carry (#1868).
 
     2026-12-24: a cruise session with even HR got its growth point and its carried
     point from two reps that ran faster than the pace band.
     """
     policy = get_contract("run_note")["evaluation_policy"]
 
-    assert "not a growth point by itself" in policy["growth_points"]
-    assert "what the run was for" in policy["growth_points"]
+    assert "plan.pace_band counts only when the effort came apart" in (
+        policy["growth_points"]
+    )
     assert "on-plan detail" not in policy["next_challenge"]
 
 

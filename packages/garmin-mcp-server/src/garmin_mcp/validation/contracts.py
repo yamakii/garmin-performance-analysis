@@ -180,13 +180,13 @@ _CONTRACTS: dict[str, dict[str, Any]] = {
                 "written at all"
             ),
             "growth_points": (
-                "What got in the way of what the run was for, as the facts show. It "
-                "rests on a signal outside its normal range AND adverse, a plan axis "
-                "that is off_plan / short / missing, or a moment whose "
-                "policy.verdict == 'concern' -- a place to look, not a growth point "
-                "by itself. recurrence / vs_previous / conditions / context only "
-                "explain one. A collapse on plan.continuity and its breakdown scene "
-                "are ONE growth point"
+                "Only a signal that is outside its normal range AND adverse, a "
+                "plan axis that is off_plan / short / missing, or a moment whose "
+                "policy.verdict == 'concern'. plan.pace_band counts only when the "
+                "effort came apart too -- HR kept climbing or the reps faded. "
+                "recurrence / vs_previous / conditions / context only explain one. "
+                "A collapse on plan.continuity and its breakdown scene are ONE "
+                "growth point"
             ),
             # What the run was *for* (#1312, #1314).
             "purpose": {
