@@ -180,6 +180,18 @@ describe("HeatEffectChart", () => {
     ).toHaveLength(0);
     expect(screen.getByText(/関係は見られません/)).toBeInTheDocument();
   });
+
+  it("says the runs are too few when the model was not fitted", () => {
+    expect(
+      optionsOf(
+        <HeatEffectChart
+          data={{ status: "insufficient_data" }}
+          window={WINDOW}
+        />,
+      ),
+    ).toHaveLength(0);
+    expect(screen.getByText(/ランの記録が足りません/)).toBeInTheDocument();
+  });
 });
 
 describe("VolumeBlock", () => {

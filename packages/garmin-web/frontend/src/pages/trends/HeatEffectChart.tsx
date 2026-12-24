@@ -48,7 +48,7 @@ export default function HeatEffectChart({
   const { points, status, coefficients } = data;
   const runs = useMemo(
     () =>
-      inWindow(points, window).flatMap((p) =>
+      inWindow(points ?? [], window).flatMap((p) =>
         p.heat_cost != null
           ? [{ date: p.date, cost: p.heat_cost, temp: p.temp_c }]
           : [],
