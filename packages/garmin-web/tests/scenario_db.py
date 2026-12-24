@@ -54,6 +54,36 @@ def insert(conn: duckdb.DuckDBPyConnection, table: str, **values: Any) -> None:
     )
 
 
+def row_id(activity_id: int) -> int:
+    """A 32-bit id for the tables that number their own rows."""
+    return activity_id // 1_000_000_000 * 1000 + activity_id % 1000
+
+
+def add_form(conn: duckdb.DuckDBPyConnection, activity_id: int, off_pct: float) -> None:
+    """Store the form evaluation, ground contact ``off_pct`` % off expected."""
+    wobble = activity_id % 5 - 2  # the runner's ordinary spread, -2..2
+    gct = 248.0 * (1 + (off_pct + wobble * 0.6) / 100)
+    insert(
+        conn,
+        "form_evaluations",
+        eval_id=row_id(activity_id),
+        activity_id=activity_id,
+        gct_ms_expected=248.0,
+        gct_ms_actual=gct,
+        gct_delta_pct=(gct / 248.0 - 1) * 100,
+        vo_cm_expected=7.9,
+        vo_cm_actual=7.9 + wobble * 0.05,
+        vo_delta_cm=wobble * 0.05,
+        vr_pct_expected=8.2,
+        vr_pct_actual=8.2 + wobble * 0.05,
+        vr_delta_pct=wobble * 0.6,
+        cadence_expected=176.0,
+        cadence_actual=176.0 + wobble,
+        cadence_delta_pct=wobble / 1.76,
+        power_efficiency_score=wobble * 0.01,
+    )
+
+
 def add_run(
     conn: duckdb.DuckDBPyConnection,
     activity_id: int,
@@ -65,6 +95,7 @@ def add_run(
     name: str = "戸田市 ランニング",
     gps: bool = True,
     form: bool = True,
+    form_off_pct: float = 0.0,
     details: bool = True,
     hour: int = 6,
 ) -> None:
@@ -91,6 +122,15 @@ def add_run(
     )
     if not details:
         return
+    if form:
+        add_form(conn, activity_id, form_off_pct)
+    if hr:
+        insert(
+            conn,
+            "performance_trends",
+            activity_id=activity_id,
+            hr_drift_percentage=3.0 + activity_id % 4,
+        )
     for index in range(math.ceil(km)):
         length = min(1.0, km - index)
         lap_pace = pace + (index % 3 - 1) * 6
@@ -180,7 +220,7 @@ def add_note(conn: duckdb.DuckDBPyConnection, activity_id: int, day: date) -> No
     insert(
         conn,
         "section_analyses",
-        analysis_id=activity_id % 1_000_000_000,
+        analysis_id=row_id(activity_id),
         activity_id=activity_id,
         activity_date=day,
         section_type="run_note",
@@ -285,6 +325,7 @@ def build_full(
     add_note(conn, race, today - ago(6))
     scenario("race_no_heart_rate", 4, 10.1, pace=300, hr=None, form=False)
     scenario("very_long", 3, 43.0, pace=420)
+    scenario("form_outside", 5, 8.0, form_off_pct=12.0)
     skipped_type = {"session_type": "tempo", "purpose": "tempo", "title": "テンポ走"}
     off_plan = scenario("off_plan", 2, 3.0, pace=450, hr=128)
     prescribe(today - ago(2), off_plan, target_km=12.0, hr_high=165, **skipped_type)

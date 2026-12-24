@@ -40,18 +40,13 @@ indoors, very short, very long, two runs in a day, races, a run off its plan, on
 ```bash
 npm --prefix packages/garmin-web/frontend ci --no-audit --no-fund
 npm --prefix packages/garmin-web/frontend run build
-W=$(mktemp -d)
-for kind in full sparse empty; do
-  uv run --directory packages/garmin-web python tests/scenario_db.py --kind $kind \
-    --output $W/$kind/database/garmin_performance.duckdb > $W/$kind.tsv
-done
-# once per kind, each on its own port (8801, 8802, 8803)
-GARMIN_DATA_DIR=$W/full uv run --directory packages/garmin-web garmin-web --port 8801 &
-NODE_PATH=$(npm root -g) node packages/garmin-web/frontend/scripts/sweep.mjs \
-  http://127.0.0.1:8801 $W/out-full $W/full.tsv
+bash packages/garmin-web/frontend/scripts/web-look.sh "$(mktemp -d)"   # argument: an empty output directory
 ```
 
-1. `sweep.mjs` reports what is broken by itself: exceptions, API errors, content wider than the
+The script starts its own server per database on a free port, waits for it, and stops it at the end; it
+fails if a server does not start, so an old one is never looked at by mistake.
+
+1. The findings it prints are what is broken by itself: exceptions, API errors, content wider than the
    screen, `NaN` and the like, blank pages. It opens the folded parts too.
 2. Then look at the screenshots, the 390 px ones first: a heading with nothing under it, text that
    contradicts the number beside it, overlapping labels, a chart whose scale hides the data.

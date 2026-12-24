@@ -37,6 +37,14 @@ def test_scenario_db_opens_every_run(tmp_path: Path) -> None:
     for endpoint in LIST_ENDPOINTS:
         assert client.get(endpoint).status_code == 200, endpoint
 
+    def gct_status(name: str) -> str:
+        report = client.get(f"/api/activities/{runs[name]}/report").json()
+        return next(s["status"] for s in report["signals"] if s["metric"] == "gct")
+
+    assert gct_status("two_runs_evening") in ("within", "edge")
+    assert gct_status("form_outside") == "outside"
+    assert gct_status("no_form_sensor") == "insufficient"
+
 
 @pytest.mark.integration
 @pytest.mark.parametrize("kind", ["sparse", "empty"])

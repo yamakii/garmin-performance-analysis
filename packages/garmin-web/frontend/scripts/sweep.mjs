@@ -1,5 +1,6 @@
 // Open every page of the running Web app and write down what looks broken.
 //
+// Started by web-look.sh, which also builds the data and runs the app.
 // usage: node sweep.mjs <base-url> <out-dir> [<runs.tsv>]
 //   runs.tsv: the "name<TAB>activity_id" lines that scenario_db.py prints.
 //
@@ -37,7 +38,7 @@ const findings = [];
 let unopened = 0;
 const browser = await chromium.launch();
 
-/** The newest review's page, if the list links to one. */
+/** Every review page the list links to. */
 async function reviewPages() {
   const page = await browser.newPage();
   await page.goto(`${base}/weekly-reviews`, { waitUntil: "networkidle" });
@@ -80,11 +81,11 @@ async function open([name, path], width) {
       const bad = text.match(/.{0,20}(NaN|undefined|Infinity|\[object|Invalid Date|\bnull\b).{0,20}/g);
       const limit = document.documentElement.clientWidth;
       const wide = document.documentElement.scrollWidth > limit + 1;
-      return { bad: bad ?? [], wide, scroll: document.documentElement.scrollWidth, limit, length: text.trim().length };
+      return { bad: bad ?? [], wide, scroll: document.documentElement.scrollWidth, limit, length: (document.querySelector("main")?.innerText ?? "").trim().length };
     });
     for (const text of new Set(seen.bad)) note("text", text);
     if (seen.wide) note("overflow", `${seen.scroll} > ${seen.limit}`);
-    if (seen.length < 40) note("blank", `${seen.length} characters`);
+    if (seen.length < 15) note("blank", `${seen.length} characters in main`);
     await page.screenshot({ path: `${out}/${name}-${width}.png`, fullPage: true });
   } catch (error) {
     unopened += 1;
