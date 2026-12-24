@@ -53,7 +53,7 @@ gh api repos/yamakii/garmin-performance-analysis/pulls/{PR_NUMBER} --jq '{state,
 gh api repos/yamakii/garmin-performance-analysis/commits/{HEAD_SHA}/check-runs --jq '.check_runs[] | {name,status,conclusion}'
 ```
 
-check-runs は head commit の CI チェックを返す。required check `ci-guard` が `conclusion: "success"` ならマージ可。`web-backend` / `web-frontend` は `packages/garmin-web/**` か `packages/garmin-mcp-server/src/**`、ワークフローの変更時のみ走り、それ以外は `conclusion: "skipped"`（正常）。
+check-runs は head commit の CI チェックを返す。required check `ci-guard` が `conclusion: "success"` ならマージ可。`web-backend` / `web-frontend` は `packages/garmin-web/**` か `packages/garmin-mcp-server/src/**`・`packages/garmin-mcp-server/tests/support/**`、ワークフローの変更時のみ走り、それ以外は `conclusion: "skipped"`（正常）。
 
 マージ条件は `dev-flow.md` §4:
 - `ci-guard` の conclusion が success でなければマージしない（`web-*` の `skipped` は正常）

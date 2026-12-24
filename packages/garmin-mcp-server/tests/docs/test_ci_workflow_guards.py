@@ -4,7 +4,7 @@ These assert the properties that make dependency updates safe to auto-merge:
 
 * ``ci.yml`` runs with a read-only ``GITHUB_TOKEN`` and treats a lockfile-only
   change as a code change (otherwise a Dependabot bump of ``uv.lock`` would
-  skip ``lint-and-test`` and ``ci-guard`` would pass vacuously).
+  skip ``lint`` / ``test`` and ``ci-guard`` would pass vacuously).
 * ``dependabot.yml`` covers every ecosystem the repo actually depends on, so a
   newly added manifest is not silently left unmanaged.
 
@@ -44,7 +44,7 @@ def test_ci_yml_has_least_privilege_permissions() -> None:
 
 @pytest.mark.unit
 def test_ci_changes_filter_includes_uv_lock() -> None:
-    """A lockfile-only PR must trigger lint-and-test via the `code` filter."""
+    """A lockfile-only PR must trigger lint and test via the `code` filter."""
     text = _CI_YML.read_text(encoding="utf-8")
     filters = re.search(r"filters:\s*\|\n((?:[ \t]+.*\n)+)", text)
     assert filters, "paths-filter `filters:` block not found"
@@ -69,7 +69,7 @@ def _filter_block(text: str, name: str) -> str:
 
 @pytest.mark.unit
 def test_ci_code_filter_excludes_docs() -> None:
-    """A docs-only PR must not pay for the whole lint-and-test job (#1060)."""
+    """A docs-only PR must not pay for the whole test job (#1060)."""
     text = _CI_YML.read_text(encoding="utf-8")
     code_block = _filter_block(text, "code")
     assert "'docs/**'" not in code_block
@@ -92,6 +92,31 @@ def test_ci_docs_guard_job_gates_ci_guard() -> None:
     )
     assert guard_needs and "docs-guard" in guard_needs.group(1)
     assert "needs.docs-guard.result" in text
+
+
+@pytest.mark.unit
+def test_ci_guard_requires_lint_and_test() -> None:
+    """Both halves of the server checks run on code changes and gate ci-guard."""
+    text = _CI_YML.read_text(encoding="utf-8")
+    guard = text[text.index("\n  ci-guard:\n") :]
+    needs = re.search(r"needs:\s*\[([^\]]+)\]", guard)
+    assert needs
+    for job in ("lint", "test"):
+        assert re.search(
+            rf"^  {job}:\n    needs: changes\n"
+            r"    if: needs\.changes\.outputs\.code == 'true'$",
+            text,
+            re.MULTILINE,
+        ), f"{job} job"
+        assert job in [n.strip() for n in needs.group(1).split(",")]
+        assert f'needs.{job}.result }}}}" != "success"' in guard
+
+
+@pytest.mark.unit
+def test_ci_web_filter_covers_shared_test_support() -> None:
+    """garmin-web's conftest imports from the server's tests/support."""
+    web_block = _filter_block(_CI_YML.read_text(encoding="utf-8"), "web")
+    assert "'packages/garmin-mcp-server/tests/support/**'" in web_block
 
 
 @pytest.mark.unit

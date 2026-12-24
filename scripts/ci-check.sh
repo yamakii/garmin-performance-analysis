@@ -1,5 +1,5 @@
 #!/bin/bash
-# CI parity check — reproduces the GitHub Actions `lint-and-test` job
+# CI parity check — reproduces the GitHub Actions `lint` and `test` jobs
 # (+ web-backend / web-frontend when packages/garmin-web/ changed) locally,
 # whole-package, mirroring .github/workflows/ci.yml.
 #
@@ -14,7 +14,7 @@
 # heavy steps wait for cgroup memory headroom — see "container resources" below.
 #
 # The default pytest marker is `unit or integration`, exactly mirroring the CI
-# `lint-and-test` job (.github/workflows/ci.yml). This keeps ci-check.sh a
+# `test` job (.github/workflows/ci.yml). This keeps ci-check.sh a
 # single source of CI parity — no need to run integration separately.
 #
 # `-e` is intentionally NOT set: we want to run every step and aggregate
@@ -293,12 +293,12 @@ echo "▶ change detection: base=${BASE_REF:-none} + working tree → web=$WEB_C
 # the [dependency-groups] dev group, but NOT the [project.optional-dependencies]
 # dev extra (pytest / black / mypy live there), so without this the checks below
 # fail with "command not found". Idempotent — a no-op on an already-synced venv.
-# Mirrors the CI lint-and-test install step (uv sync --extra dev).
+# Mirrors the CI install step (uv sync --extra dev).
 export UV_PROJECT_ENVIRONMENT="$SERVER_VENV"
 echo "▶ server venv: $UV_PROJECT_ENVIRONMENT"
 run uv sync --directory "$SERVER" --extra dev
 
-# --- lint-and-test (garmin-mcp-server, whole-package) ---
+# --- lint and test (garmin-mcp-server, whole-package) ---
 # Worker count: min(cpus, cgroup headroom, CI_CHECK_MAX_WORKERS=8). Each worker
 # costs ~500 MB (#1009), a hard pids.max sits behind the `can't start new thread`
 # flake (#740), and beyond 8 workers the per-test DuckDB files stop paying off
