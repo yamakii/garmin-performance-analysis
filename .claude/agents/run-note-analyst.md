@@ -40,7 +40,6 @@ timeline / notes / question）の方針は、**`get_analysis_contract("run_note"
 - 段ごとの結果は `plan.stages.segments[]`（`label`「第1段」・`target`・`actual`・`on_plan`）と
   `plan.hr_band` / `plan.hr_band_2` … の各行にある。段について書くときはこの行の `target` と `actual` を
   転記し、ラン全体の数値で言い換えない。
-- 外れた段があれば、その段だけを、その段の帯を基準に書く。
 
 ## 4. シーンの `kind` と使える facts
 
