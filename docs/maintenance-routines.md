@@ -104,14 +104,18 @@ repeats (`workflow-orchestration.md`).
 
 | Job | Baseline, seconds | Slowdown from |
 |-----|-------------------|---------------|
-| lint-and-test | 115 | 138 |
-| web-frontend | 59 | 71 |
-| web-backend | 32 | 39 |
+| lint | 20 | 25 |
+| test (database) | 55 | 66 |
+| test (rest) | 58 | 70 |
+| web-frontend | 35 | 42 |
+| web-backend | 36 | 43 |
 | meta-checks | 21 | 26 |
 | docs-guard | 19 | 24 |
 | docker-build | 108 | 130 |
 
-The baselines are the medians of 2026-12-14 to 12-20 (10 to 84 runs a job).
+The first five are provisional: medians of the 6 runs of #1864, which split `lint-and-test` into `lint`
+and the two `test` jobs on 2026-12-24. Replace them with the median of the first 20 successful runs
+after it. The other three are the medians of 2026-12-14 to 12-20 (10 to 84 runs a job).
 
 - **Why a fixed baseline**: against the previous run, a job that gets 10 % slower each time is never
   reported. Against a fixed value the small steps add up. Only a PR changes the table.
@@ -120,7 +124,7 @@ The baselines are the medians of 2026-12-14 to 12-20 (10 to 84 runs a job).
   own median nine times out of ten, and passed 20 % in at most 1 of 4,000 draws; the median of 10 did
   so up to 25 times. The 5 seconds keep a job of 20 seconds from being reported for its start-up time.
 - **Check on past runs**: with the late-September median (140) as the baseline, this rule reports
-  lint-and-test from the start of October to early December, when it sat at 177 to 190.
+  the old lint-and-test job from the start of October to early December, when it sat at 177 to 190.
 
 A test that fails without a code cause gets its cause fixed. Skipping it, retrying it or loosening its
 assertion is not a fix.
