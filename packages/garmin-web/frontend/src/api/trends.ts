@@ -62,11 +62,12 @@ export interface HeatAdjustedCoefficients {
   n: number;
 }
 
+/** With too few runs to fit the model, only `status` comes back of these. */
 export interface HeatAdjustedTrend {
   status: string;
-  coefficients: HeatAdjustedCoefficients | null;
-  neutral_hr_slope: number | null;
-  points: HeatAdjustedPoint[];
+  coefficients?: HeatAdjustedCoefficients | null;
+  neutral_hr_slope?: number | null;
+  points?: HeatAdjustedPoint[];
 }
 
 export interface CriticalSpeedPoint {
