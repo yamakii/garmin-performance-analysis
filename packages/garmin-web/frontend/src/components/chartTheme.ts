@@ -144,12 +144,6 @@ export const BASE_CHART_OPTION = {
 export const CHART_GRID = { left: 8, right: 16, top: 28, bottom: 8 } as const;
 
 /**
- * Value-axis tick count for those charts. ECharts' default of 5 puts ~6 labels
- * in 130px; three intervals keep them a readable distance apart.
- */
-export const CHART_SPLIT_NUMBER = 3;
-
-/**
  * Spread into value axes: mono labels, no axis line, horizontal grid only.
  * Category (x) axes take `X_AXIS_STYLE`, which also drops the vertical grid.
  */

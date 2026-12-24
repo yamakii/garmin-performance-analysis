@@ -165,32 +165,6 @@ class GarminDBReader:
             result: list[tuple[Any, ...]] = conn.execute(sql, params).fetchall()
             return result
 
-    def execute_read_query_with_columns(
-        self, sql: str, params: tuple[Any, ...] = ()
-    ) -> tuple[list[tuple[Any, ...]], list[str]]:
-        """Execute a read-only SQL query and return results with column names.
-
-        Reuses the external connection when the reader was built with one
-        (``from_connection``).
-
-        Args:
-            sql: SQL query string
-            params: Query parameters
-
-        Returns:
-            Tuple of (results, column_names)
-        """
-        if self._external_conn is not None:
-            result = self._external_conn.execute(sql, params)
-            columns = [desc[0] for desc in result.description]
-            rows = result.fetchall()
-            return rows, columns
-        with self.metadata._get_connection() as conn:
-            result = conn.execute(sql, params)
-            columns = [desc[0] for desc in result.description]
-            rows = result.fetchall()
-            return rows, columns
-
     # ========== Metadata Methods ==========
 
     def get_activity_date(self, activity_id: int) -> str | None:

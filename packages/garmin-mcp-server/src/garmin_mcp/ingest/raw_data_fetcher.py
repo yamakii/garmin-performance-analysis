@@ -216,37 +216,6 @@ def load_from_cache(
         return None
 
 
-def _fetch_and_cache_json(
-    client: Any,
-    fetch_func: Any,
-    cache_file: Path,
-    data_key: str,
-    raw_data: dict[str, Any],
-    activity_id: int,
-    **fetch_kwargs: Any,
-) -> None:
-    """Fetch data from API and cache to JSON file.
-
-    Args:
-        client: Garmin client (unused, kept for API consistency)
-        fetch_func: Callable to fetch data
-        cache_file: Path to cache file
-        data_key: Key in raw_data dict
-        raw_data: Raw data dict to update
-        activity_id: Activity ID for logging
-        **fetch_kwargs: Additional kwargs for fetch_func
-    """
-    try:
-        data = fetch_func(**fetch_kwargs)
-        raw_data[data_key] = data
-        with open(cache_file, "w", encoding="utf-8") as f:
-            json.dump(data, f, ensure_ascii=False, indent=2)
-        logger.info(f"Cached {data_key} to {cache_file}")
-    except Exception as e:
-        logger.error(f"Failed to fetch {data_key} for activity {activity_id}: {e}")
-        raw_data[data_key] = None
-
-
 def collect_data(
     raw_dir: Path, activity_id: int, force_refetch: list[str] | None = None
 ) -> dict[str, Any]:
