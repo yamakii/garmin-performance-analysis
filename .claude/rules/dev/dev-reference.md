@@ -77,6 +77,7 @@ Issue body の Design / Test Plan は最新に保ち、Change Log に `(Plan):` 
 - unit = mock・I/O なし・<100ms、integration = mock DuckDB、performance = 実データ可（無ければ skip）
 - 読み取り専用 fixture は `scope="class"` / `scope="module"`
 - DB fixture（#1062）: スキーマ付きファイル DB は root conftest の `initialized_db_path`（`tests.support.schema.init_schema(path)` のテンプレートコピー。fixture を使えない helper は `init_schema(path)` を直接呼ぶ）。スキーマ検証だけなら `memory_db_path`（名前付き in-memory DuckDB）。`GarminDBWriter()` を直接呼ぶのは旧スキーマからの migration を検証するテストと `memory_db_path` 上の DDL 検証だけにする。テストごとに ~3.5 MB のファイルと 1-2 s の DDL ができ、687 ファイル / 2.2 GB per run で I/O が止まった
+- DuckDB は開くだけで 1 回約 15 ms かかる。同じファイルを続けて読み取り専用で開く分は root conftest の `reuse_read_only_duckdb` が自動で使い回す。書き込みと読み取りを交互に何百回も行う性質テストは `initialized_memory_db_path`（スキーマ付き in-memory）を使う（読み取り専用の強制は効かないので、同じ経路のテストを 1 本以上 `initialized_db_path` に残す）
 - 実行順序に依存しない。テストごとに別の `activity_id` を使う（xdist で並列に走るため）
 - テスト名は Issue Test Plan の `test_xxx` をそのまま使う（照合できるように）
 - 受け入れテスト（`tests/acceptance/`）はオーナーが変える（`CLAUDE.md`）。落ちたらコードを直す

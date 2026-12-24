@@ -38,7 +38,10 @@ beforeAll(() => {
   process.env.TZ = "Asia/Tokyo";
 });
 afterAll(() => {
-  process.env.TZ = ORIGINAL_TZ;
+  // Assigning undefined would store the string "undefined", and the vmForks
+  // pool shares process.env with the files that run after this one.
+  if (ORIGINAL_TZ === undefined) delete process.env.TZ;
+  else process.env.TZ = ORIGINAL_TZ;
 });
 
 describe("pace / distance / bpm", () => {

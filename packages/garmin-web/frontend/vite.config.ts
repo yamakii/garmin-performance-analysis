@@ -35,6 +35,11 @@ export default defineConfig({
   },
   test: {
     environment: "jsdom",
+    // Building a jsdom per test file was over half of the run. The vm pools
+    // build it once per worker and still give every file its own globals.
+    // Forks, not threads: format.test.ts sets process.env.TZ, which a worker
+    // thread ignores.
+    pool: "vmForks",
     globals: true,
     setupFiles: ["./src/setupTests.ts"],
   },

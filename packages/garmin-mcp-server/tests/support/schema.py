@@ -67,3 +67,21 @@ def init_schema(db_path: str | Path) -> Path:
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(_template(), dest)
     return dest
+
+
+def init_memory_schema(name: str) -> None:
+    """Fill the open, empty in-memory database ``name`` from the template.
+
+    ``name`` is a ``:memory:<unique>`` path some connection already holds open.
+    """
+    import duckdb
+
+    conn = duckdb.connect(name)
+    try:
+        row = conn.execute("SELECT current_database()").fetchone()
+        assert row is not None
+        conn.execute(f"ATTACH '{_template()}' AS schema_template (READ_ONLY)")
+        conn.execute(f'COPY FROM DATABASE schema_template TO "{row[0]}"')
+        conn.execute("DETACH schema_template")
+    finally:
+        conn.close()

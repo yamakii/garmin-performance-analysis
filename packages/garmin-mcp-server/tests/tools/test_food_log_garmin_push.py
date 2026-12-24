@@ -59,7 +59,17 @@ def db_path(initialized_db_path: Path) -> Path:
 
 @pytest.fixture
 def call(db_path: Path) -> Call:
-    reader = GarminDBReader(db_path=str(db_path))
+    return _caller(str(db_path))
+
+
+@pytest.fixture
+def memory_call(initialized_memory_db_path: str) -> Call:
+    """``call`` on an in-memory database, for the long edit sequences."""
+    return _caller(initialized_memory_db_path)
+
+
+def _caller(db_path: str) -> Call:
+    reader = GarminDBReader(db_path=db_path)
     balance = reader.get_energy_balance
     reader.get_energy_balance = (  # type: ignore[method-assign]
         lambda **kw: balance(**kw, as_of="2026-12-22")
@@ -222,13 +232,14 @@ def test_energy_balance_ignores_echo(
 @pytest.mark.integration
 @pytest.mark.parametrize("seed", range(15))
 def test_garmin_ends_equal_to_the_log_for_any_sequence(
-    call: Call, garmin: FakeGarminNutrition, seed: int
+    memory_call: Call, garmin: FakeGarminNutrition, seed: int
 ) -> None:
     """Property: whatever is edited and whatever fails, one good sync evens out.
 
     Names and values repeat on purpose, so records can only be told apart by
     their link. The food entered in the Garmin app must survive throughout.
     """
+    call = memory_call
     garmin.quick_add_food(DAY, SNACK, 55, name="アプリで入れたもの")
     rng = random.Random(seed)
     live: dict[int, tuple[str, int, int]] = {}

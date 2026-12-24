@@ -34,7 +34,8 @@ import duckdb
 import pytest
 
 from tests.generate_verification_db import generate_verification_db
-from tests.support.schema import init_schema
+from tests.support.duckdb_reuse import ReadOnlyReuse
+from tests.support.schema import init_memory_schema, init_schema
 
 
 @pytest.fixture(scope="session")
@@ -89,6 +90,15 @@ def block_garmin_login(
 # ---------------------------------------------------------------------------
 
 
+@pytest.fixture(autouse=True)
+def reuse_read_only_duckdb(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """Consecutive read-only opens of one file share a DuckDB instance."""
+    reuse = ReadOnlyReuse(duckdb.connect)
+    monkeypatch.setattr(duckdb, "connect", reuse.connect)
+    yield
+    reuse.close()
+
+
 @pytest.fixture
 def initialized_db_path(tmp_path: Path) -> Path:
     """Function-scoped DuckDB file with the full schema (template copy, ~ms).
@@ -119,6 +129,19 @@ def memory_db_path() -> Iterator[str]:
         yield name
     finally:
         anchor.close()
+
+
+@pytest.fixture
+def initialized_memory_db_path(memory_db_path: str) -> str:
+    """An in-memory DuckDB with the full schema, for tests that open it a lot.
+
+    For property tests that make hundreds of tool calls: an open costs ~0.01 ms
+    instead of the ~15 ms of a file whose reads and writes alternate. Read-only
+    opens are not enforced in memory, so keep at least one test of the same
+    path on ``initialized_db_path``.
+    """
+    init_memory_schema(memory_db_path)
+    return memory_db_path
 
 
 @pytest.fixture
