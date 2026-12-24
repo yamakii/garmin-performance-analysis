@@ -70,11 +70,6 @@ export function formatBpm(bpm: number | null | undefined): string {
   return value === MISSING ? MISSING : `${value} bpm`;
 }
 
-/** "182" — cadence rounded to a whole step, no unit (spm is implied). */
-export function formatCadence(cadence: number | null | undefined): string {
-  return isMeasured(cadence) ? String(Math.round(cadence)) : MISSING;
-}
-
 /** "36:26" under an hour, "1:02:13" over it. */
 export function formatDuration(
   totalSeconds: number | null | undefined,
