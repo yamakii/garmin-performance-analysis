@@ -37,7 +37,7 @@ jobs:
             code:
               - 'packages/**'
               - 'pyproject.toml'
-              # Lockfile-only PRs (Dependabot) must still run lint-and-test,
+              # Lockfile-only PRs (Dependabot) must still run lint and test,
               # otherwise ci-guard passes vacuously on a dependency bump.
               - 'uv.lock'
               - '.pre-commit-config.yaml'
@@ -61,6 +61,8 @@ jobs:
               # server-only change can break web-backend (#1649: 4 drifts sat
               # on main unseen until an unrelated npm bump ran the job).
               - 'packages/garmin-mcp-server/src/**'
+              # The web conftest imports a helper from here (#1863).
+              - 'packages/garmin-mcp-server/tests/support/**'
               - '.github/workflows/**'
             meta:
               - '.claude/workflows/**'
@@ -96,7 +98,8 @@ jobs:
               - 'packages/garmin-mcp-server/tests/acceptance/**'
               - 'REVIEW.md'
 
-  lint-and-test:
+  # Beside `test`, not before it: `test` is what a PR waits for.
+  lint:
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
@@ -135,7 +138,39 @@ jobs:
       - name: Type check with mypy
         run: uv run mypy .
 
-      - name: Run unit and integration tests with coverage
+  # Two runners, split where the time halves. The second part takes everything the
+  # first does not, so a new test directory cannot fall between them. The coverage
+  # floor is on the second part alone: 60 % there means at least 60 % overall.
+  test:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    name: test (${{ matrix.part }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: database
+            args: tests/database
+          - part: rest
+            args: tests --ignore=tests/database --cov=garmin_mcp --cov-report=term-missing --cov-fail-under=60
+    defaults:
+      run:
+        working-directory: packages/garmin-mcp-server
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v10.4.0
+        with:
+          version: "latest"
+
+      - name: Set up Python
+        run: uv python install 3.12
+
+      - name: Install dependencies
+        run: uv sync --extra dev
+
+      - name: Run unit and integration tests
         # Cap BLAS/OpenMP thread pools so xdist workers don't exhaust the pid
         # quota (`can't start new thread`). Mirrors conftest; also covers
         # subprocess-spawning tests. See issue #740.
@@ -143,10 +178,10 @@ jobs:
           OPENBLAS_NUM_THREADS: "1"
           OMP_NUM_THREADS: "1"
           MKL_NUM_THREADS: "1"
-        run: uv run pytest -m "unit or integration" --tb=short -n 4 --maxfail=5 --cov=garmin_mcp --cov-report=term-missing --cov-fail-under=60
+        run: uv run pytest ${{ matrix.args }} -m "unit or integration" --tb=short -n 4 --maxfail=5
 
   # Doc-guard tests only, for PRs that touch docs / rules / markdown but no
-  # code. When `code` is true, lint-and-test already runs tests/docs.
+  # code. When `code` is true, `test` already runs tests/docs.
   docs-guard:
     needs: changes
     if: needs.changes.outputs.docs == 'true' && needs.changes.outputs.code != 'true'
@@ -194,7 +229,7 @@ jobs:
         run: uv run ruff check src/ tests/
 
       - name: Run unit and integration tests
-        # Cap BLAS/OpenMP thread pools (see lint-and-test / issue #740).
+        # Cap BLAS/OpenMP thread pools (see `test` / issue #740).
         env:
           OPENBLAS_NUM_THREADS: "1"
           OMP_NUM_THREADS: "1"
@@ -223,13 +258,11 @@ jobs:
       - name: Lint
         run: npm run lint
 
-      - name: Type check
-        run: npx tsc --noEmit
-
       - name: Run tests
         run: npx vitest run
 
-      - name: Build
+      # `npm run build` starts with `tsc --noEmit`, so this is the type check too.
+      - name: Type check and build
         run: npm run build
 
   meta-checks:
@@ -339,7 +372,7 @@ jobs:
           fi
 
   ci-guard:
-    needs: [changes, lint-and-test, docs-guard, web-backend, web-frontend, meta-checks, docker-build, owner-gate]
+    needs: [changes, lint, test, docs-guard, web-backend, web-frontend, meta-checks, docker-build, owner-gate]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -357,8 +390,12 @@ jobs:
             echo "docker-build failed"
             exit 1
           fi
-          if [ "${{ needs.changes.outputs.code }}" == "true" ] && [ "${{ needs.lint-and-test.result }}" != "success" ]; then
-            echo "lint-and-test failed"
+          if [ "${{ needs.changes.outputs.code }}" == "true" ] && [ "${{ needs.lint.result }}" != "success" ]; then
+            echo "lint failed"
+            exit 1
+          fi
+          if [ "${{ needs.changes.outputs.code }}" == "true" ] && [ "${{ needs.test.result }}" != "success" ]; then
+            echo "test failed"
             exit 1
           fi
           if [ "${{ needs.changes.outputs.docs }}" == "true" ] && [ "${{ needs.changes.outputs.code }}" != "true" ] && [ "${{ needs.docs-guard.result }}" != "success" ]; then

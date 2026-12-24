@@ -27,7 +27,7 @@ GitHub の issue / PR / merge / CI 結果 / alert はすべて `gh api`（REST�
 
 ## CI の完了を待つ
 
-- required check は `ci-guard`。`web-backend` / `web-frontend` は `packages/garmin-web/**` か `packages/garmin-mcp-server/src/**`、ワークフローを変えたときだけ走り、それ以外は `skipped`（正常）
+- required check は `ci-guard`。`web-backend` / `web-frontend` は `packages/garmin-web/**` か `packages/garmin-mcp-server/src/**`・`packages/garmin-mcp-server/tests/support/**`、ワークフローを変えたときだけ走り、それ以外は `skipped`（正常）
 - 待つのは `bash scripts/wait-for-ci.sh <PR> --timeout 900` の 1 コマンド。exit 3（token 無し等）のときだけ
   `commits/<sha>/check-runs` を間隔を空けて数回取る
 - サブエージェント / Workflow の中ではフォアグラウンドで 1 回実行する（Bash の timeout を 960000 ms 以上に）。
