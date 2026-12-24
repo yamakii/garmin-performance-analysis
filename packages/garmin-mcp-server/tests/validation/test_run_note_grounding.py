@@ -729,6 +729,24 @@ def test_growth_point_rejected_on_insufficient_axis():
 
 
 @pytest.mark.unit
+@pytest.mark.parametrize("collapsed", [False, True])
+def test_missed_pace_band_may_or_may_not_be_a_growth_point(collapsed: bool):
+    """The gate leaves it to judgement: faded reps show only on this axis (#1868)."""
+    point = {"text": "本編の走りについての所見です。"}
+    checks = [
+        {"axis": "reps", "status": "on_plan", "on_plan": True},
+        {"axis": "pace_band", "status": "off_plan", "on_plan": False},
+    ]
+    data = _note_data(
+        good_points=[{**point, "evidence": "plan.reps"}],
+        growth_points=[{**point, "evidence": "plan.pace_band"}] if collapsed else [],
+        next_challenge_evidence="plan.pace_band" if collapsed else "plan.reps",
+    )
+
+    assert check_run_note_grounding(data, _report(plan={"checks": checks}))[0]
+
+
+@pytest.mark.unit
 def test_run_note_grounding_accepts_stage_axes():
     """A build-up note citing plan.stages (and a short reps axis) resolves (#1408).
 

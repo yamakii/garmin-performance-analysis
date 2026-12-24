@@ -180,12 +180,13 @@ _CONTRACTS: dict[str, dict[str, Any]] = {
                 "written at all"
             ),
             "growth_points": (
-                "Only a signal that is outside its normal range AND adverse, a "
-                "plan axis that is off_plan / short / missing, or a moment whose "
-                "policy.verdict == 'concern'. recurrence / vs_previous / "
-                "conditions / context explain a growth point but never are one. "
-                "A collapse on plan.continuity and its breakdown scene are ONE "
-                "growth point"
+                "What got in the way of what the run was for, as the facts show. It "
+                "rests on a signal outside its normal range AND adverse, a plan axis "
+                "that is off_plan / short / missing, or a moment whose "
+                "policy.verdict == 'concern' -- a place to look, not a growth point "
+                "by itself. recurrence / vs_previous / conditions / context only "
+                "explain one. A collapse on plan.continuity and its breakdown scene "
+                "are ONE growth point"
             ),
             # What the run was *for* (#1312, #1314).
             "purpose": {
@@ -242,11 +243,10 @@ _CONTRACTS: dict[str, dict[str, Any]] = {
                 "持ち越す 1 点 (10-120 chars). A single run cannot set the next "
                 "session -- the prescription and the morning check-in do -- so "
                 "choose the one of good_points / growth_points that matters most "
-                "for what the run was for -- not a minor or on-plan detail -- and "
-                "turn it into one behaviour cue (e.g. '後半も今日と同じリズムを"
-                "保つ'); put "
-                "its evidence key in next_challenge_evidence. No named or dated "
-                "session, no numbers but the prescription's own values as a guard "
+                "for what the run was for and turn it into one behaviour cue "
+                "(e.g. '後半も今日と同じリズムを保つ'); put its evidence key in "
+                "next_challenge_evidence. No named or dated session, no numbers "
+                "but the prescription's own values as a guard "
                 "('150 bpm を超えないように'); report.next_session / "
                 "next_run_target are not its source. A kept good point is a "
                 "maintenance target, never pass/fail"

@@ -219,6 +219,20 @@ def test_contract_growth_points_match_the_gate():
 
 
 @pytest.mark.unit
+def test_contract_off_plan_alone_is_not_a_growth_point():
+    """A deviation is where to look; the carried point may be an on-plan one (#1868).
+
+    2026-12-24: a cruise session with even HR got its growth point and its carried
+    point from two reps that ran faster than the pace band.
+    """
+    policy = get_contract("run_note")["evaluation_policy"]
+
+    assert "not a growth point by itself" in policy["growth_points"]
+    assert "what the run was for" in policy["growth_points"]
+    assert "on-plan detail" not in policy["next_challenge"]
+
+
+@pytest.mark.unit
 def test_contract_describes_purpose():
     """The run is read against report.purpose, and an inferred one is hedged."""
     purpose = get_contract("run_note")["evaluation_policy"]["purpose"]
