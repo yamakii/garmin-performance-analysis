@@ -114,15 +114,40 @@ def test_ci_guard_requires_lint_and_test() -> None:
 
 @pytest.mark.unit
 def test_ci_test_parts_cover_every_test() -> None:
-    """The second part is "everything but the first", and keeps the coverage floor."""
+    """What one part leaves out, another part runs; `rest` is all that is left."""
     text = _CI_YML.read_text(encoding="utf-8")
-    parts = re.findall(r"^            args: (.+)$", text, re.MULTILINE)
-    assert len(parts) == 2
-    first, rest = parts
-    assert rest.startswith(f"tests --ignore={first} ")
-    assert "--cov=garmin_mcp" in rest
-    assert "--cov-fail-under=60" in rest
+    parts = dict(
+        re.findall(
+            r"^          - part: (\w+)\n            args: (.+)$", text, re.MULTILINE
+        )
+    )
+    assert len(parts) == 4
+    targets = {n: [a for a in v.split() if a[0] != "-"] for n, v in parts.items()}
+    ignored = {n: re.findall(r"--ignore=(\S+)", v) for n, v in parts.items()}
+
+    assert targets.pop("rest") == ["tests"]
+    everywhere = [t for group in targets.values() for t in group]
+    assert len(everywhere) == len(set(everywhere))
+    for path in everywhere:
+        assert (_REPO_ROOT / "packages/garmin-mcp-server" / path).is_dir(), path
+    for name, paths in ignored.items():
+        others = [t for other, g in targets.items() if other != name for t in g]
+        assert set(paths) <= set(others), name
     assert "pytest ${{ matrix.args }} -m " in text
+
+
+@pytest.mark.unit
+def test_ci_coverage_floor_is_checked_over_all_parts() -> None:
+    """Every part hands its coverage over and ci-guard holds the total to 60 %."""
+    text = _CI_YML.read_text(encoding="utf-8")
+    test_job = text[text.index("\n  test:\n") : text.index("\n  docs-guard:\n")]
+    assert "--cov=garmin_mcp" in test_job
+    assert "name: coverage-${{ matrix.part }}" in test_job
+    assert "if-no-files-found: error" in test_job
+    guard = text[text.index("\n  ci-guard:\n") :]
+    assert "pattern: coverage-*" in guard
+    assert re.search(r"coverage==[\d.]+ combine", guard)
+    assert "--fail-under=60" in guard
 
 
 @pytest.mark.unit
