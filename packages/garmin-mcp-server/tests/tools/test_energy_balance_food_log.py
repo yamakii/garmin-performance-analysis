@@ -39,8 +39,18 @@ def db_path(initialized_db_path: Path) -> Path:
 
 @pytest.fixture
 def call_tool(db_path: Path) -> Call:
+    return _caller(str(db_path))
+
+
+@pytest.fixture
+def memory_call_tool(initialized_memory_db_path: str) -> Call:
+    """``call_tool`` on an in-memory database, for the long edit sequences."""
+    return _caller(initialized_memory_db_path)
+
+
+def _caller(db_path: str) -> Call:
     """Call one tool; ``as_of`` sets "today" for ``get_energy_balance``."""
-    reader = GarminDBReader(db_path=str(db_path))
+    reader = GarminDBReader(db_path=db_path)
     original = reader.get_energy_balance
 
     def _call(tool: str, args: dict[str, Any], *, as_of: str = "2026-12-22") -> Any:
@@ -54,7 +64,7 @@ def call_tool(db_path: Path) -> Call:
     return _call
 
 
-def _seed_garmin_day(db_path: Path, day: str, *, consumed: int) -> None:
+def _seed_garmin_day(db_path: Path | str, day: str, *, consumed: int) -> None:
     """A fully worn day: 2400 kcal spent, ``consumed`` kcal from Garmin/MFP."""
     fetched = datetime.fromisoformat(day) + timedelta(days=1, hours=6)
     with duckdb.connect(str(db_path)) as conn:
@@ -245,13 +255,14 @@ def test_days_without_food_log_unchanged(call_tool: Call, db_path: Path) -> None
 @pytest.mark.integration
 @pytest.mark.parametrize("seed", range(10))
 def test_intake_equals_live_items_for_any_edit_sequence(
-    call_tool: Call, db_path: Path, seed: int
+    memory_call_tool: Call, initialized_memory_db_path: str, seed: int
 ) -> None:
     """Property: after any adds and deletes, intake is the sum of what is left.
 
     With nothing left the day falls back to Garmin's own value (1500).
     """
-    _seed_garmin_day(db_path, DAY, consumed=1500)
+    call_tool = memory_call_tool
+    _seed_garmin_day(initialized_memory_db_path, DAY, consumed=1500)
     rng = random.Random(seed)
     live: dict[int, int] = {}
     for _ in range(12):

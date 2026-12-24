@@ -7,10 +7,28 @@ required because fixture creation needs write access to a new file.
 
 import datetime as _dt
 import json
+import sys
+from collections.abc import Iterator
 from pathlib import Path
 
 import duckdb
 import pytest
+
+# The server package's test helper: both suites read through get_connection().
+sys.path.insert(
+    0, str(Path(__file__).parents[2] / "garmin-mcp-server" / "tests" / "support")
+)
+from duckdb_reuse import ReadOnlyReuse
+
+
+@pytest.fixture(autouse=True)
+def reuse_read_only_duckdb(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """Consecutive read-only opens of one file share a DuckDB instance."""
+    reuse = ReadOnlyReuse(duckdb.connect)
+    monkeypatch.setattr(duckdb, "connect", reuse.connect)
+    yield
+    reuse.close()
+
 
 _CREATE_ACTIVITIES = """
     CREATE TABLE activities (
