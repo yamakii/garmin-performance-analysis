@@ -10,7 +10,7 @@ schedule in [`maintenance.md`](maintenance.md) and are not repeated here.
 | [Web look](#web-look) | every Tuesday | broken → Issue + PR; a matter of looks → Issue with options |
 | [Docs drift](#docs-drift) | monthly, 5th | one docs PR |
 | [Fix-PR review](#fix-pr-review) | monthly, 2nd | one Issue with proposals |
-| [CI and flaky tests](#ci-and-flaky-tests) | monthly, 1st and 15th | flaky test → Issue + PR; slow CI → Issue |
+| [CI and flaky tests](#ci-and-flaky-tests) | monthly, 1st and 15th | flaky test or slowdown → Issue + PR; no cause found → Issue |
 | [Dead code](#dead-code) | 8th of March, June, September, December | Issue + PR |
 
 Why these intervals: the Web app changes every week, and Tuesday comes after Monday's Dependabot
@@ -97,17 +97,46 @@ repeats (`workflow-orchestration.md`).
 
    The same for `packages/garmin-web` in its own environment (without `-n`), and
    `npx vitest run --sequence.shuffle --sequence.seed=1` in the frontend.
-3. The median time of each CI job against the last run's Issue or the table below. Report a job that
-   got more than 30 % slower and now takes over 3 minutes, with the slowest tests (`--durations=15`).
+3. The time of each CI job against its baseline below: the median of its last 20 successful runs
+   (`started_at` to `completed_at` in `gh api .../actions/runs/<id>/jobs`, skipped jobs left out; with
+   fewer than 10 runs since the baseline date, leave the job for the next time). It is a slowdown when
+   that median is **more than 20 % and at least 5 seconds over the baseline**, however short the job is.
+
+| Job | Baseline, seconds | Slowdown from |
+|-----|-------------------|---------------|
+| lint-and-test | 115 | 138 |
+| web-frontend | 59 | 71 |
+| web-backend | 32 | 39 |
+| meta-checks | 21 | 26 |
+| docs-guard | 19 | 24 |
+| docker-build | 108 | 130 |
+
+The baselines are the medians of 2026-12-14 to 12-20 (10 to 84 runs a job).
+
+- **Why a fixed baseline**: against the previous run, a job that gets 10 % slower each time is never
+  reported. Against a fixed value the small steps add up. Only a PR changes the table.
+- **Why 20 runs and 20 %**: single runs of the same job differ by a third or more, because GitHub's
+  machines do. Resampling the runs since 2026-12-15, the median of 20 stayed within 10 % of the job's
+  own median nine times out of ten, and passed 20 % in at most 1 of 4,000 draws; the median of 10 did
+  so up to 25 times. The 5 seconds keep a job of 20 seconds from being reported for its start-up time.
+- **Check on past runs**: with the late-September median (140) as the baseline, this rule reports
+  lint-and-test from the start of October to early December, when it sat at 177 to 190.
 
 A test that fails without a code cause gets its cause fixed. Skipping it, retrying it or loosening its
 assertion is not a fix.
 
-| Median, seconds | 2026-12-24 |
-|-----------------|-----------|
-| lint-and-test | 141 |
-| web-frontend | 62 |
-| web-backend | 32 |
+A slowdown gets its cause found first: which step of the job grew (`steps` in the same answer), then for
+a test step the slowest tests (`--durations=15`) and the number of tests, then the PR where it began.
+
+- A cause that can be fixed (a slow fixture, repeated set-up, a lost cache) → Issue + PR, with the time
+  before and after. Dropping tests or checks to save time is not a fix. A change to
+  `.github/workflows/` or `scripts/ci-check.sh` waits for the owner's `owner-approved`.
+- Growth that is worth its time (many new tests) → a PR that raises the baseline and says why, so that
+  the owner sees what the time went to.
+- No cause found → an Issue with the numbers. While it is open, add to it instead of opening another.
+
+When a speed-up lands, or a median is more than 20 % under its baseline, lower the baseline by PR.
+Otherwise the time won can be lost again without a report.
 
 ## Dead code
 
