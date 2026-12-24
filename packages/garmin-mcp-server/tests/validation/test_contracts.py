@@ -231,6 +231,7 @@ def test_contract_missed_pace_band_alone_is_not_a_growth_point():
         policy["growth_points"]
     )
     assert "on-plan detail" not in policy["next_challenge"]
+    assert "HR ceiling as a guard" in policy["next_challenge"]
 
 
 @pytest.mark.unit

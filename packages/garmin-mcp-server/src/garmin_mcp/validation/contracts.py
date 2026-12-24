@@ -246,7 +246,7 @@ _CONTRACTS: dict[str, dict[str, Any]] = {
                 "for what the run was for and turn it into one behaviour cue "
                 "(e.g. '後半も今日と同じリズムを保つ'); put its evidence key in "
                 "next_challenge_evidence. No named or dated session, no numbers "
-                "but the prescription's own values as a guard "
+                "but the prescription's HR ceiling as a guard "
                 "('150 bpm を超えないように'); report.next_session / "
                 "next_run_target are not its source. A kept good point is a "
                 "maintenance target, never pass/fail"
