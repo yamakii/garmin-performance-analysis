@@ -225,5 +225,5 @@ npm --prefix packages/garmin-web/frontend run test
 ```
 
 CI runs both backend (pytest + ruff) and frontend (tsc + vitest + build)
-jobs when `packages/garmin-web/**`, `packages/garmin-mcp-server/src/**` or a
+jobs when `packages/garmin-web/**`, `packages/garmin-mcp-server/src/**`, `packages/garmin-mcp-server/tests/support/**` or a
 workflow changes (`.github/workflows/ci.yml`).
