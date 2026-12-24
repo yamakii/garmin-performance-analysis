@@ -27,7 +27,7 @@ GitHub の issue / PR / merge / CI 結果 / alert はすべて `gh api`（REST�
 
 ## CI の完了を待つ
 
-- required check は `ci-guard`。`web-backend` / `web-frontend` は `packages/garmin-web/**` を変えたときだけ走り、それ以外は `skipped`（正常）
+- required check は `ci-guard`。`web-backend` / `web-frontend` は `packages/garmin-web/**` か `packages/garmin-mcp-server/src/**`、ワークフローを変えたときだけ走り、それ以外は `skipped`（正常）
 - 待つのは `bash scripts/wait-for-ci.sh <PR> --timeout 900` の 1 コマンド。exit 3（token 無し等）のときだけ
   `commits/<sha>/check-runs` を間隔を空けて数回取る
 - サブエージェント / Workflow の中ではフォアグラウンドで 1 回実行する（Bash の timeout を 960000 ms 以上に）。
@@ -43,4 +43,5 @@ GitHub の issue / PR / merge / CI 結果 / alert はすべて `gh api`（REST�
   `run_id` + `failed_only=False` は拒否される）
 
 ローカルの `.mcp.json`（git 管理外）は `X-MCP-Toolsets: actions` と `X-MCP-Readonly: true` で actions の読み取りだけにする。
-クラウドには GitHub MCP が無いので、jobs の `steps[]` で失敗ステップを特定し、同じテストを手元で再現する。
+クラウドのスレッドには GitHub MCP が無いが、`gh api repos/yamakii/garmin-performance-analysis/actions/jobs/{id}/logs` がそのまま
+本文を返す（2026-12-24 に確認）。長いので `grep -aE 'FAILED|Error'` などで絞る。

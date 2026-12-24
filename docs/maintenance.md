@@ -3,7 +3,8 @@
 How dependencies and security stay current in this repository, what runs by
 itself, and what still needs a human. Policy summary for Claude sessions lives
 in `.claude/rules/dev/maintenance-policy.md`; the interactive pass is the
-`/maintenance` skill.
+`/maintenance` skill. The other scheduled upkeep (Web look, docs drift, flaky
+tests, dead code) is in [`maintenance-routines.md`](maintenance-routines.md).
 
 ## What runs automatically
 
@@ -16,7 +17,7 @@ in `.claude/rules/dev/maintenance-policy.md`; the interactive pass is the
 | CI | `.github/workflows/ci.yml` | every PR / push to main | Lint, type-check, tests, build. `uv.lock` is in the path filter, so a lockfile-only PR still runs `lint-and-test`. A `docker/**` change additionally runs `docker-build` (builds the sandbox image and smokes uv / Python / Node / Claude Code inside it), so Dependabot base-image bumps are actually exercised. Runs with a read-only `GITHUB_TOKEN`. |
 
 > `astral-sh/setup-uv` publishes no major/minor tags since v8, so it must be
-> referenced by full version (currently `@v10.1.0`), not `@v10`. Dependabot's
+> referenced by full version (as in `ci.yml`), not `@v10`. Dependabot's
 > github-actions updates keep full versions, so this only matters when a
 > workflow is edited by hand.
 
