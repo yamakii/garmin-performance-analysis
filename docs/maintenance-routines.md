@@ -129,8 +129,12 @@ A slowdown gets its cause found first: which step of the job grew (`steps` in th
 a test step the slowest tests (`--durations=15`) and the number of tests, then the PR where it began.
 
 - A cause that can be fixed (a slow fixture, repeated set-up, a lost cache) → Issue + PR, with the time
-  before and after. Dropping tests or checks to save time is not a fix. A change to
-  `.github/workflows/` or `scripts/ci-check.sh` waits for the owner's `owner-approved`.
+  before and after. A change to `.github/workflows/` or `scripts/ci-check.sh` waits for the owner's
+  `owner-approved`.
+- Tests that are duplicates, of little value or only heavy in how they are built → may be removed or
+  reworked in that PR. Its body says which tests, why, and which other test catches the same failure.
+  Skipping a failing test or loosening an assertion stays out, and tests in `tests/acceptance/` are
+  listed as candidates, not removed.
 - Growth that is worth its time (many new tests) → a PR that raises the baseline and says why, so that
   the owner sees what the time went to.
 - No cause found → an Issue with the numbers. While it is open, add to it instead of opening another.
