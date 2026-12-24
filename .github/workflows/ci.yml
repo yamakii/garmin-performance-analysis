@@ -98,7 +98,7 @@ jobs:
               - 'packages/garmin-mcp-server/tests/acceptance/**'
               - 'REVIEW.md'
 
-  # Beside `test`, not before it: the static checks add ~12 s to the longest job.
+  # Beside `test`, not before it: `test` is what a PR waits for.
   lint:
     needs: changes
     if: needs.changes.outputs.code == 'true'
@@ -138,10 +138,21 @@ jobs:
       - name: Type check with mypy
         run: uv run mypy .
 
+  # Two runners, split where the time halves. The second part takes everything the
+  # first does not, so a new test directory cannot fall between them. The coverage
+  # floor is on the second part alone: 60 % there means at least 60 % overall.
   test:
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: database
+            args: tests/database
+          - part: rest
+            args: tests --ignore=tests/database --cov=garmin_mcp --cov-report=term-missing --cov-fail-under=60
     defaults:
       run:
         working-directory: packages/garmin-mcp-server
@@ -158,7 +169,7 @@ jobs:
       - name: Install dependencies
         run: uv sync --extra dev
 
-      - name: Run unit and integration tests with coverage
+      - name: Run unit and integration tests
         # Cap BLAS/OpenMP thread pools so xdist workers don't exhaust the pid
         # quota (`can't start new thread`). Mirrors conftest; also covers
         # subprocess-spawning tests. See issue #740.
@@ -166,7 +177,7 @@ jobs:
           OPENBLAS_NUM_THREADS: "1"
           OMP_NUM_THREADS: "1"
           MKL_NUM_THREADS: "1"
-        run: uv run pytest -m "unit or integration" --tb=short -n 4 --maxfail=5 --cov=garmin_mcp --cov-report=term-missing --cov-fail-under=60
+        run: uv run pytest ${{ matrix.args }} -m "unit or integration" --tb=short -n 4 --maxfail=5
 
   # Doc-guard tests only, for PRs that touch docs / rules / markdown but no
   # code. When `code` is true, `test` already runs tests/docs.

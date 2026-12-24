@@ -113,6 +113,19 @@ def test_ci_guard_requires_lint_and_test() -> None:
 
 
 @pytest.mark.unit
+def test_ci_test_parts_cover_every_test() -> None:
+    """The second part is "everything but the first", and keeps the coverage floor."""
+    text = _CI_YML.read_text(encoding="utf-8")
+    parts = re.findall(r"^            args: (.+)$", text, re.MULTILINE)
+    assert len(parts) == 2
+    first, rest = parts
+    assert rest.startswith(f"tests --ignore={first} ")
+    assert "--cov=garmin_mcp" in rest
+    assert "--cov-fail-under=60" in rest
+    assert "pytest ${{ matrix.args }} -m " in text
+
+
+@pytest.mark.unit
 def test_ci_web_filter_covers_shared_test_support() -> None:
     """garmin-web's conftest imports from the server's tests/support."""
     web_block = _filter_block(_CI_YML.read_text(encoding="utf-8"), "web")
