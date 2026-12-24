@@ -138,8 +138,9 @@ jobs:
       - name: Type check with mypy
         run: uv run mypy .
 
-  # Four runners of about equal time. `rest` takes everything the others do not, so
-  # a new test directory cannot fall between them. ci-guard adds up their coverage.
+  # Two runners, split where the time halves. The second part takes everything the
+  # first does not, so a new test directory cannot fall between them. The coverage
+  # floor is on the second part alone: 60 % there means at least 60 % overall.
   test:
     needs: changes
     if: needs.changes.outputs.code == 'true'
@@ -149,14 +150,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - part: readers
-            args: tests/database/readers
           - part: database
-            args: tests/database tests/form_baseline --ignore=tests/database/readers
-          - part: ingest
-            args: tests/ingest tests/tools tests/scripts
+            args: tests/database
           - part: rest
-            args: tests --ignore=tests/database --ignore=tests/form_baseline --ignore=tests/ingest --ignore=tests/tools --ignore=tests/scripts
+            args: tests --ignore=tests/database --cov=garmin_mcp --cov-report=term-missing --cov-fail-under=60
     defaults:
       run:
         working-directory: packages/garmin-mcp-server
@@ -173,10 +170,10 @@ jobs:
       - name: Install dependencies
         run: uv sync --extra dev
 
-      # uv installs no bytecode, so every run used to compile scipy, sklearn and
-      # pandas in five processes at once before the first test. Only what the tests
-      # import is in here. Python checks each file against its source and compiles
-      # it again when they differ, so a stale cache is slow, never wrong.
+      # uv installs no bytecode, so every run compiled scipy, sklearn, pandas and
+      # the rest in five processes at once before the first test. Only what the
+      # tests import is in here. Python checks each file against its source and
+      # compiles it again when they differ: a stale cache is slow, never wrong.
       - name: Restore compiled dependencies
         uses: actions/cache@v6
         with:
@@ -191,18 +188,7 @@ jobs:
           OPENBLAS_NUM_THREADS: "1"
           OMP_NUM_THREADS: "1"
           MKL_NUM_THREADS: "1"
-          COVERAGE_FILE: .coverage.${{ matrix.part }}
-        run: uv run pytest ${{ matrix.args }} -m "unit or integration" --tb=short -n 4 --maxfail=5 --cov=garmin_mcp --cov-report=
-
-      - name: Hand the coverage to ci-guard
-        uses: actions/upload-artifact@v7
-        with:
-          name: coverage-${{ matrix.part }}
-          path: packages/garmin-mcp-server/.coverage.${{ matrix.part }}
-          include-hidden-files: true
-          if-no-files-found: error
-          overwrite: true
-          retention-days: 1
+        run: uv run pytest ${{ matrix.args }} -m "unit or integration" --tb=short -n 4 --maxfail=5
 
   # Doc-guard tests only, for PRs that touch docs / rules / markdown but no
   # code. When `code` is true, `test` already runs tests/docs.
@@ -438,21 +424,3 @@ jobs:
             echo "meta-checks failed"
             exit 1
           fi
-
-      # In this job rather than one of its own, which would add a runner start to
-      # every PR. After the check above, so its message comes first; `always()`
-      # keeps the number visible while a PR waits for owner-approved.
-      - uses: actions/checkout@v7
-        if: always() && needs.test.result == 'success'
-      - uses: actions/download-artifact@v8
-        if: always() && needs.test.result == 'success'
-        with:
-          pattern: coverage-*
-          merge-multiple: true
-          path: packages/garmin-mcp-server
-      - name: Check the coverage of all test parts together
-        if: always() && needs.test.result == 'success'
-        working-directory: packages/garmin-mcp-server
-        run: |
-          pipx run coverage==7.17.2 combine
-          pipx run coverage==7.17.2 report --show-missing --fail-under=60
