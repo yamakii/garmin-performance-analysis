@@ -387,11 +387,14 @@ class GarminIngestWorker:
         logger.info(f"Found single activity for {date}: {activity_id}")
         return activity_id
 
-    def process_activity_by_date(self, date: str) -> dict[str, Any]:
+    def process_activity_by_date(
+        self, date: str, force_refetch: list[str] | None = None
+    ) -> dict[str, Any]:
         """Process activity by date (resolve activity_id from DuckDB or API).
 
         Args:
             date: Activity date (YYYY-MM-DD)
+            force_refetch: List of API file names to force refetch
 
         Returns:
             Result dict with activity_id and file paths
@@ -411,4 +414,4 @@ class GarminIngestWorker:
             logger.info(f"Activity not found in DuckDB, querying API for {date}")
             activity_id = self._resolve_activity_id_from_api(date)
 
-        return self.process_activity(activity_id, date)
+        return self.process_activity(activity_id, date, force_refetch=force_refetch)

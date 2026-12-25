@@ -74,6 +74,7 @@ def _marker_is_authoritative(
 
 
 SUPPORTED_API_FILES = {
+    "activity",
     "activity_details",
     "splits",
     "weather",
@@ -82,6 +83,11 @@ SUPPORTED_API_FILES = {
     "vo2_max",
     "lactate_threshold",
 }
+
+# What "re-ingest this run" re-reads. The lactate threshold is left out because
+# Garmin only serves the current one, which would overwrite the value the run was
+# stored with (#1870).
+RUN_REFETCH_FILES = sorted(SUPPORTED_API_FILES - {"lactate_threshold"})
 
 # (fetch_status key, raw_data key) pairs tracked per activity ingest.
 _FETCH_STATUS_KEYS = [
@@ -161,7 +167,7 @@ def load_from_cache(
 
     try:
         # Load activity.json (basic info with summaryDTO)
-        if (activity_dir / "activity.json").exists():
+        if "activity" not in skip_files and (activity_dir / "activity.json").exists():
             with open(activity_dir / "activity.json", encoding="utf-8") as f:
                 raw_data["activity_basic"] = json.load(f)
 
@@ -273,7 +279,9 @@ def collect_data(
     activity_dir.mkdir(parents=True, exist_ok=True)
 
     # 0. Activity basic info
-    _collect_activity_basic(client, activity_dir, raw_data, activity_id, fetch_status)
+    _collect_activity_basic(
+        client, activity_dir, raw_data, activity_id, force_refetch_set, fetch_status
+    )
 
     # 1. Activity details (chart data with dynamic maxchart)
     _collect_activity_details(
@@ -323,16 +331,27 @@ def _collect_activity_basic(
     activity_dir: Path,
     raw_data: dict[str, Any],
     activity_id: int,
+    force_refetch_set: set[str],
     fetch_status: dict[str, FetchState],
 ) -> None:
     """Collect activity basic info (summaryDTO)."""
     activity_basic_file = activity_dir / "activity.json"
-    if activity_basic_file.exists() and "activity_basic" not in raw_data:
+    if (
+        activity_basic_file.exists()
+        and "activity" not in force_refetch_set
+        and "activity_basic" not in raw_data
+    ):
         logger.info(f"Using cached activity basic info for {activity_id}")
         with open(activity_basic_file, encoding="utf-8") as f:
             raw_data["activity_basic"] = json.load(f)
         fetch_status["activity_basic"] = "cached"
     elif "activity_basic" not in raw_data:
+        # A failed refetch falls back to the stored copy: the later collectors
+        # read the duration and date from it.
+        stored = None
+        if activity_basic_file.exists():
+            with open(activity_basic_file, encoding="utf-8") as f:
+                stored = json.load(f)
         try:
             activity_basic = call_with_retry(client.get_activity, str(activity_id))
             raw_data["activity_basic"] = activity_basic
@@ -342,7 +361,7 @@ def _collect_activity_basic(
             fetch_status["activity_basic"] = "fetched"
         except Exception as e:
             logger.error(f"Failed to fetch activity basic info: {e}")
-            raw_data["activity_basic"] = None
+            raw_data["activity_basic"] = stored
             fetch_status["activity_basic"] = "failed"
 
 

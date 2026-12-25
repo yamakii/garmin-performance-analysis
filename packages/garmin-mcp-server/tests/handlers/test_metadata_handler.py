@@ -324,7 +324,9 @@ class TestIngestActivity:
             "date": "2025-10-15",
             "form_evaluation_status": "success",
         }
-        mock_planner.execute_full_workflow.assert_called_once_with(date="2025-10-15")
+        mock_planner.execute_full_workflow.assert_called_once_with(
+            date="2025-10-15", force_refetch=None
+        )
 
     def test_ingest_activity_params_reject_force_regenerate_absent(self) -> None:
         from garmin_mcp.tools.metadata import IngestActivityParams

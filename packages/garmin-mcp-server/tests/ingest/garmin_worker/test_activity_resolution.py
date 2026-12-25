@@ -125,7 +125,7 @@ class TestActivityResolution:
             patch.object(
                 worker,
                 "process_activity",
-                side_effect=lambda aid, date: {"activity_id": aid},
+                side_effect=lambda aid, date, **_: {"activity_id": aid},
             ),
         ):
             result = worker.process_activity_by_date("2026-01-01")

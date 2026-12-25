@@ -36,12 +36,15 @@ class WorkflowPlanner:
         self.db_path = db_path
         self.db_reader = GarminDBReader(self.db_path)
 
-    def execute_full_workflow(self, date: str) -> dict[str, Any]:
+    def execute_full_workflow(
+        self, date: str, force_refetch: list[str] | None = None
+    ) -> dict[str, Any]:
         """
         Execute the full analysis workflow.
 
         Args:
             date: Activity date YYYY-MM-DD format
+            force_refetch: List of API file names to re-read from Garmin
 
         Returns:
             Workflow result: activity_id, date, form_evaluation_status, files,
@@ -60,13 +63,17 @@ class WorkflowPlanner:
 
         # Step 1: Data collection and DuckDB insertion (via save_data)
         logger.info(f"Processing activity by date: {date}")
-        ingest_result = worker.process_activity_by_date(date)
+        ingest_result = worker.process_activity_by_date(
+            date, force_refetch=force_refetch
+        )
         activity_id = ingest_result["activity_id"]
         date = ingest_result["date"]
 
         if ingest_result["status"] != "success":
+            missing = ", ".join(ingest_result["completeness"]["missing"])
             raise ValueError(
-                f"Data collection failed: {ingest_result.get('error', 'Unknown error')}"
+                f"Garmin did not return: {missing}. The rest of the run is stored, "
+                "and data already saved for these is unchanged. Try again later."
             )
 
         # Step 2: Form evaluation (shared with the catch-up ingest path, #1600)

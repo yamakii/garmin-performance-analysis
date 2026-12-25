@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -12,6 +12,18 @@ from garmin_mcp.database.db_reader import GarminDBReader
 from garmin_mcp.tools.registry import ToolDef
 
 logger = logging.getLogger(__name__)
+
+
+_REFETCH_NAMES = Literal[
+    "all",
+    "activity",
+    "activity_details",
+    "splits",
+    "weather",
+    "gear",
+    "hr_zones",
+    "vo2_max",
+]
 
 
 class GetActivityByDateParams(BaseModel):
@@ -30,6 +42,18 @@ class IngestActivityParams(BaseModel):
     """Arguments for ``ingest_activity``."""
 
     date: str = Field(description="Activity date in YYYY-MM-DD format")
+    refetch: list[_REFETCH_NAMES] | None = Field(
+        default=None,
+        description=(
+            "What to read again from Garmin for a run already stored. Pass "
+            "['all'] when the athlete asks to re-ingest the run, or only the "
+            "names they asked for (e.g. ['gear'] for the shoe). Omit otherwise: "
+            "stored data is then reused without contacting Garmin. Names: all, "
+            "activity (name, distance and other summary values), "
+            "activity_details, splits, weather, gear, hr_zones, vo2_max. Not included: lactate "
+            "threshold (Garmin only has the current one) and body weight."
+        ),
+    )
 
 
 def _get_activity_by_date(
@@ -115,11 +139,17 @@ def _get_date_by_activity_id(
 
 
 def _ingest_activity(reader: GarminDBReader, p: IngestActivityParams) -> dict[str, Any]:
+    from garmin_mcp.ingest.raw_data_fetcher import RUN_REFETCH_FILES
     from garmin_mcp.planner.workflow_planner import WorkflowPlanner
+
+    names: list[str] = list(p.refetch or [])
+    force_refetch = RUN_REFETCH_FILES if "all" in names else names
 
     try:
         planner = WorkflowPlanner(db_path=str(reader.db_path))
-        workflow_result = planner.execute_full_workflow(date=p.date)
+        workflow_result = planner.execute_full_workflow(
+            date=p.date, force_refetch=force_refetch or None
+        )
         result: dict[str, Any] = {
             "success": True,
             "activity_id": workflow_result["activity_id"],
@@ -172,13 +202,13 @@ METADATA_TOOLS: list[ToolDef] = [
         remote=True,
         description=(
             "Ingest the one run on date from Garmin Connect (raw files are "
-            "cache-first), write it to DuckDB and run the pace-corrected form "
-            "evaluation. Returns {success: true, activity_id, date, "
+            "cache-first; refetch re-reads them), write it to DuckDB and run the "
+            "pace-corrected form evaluation. Returns {success: true, activity_id, date, "
             "form_evaluation_status} where form_evaluation_status is success, "
             "model_not_found, failed or error; returns {success: false, error} "
-            "when the day has no run or several. Use catch_up_ingest for a date "
-            "range and get_activity_by_date to read a run that is already "
-            "ingested."
+            "when the day has no run or several, or naming what Garmin did not "
+            "return. Use catch_up_ingest for a date range and get_activity_by_date "
+            "to read a run that is already ingested."
         ),
         params=IngestActivityParams,
         handler=_ingest_activity,
