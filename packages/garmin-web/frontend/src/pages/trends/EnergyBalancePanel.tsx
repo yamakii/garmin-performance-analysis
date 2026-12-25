@@ -3,6 +3,7 @@ import type { TopLevelFormatterParams } from "echarts/types/dist/shared";
 import ChartHeader from "../../components/ChartHeader";
 import EChart from "../../components/EChart";
 import {
+  AXIS_LABEL_COLOR,
   AXIS_STYLE,
   BASELINE_BAND_COLOR,
   BASE_CHART_OPTION,
@@ -42,6 +43,12 @@ function dayTooltip(day: EnergyBalanceDay, reason: string | undefined): string {
   );
 }
 
+/** A used day at or near zero still shows a bar: at scale it has no height (#1872). */
+const MIN_BAR_HEIGHT = 4;
+
+/** The × of a day left out of the mean, as two strokes in a unit box. */
+const CROSS_SYMBOL = "path://M0,0L1,1M1,0L0,1";
+
 /** The y axis is rounded out to multiples of this, so its ticks read as round numbers. */
 const Y_STEP = 500;
 
@@ -54,7 +61,8 @@ function roundOut(value: number, direction: "down" | "up"): number {
 
 /**
  * The daily bar strip (Issue #1439). One ink bar per window day; a day left out
- * of the mean has no bar (null, never 0); the line under the chart says why.
+ * of the mean has no bar (null, never 0) but a × on the zero line; the line
+ * under the chart says why.
  * The block's target band is the baseline-band shade and the window mean a
  * dotted line, in the warn colour only when the mean left the band.
  */
@@ -76,7 +84,10 @@ export function buildEnergyBalanceOption(data: EnergyBalance): EChartsOption {
   // and the tallest bar does not touch the frame (#1441).
   const values = bars.filter((value): value is number => value != null);
   const yMin = roundOut(Math.min(...values, band?.[0] ?? 0, 0), "down");
-  const yMax = roundOut(Math.max(...values, band?.[1] ?? 0, 0), "up");
+  // ECharts draws the minimum bar of an exact zero upward, so such a day needs
+  // room above zero: at the top edge of the axis it would be clipped away.
+  const zeroBarRoom = values.includes(0) ? 1 : 0;
+  const yMax = roundOut(Math.max(...values, band?.[1] ?? 0, zeroBarRoom), "up");
   const yInterval =
     Y_STEP * Math.max(1, Math.ceil((yMax - yMin) / Y_STEP / 4));
 
@@ -124,6 +135,7 @@ export function buildEnergyBalanceOption(data: EnergyBalance): EChartsOption {
         type: "bar",
         data: bars,
         barMaxWidth: 28,
+        barMinHeight: MIN_BAR_HEIGHT,
         itemStyle: { color: INK_COLOR, borderRadius: 0 },
         ...(band != null && {
           markArea: {
@@ -148,6 +160,19 @@ export function buildEnergyBalanceOption(data: EnergyBalance): EChartsOption {
             data: [{ yAxis: mean }],
           },
         }),
+      },
+      {
+        name: "記録の無い日",
+        type: "scatter",
+        silent: true,
+        symbol: CROSS_SYMBOL,
+        symbolSize: 8,
+        itemStyle: {
+          color: "transparent",
+          borderColor: AXIS_LABEL_COLOR,
+          borderWidth: 1.5,
+        },
+        data: days.map((day) => (day.used ? null : 0)),
       },
     ],
   };

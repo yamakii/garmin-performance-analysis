@@ -36,6 +36,8 @@ interface BarOption {
   };
   series: {
     data: (number | null)[];
+    type: string;
+    barMinHeight?: number;
     itemStyle: { color: string; borderRadius: number };
     markArea?: {
       itemStyle: { color: string };
@@ -159,6 +161,41 @@ describe("buildEnergyBalanceOption", () => {
     expect(Object.is(cut.max, -0)).toBe(false);
   });
 
+  /** A window whose days have these balances; null is a day left out. */
+  function weekOf(balances: (number | null)[], band: [number, number]) {
+    const [template] = energyBalanceFixture().days;
+    const days = balances.map((balance, index) => ({
+      ...template,
+      date: `2026-06-0${index + 1}`,
+      balance_kcal: balance,
+      used: balance != null,
+    }));
+    return energyBalanceFixture({ days, target: { band_kcal: band } });
+  }
+
+  it("test_near_zero_day_keeps_a_visible_bar", () => {
+    const [bars] = optionOf(weekOf([420, -4, 0], [-150, 150])).series;
+    // The bar is drawn taller, its value stays the measured one.
+    expect(bars.data).toEqual([420, -4, 0]);
+    expect(bars.barMinHeight).toBe(4);
+  });
+
+  it("test_zero_day_has_room_on_the_axis", () => {
+    // ECharts draws a zero's minimum bar upward; with zero as the top of the
+    // axis it would be clipped away.
+    const withZero = optionOf(weekOf([-300, 0], [-500, -100])).yAxis;
+    expect(withZero.max).toBeGreaterThan(0);
+    const without = optionOf(weekOf([-300, -200], [-500, -100])).yAxis;
+    expect(without.max).toBe(0);
+  });
+
+  it("test_excluded_day_gets_a_cross", () => {
+    const { series } = optionOf(weekOf([420, null, -4], [-150, 150]));
+    expect(series[0].data).toEqual([420, null, -4]);
+    const cross = series.find((entry) => entry.type === "scatter");
+    expect(cross?.data).toEqual([null, 0, null]);
+  });
+
   it("x axis keeps every date", () => {
     const { axisLabel } = optionOf().xAxis;
     expect(axisLabel.hideOverlap).toBe(false);
@@ -217,7 +254,7 @@ describe("EnergyBalancePanel", () => {
     );
     expect(
       screen.getByText(
-        "棒の無い日: 09/17・09/20〜09/21 記録なし、09/22 同期待ち",
+        "×の日: 09/17・09/20〜09/21 記録なし、09/22 同期待ち",
       ),
     ).toBeInTheDocument();
   });
