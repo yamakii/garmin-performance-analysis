@@ -83,11 +83,12 @@ CLI: `garmin-db metadata ingest`
 
 Remote: yes (served to cloud sessions, see remote-mcp.md)
 
-Ingest the one run on date from Garmin Connect (raw files are cache-first), write it to DuckDB and run the pace-corrected form evaluation. Returns {success: true, activity_id, date, form_evaluation_status} where form_evaluation_status is success, model_not_found, failed or error; returns {success: false, error} when the day has no run or several. Use catch_up_ingest for a date range and get_activity_by_date to read a run that is already ingested.
+Ingest the one run on date from Garmin Connect (raw files are cache-first; refetch re-reads them), write it to DuckDB and run the pace-corrected form evaluation. Returns {success: true, activity_id, date, form_evaluation_status} where form_evaluation_status is success, model_not_found, failed or error; returns {success: false, error} when the day has no run or several, or naming what Garmin did not return. Use catch_up_ingest for a date range and get_activity_by_date to read a run that is already ingested.
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
 | `date` | string | **required** | Activity date in YYYY-MM-DD format |
+| `refetch` | array[string] | optional | What to read again from Garmin for a run already stored. Pass ['all'] when the athlete asks to re-ingest the run, or only the names they asked for (e.g. ['gear'] for the shoe). Omit otherwise: stored data is then reused without contacting Garmin. Names: all, activity (name, distance and other summary values), activity_details, splits, weather, gear, hr_zones, vo2_max. Not included: lactate threshold (Garmin only has the current one) and body weight. |
 
 ## Splits
 

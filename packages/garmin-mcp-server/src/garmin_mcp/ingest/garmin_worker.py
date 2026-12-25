@@ -193,7 +193,9 @@ class GarminIngestWorker:
             base_weight_kg=base_weight_kg,
         )
 
-    def _calculate_median_weight(self, date: str) -> dict[str, Any] | None:
+    def _calculate_median_weight(
+        self, date: str, sync: bool = True
+    ) -> dict[str, Any] | None:
         """Calculate median weight from past 7 days including target date.
 
         The ``body_composition`` table is the single source of truth. Cache
@@ -202,6 +204,8 @@ class GarminIngestWorker:
 
         Args:
             date: Date in YYYY-MM-DD format
+            sync: Sync the window into the table first. This asks Garmin for days
+                without a trusted cache file; False uses only the table.
 
         Returns:
             Dict with median weight data or None
@@ -218,7 +222,7 @@ class GarminIngestWorker:
         writer = (
             GarminDBWriter(db_path=self._db_path) if self._db_path else GarminDBWriter()
         )
-        for i in range(7):
+        for i in range(7 if sync else 0):
             check_date_str = (target_date - timedelta(days=i)).strftime("%Y-%m-%d")
             raw_data = self.collect_body_composition_data(check_date_str)
             if raw_data and raw_data.get("dateWeightList"):
@@ -306,7 +310,8 @@ class GarminIngestWorker:
         fetch_status: dict[str, str] = raw_data.get("fetch_status") or {}
 
         # Step 2: Calculate 7-day median weight for W/kg
-        median_weight_data = self._calculate_median_weight(date)
+        # A refetch reads only what was asked for, so it leaves the weights alone.
+        median_weight_data = self._calculate_median_weight(date, sync=not force_refetch)
         weight_kg = median_weight_data["weight_kg"] if median_weight_data else None
 
         # Step 3: Save data and insert into DuckDB
@@ -351,6 +356,27 @@ class GarminIngestWorker:
 
         return self._db_reader.query_activity_by_date(date)
 
+    def _require_single_run(self, date: str) -> None:
+        """Refuse to pick one of several stored runs to refetch.
+
+        The by-date lookup returns the longest run, so refetching through it
+        could report success for a run the athlete did not mean.
+        """
+        from garmin_mcp.database.connection import get_connection
+
+        with get_connection(self._db_path) as conn:
+            rows = conn.execute(
+                "SELECT activity_id, activity_name FROM activities"
+                " WHERE activity_date = ? ORDER BY start_time_local",
+                [date],
+            ).fetchall()
+        if len(rows) > 1:
+            runs = ", ".join(f"{row[0]} ({row[1]})" for row in rows)
+            raise ValueError(
+                f"{len(rows)} runs are stored for {date}, so nothing was refetched: "
+                f"refetch works only on a day with one run. Found: {runs}"
+            )
+
     def _resolve_activity_id_from_api(self, date: str) -> int:
         """Resolve activity ID from Garmin API by date.
 
@@ -387,11 +413,14 @@ class GarminIngestWorker:
         logger.info(f"Found single activity for {date}: {activity_id}")
         return activity_id
 
-    def process_activity_by_date(self, date: str) -> dict[str, Any]:
+    def process_activity_by_date(
+        self, date: str, force_refetch: list[str] | None = None
+    ) -> dict[str, Any]:
         """Process activity by date (resolve activity_id from DuckDB or API).
 
         Args:
             date: Activity date (YYYY-MM-DD)
+            force_refetch: List of API file names to force refetch
 
         Returns:
             Result dict with activity_id and file paths
@@ -406,9 +435,11 @@ class GarminIngestWorker:
         activity_id = self._resolve_activity_id_from_duckdb(date)
 
         if activity_id is not None:
+            if force_refetch:
+                self._require_single_run(date)
             logger.info(f"Found activity in DuckDB for {date}: {activity_id}")
         else:
             logger.info(f"Activity not found in DuckDB, querying API for {date}")
             activity_id = self._resolve_activity_id_from_api(date)
 
-        return self.process_activity(activity_id, date)
+        return self.process_activity(activity_id, date, force_refetch=force_refetch)

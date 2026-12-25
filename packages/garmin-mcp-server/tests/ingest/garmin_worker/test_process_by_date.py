@@ -179,7 +179,7 @@ class TestProcessActivityByDateDelegation:
 
             # Assert
             assert result == expected_result
-            mock_process.assert_called_once_with(activity_id, date)
+            mock_process.assert_called_once_with(activity_id, date, force_refetch=None)
 
     @pytest.mark.unit
     def test_process_activity_by_date_api_fallback(self, worker):
@@ -207,4 +207,4 @@ class TestProcessActivityByDateDelegation:
 
             # Assert
             assert result == expected_result
-            mock_process.assert_called_once_with(activity_id, date)
+            mock_process.assert_called_once_with(activity_id, date, force_refetch=None)
