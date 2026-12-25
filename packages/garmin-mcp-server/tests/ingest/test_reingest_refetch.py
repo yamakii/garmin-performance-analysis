@@ -238,9 +238,14 @@ def test_failed_refetch_says_how_to_retry_and_still_evaluates_form(
     call: Any, client: MagicMock, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     evaluated: list[int] = []
+
+    def evaluate(activity_id: int, *_: Any) -> str:
+        evaluated.append(activity_id)
+        return "success"
+
     monkeypatch.setattr(
         "garmin_mcp.form_baseline.evaluator.evaluate_form_safely",
-        lambda activity_id, *_: evaluated.append(activity_id) or "success",
+        evaluate,
     )
     client.get_activity.side_effect = RuntimeError("garmin down")
 
