@@ -231,3 +231,70 @@ def test_refetch_names_what_garmin_did_not_return(
     assert _files(activity_dir) == NEW_FILES | {"weather.json": {"temp": 50}}
     assert _name_and_temp(initialized_db_path) == ("New name", 10.0)
     assert _shoe(call) == "Shoe B"
+
+
+@pytest.mark.integration
+def test_failed_refetch_says_how_to_retry_and_still_evaluates_form(
+    call: Any, client: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    evaluated: list[int] = []
+    monkeypatch.setattr(
+        "garmin_mcp.form_baseline.evaluator.evaluate_form_safely",
+        lambda activity_id, *_: evaluated.append(activity_id) or "success",
+    )
+    client.get_activity.side_effect = RuntimeError("garmin down")
+
+    result = call("ingest_activity", {"date": DATE, "refetch": ["all"]})
+
+    assert result["success"] is False
+    assert "refetch=['activity']" in result["error"]
+    assert evaluated == [ACTIVITY_ID]
+
+
+@pytest.mark.integration
+def test_empty_response_does_not_wipe_stored_data(
+    call: Any, client: MagicMock, activity_dir: Path, initialized_db_path: Path
+) -> None:
+    (activity_dir / "vo2_max.json").write_text('{"vo2MaxValue": 49.0}')
+    client.get_activity_weather.return_value = {}
+    client.get_max_metrics.return_value = []
+
+    result = call("ingest_activity", {"date": DATE, "refetch": ["weather", "vo2_max"]})
+
+    assert result["success"] is False
+    assert "vo2_max" in result["error"] and "weather" in result["error"]
+    assert _files(activity_dir)["vo2_max.json"] == {"vo2MaxValue": 49.0}
+    assert _name_and_temp(initialized_db_path) == ("Old name", 10.0)
+
+
+@pytest.mark.integration
+def test_refetch_does_not_ask_for_body_weight(
+    call: Any, client: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # On a recent run the "no weight that day" markers are not trusted yet.
+    monkeypatch.setattr(
+        "garmin_mcp.ingest.raw_data_fetcher._marker_is_authoritative",
+        lambda *_, **__: False,
+    )
+
+    call("ingest_activity", {"date": DATE, "refetch": ["gear"]})
+
+    assert [c[0] for c in client.mock_calls] == ["get_activity_gear"]
+
+
+@pytest.mark.integration
+def test_refetch_refuses_a_day_with_several_runs(
+    call: Any, client: MagicMock, initialized_db_path: Path
+) -> None:
+    with duckdb.connect(str(initialized_db_path)) as conn:
+        conn.execute(
+            "INSERT INTO activities (activity_id, activity_date, activity_name)"
+            " VALUES (30000000002, ?, 'Second run')",
+            [DATE],
+        )
+
+    result = call("ingest_activity", {"date": DATE, "refetch": ["gear"]})
+
+    assert result["success"] is False
+    assert "Second run" in result["error"]
+    assert client.mock_calls == []

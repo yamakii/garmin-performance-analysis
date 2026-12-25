@@ -73,6 +73,14 @@ def _marker_is_authoritative(
     return mtime >= target + timedelta(days=grace_days)
 
 
+def _has_content(cache_file: Path) -> bool:
+    """Return True when the cache file holds something other than an empty value."""
+    if not cache_file.exists():
+        return False
+    with open(cache_file, encoding="utf-8") as f:
+        return bool(json.load(f))
+
+
 SUPPORTED_API_FILES = {
     "activity",
     "activity_details",
@@ -449,6 +457,10 @@ def _collect_standard_apis(
         elif data_key not in raw_data or api_name in force_refetch_set:
             try:
                 data = call_with_retry(fetch_func, activity_id)
+                # No shoe is a real answer; for the rest an empty response must
+                # not wipe what is stored.
+                if not data and api_name != "gear" and _has_content(cache_file):
+                    raise ValueError(f"empty {api_name} response, keeping stored data")
                 raw_data[data_key] = data
                 with open(cache_file, "w", encoding="utf-8") as f:
                     json.dump(data, f, ensure_ascii=False, indent=2)
@@ -529,6 +541,8 @@ def _collect_vo2_max(
                         json.dump(vo2_max_data, f, ensure_ascii=False, indent=2)
                     logger.info(f"Cached vo2_max to {vo2_max_file}")
                     fetch_status["vo2_max"] = "fetched"
+                elif _has_content(vo2_max_file):
+                    raise ValueError("empty vo2_max response, keeping stored data")
                 else:
                     # Fetch succeeded but contained no usable VO2 max metrics.
                     raw_data["vo2_max"] = {}

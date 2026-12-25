@@ -56,6 +56,7 @@ class WorkflowPlanner:
         """
         from garmin_mcp.form_baseline.evaluator import evaluate_form_safely
         from garmin_mcp.ingest.garmin_worker import GarminIngestWorker
+        from garmin_mcp.ingest.raw_data_fetcher import RUN_REFETCH_FILES
 
         logger.info(f"Starting workflow for date: {date}")
 
@@ -69,18 +70,30 @@ class WorkflowPlanner:
         activity_id = ingest_result["activity_id"]
         date = ingest_result["date"]
 
-        if ingest_result["status"] != "success":
-            missing = ", ".join(ingest_result["completeness"]["missing"])
-            raise ValueError(
-                f"Garmin did not return: {missing}. The rest of the run is stored, "
-                "and data already saved for these is unchanged. Try again later."
-            )
-
         # Step 2: Form evaluation (shared with the catch-up ingest path, #1600)
         logger.info(f"Evaluating form metrics for activity {activity_id}")
         form_evaluation_status = evaluate_form_safely(
             activity_id, date, str(self.db_path)
         )
+
+        # Raised after the evaluation, so what was stored is evaluated too.
+        if ingest_result["status"] != "success":
+            # The summary is called activity in refetch, activity_basic internally.
+            missing = [
+                "activity" if name == "activity_basic" else name
+                for name in ingest_result["completeness"]["missing"]
+            ]
+            message = (
+                f"Garmin did not return: {', '.join(missing)}. The rest of the run is "
+                "stored, and data already saved for these is unchanged."
+            )
+            retry = [name for name in missing if name in RUN_REFETCH_FILES]
+            if retry:
+                message += (
+                    f" To try again, call ingest_activity with refetch={retry}; "
+                    "without refetch the saved data is reused."
+                )
+            raise ValueError(message)
 
         result = {
             "activity_id": activity_id,
