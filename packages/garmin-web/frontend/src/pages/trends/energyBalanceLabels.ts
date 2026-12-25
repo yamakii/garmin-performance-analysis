@@ -93,8 +93,8 @@ function daySpans(dates: string[]): string {
 }
 
 /**
- * "棒の無い日: 09/20〜09/21 記録なし、09/22 同期待ち", or null when every day
- * has its bar.
+ * "×の日: 09/20〜09/21 記録なし、09/22 同期待ち", named by the mark those days
+ * carry in the chart, or null when every day has its bar.
  */
 export function missingDaysText(
   excluded: { date: string; reason: string }[],
@@ -110,7 +110,7 @@ export function missingDaysText(
   const groups = [...byReason].map(
     ([label, dates]) => `${daySpans(dates)} ${label}`,
   );
-  return `棒の無い日: ${groups.join("、")}`;
+  return `×の日: ${groups.join("、")}`;
 }
 
 /** "目標帯 -150〜+150（維持）", or "目標帯なし" when the block sets none. */
