@@ -187,11 +187,14 @@ export default function IntensityBlock({
       <Disclosure title="Z1〜Z5の内訳を見る" lazy>
         <div className="flex flex-col gap-3">
           <ChartKey
-            items={ZONE_COLORS.map((color, zone) => ({
-              mark: "bar" as const,
-              color,
-              label: zoneName(zone),
-            }))}
+            items={[
+              ...ZONE_COLORS.map((color, zone) => ({
+                mark: "bar" as const,
+                color,
+                label: zoneName(zone),
+              })),
+              ...ongoingKey,
+            ]}
           />
           <EChart
             option={zoneOption}

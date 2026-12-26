@@ -33,6 +33,9 @@ import {
 
 const VDOT_COLOR = METRIC_COLORS.objective_vdot;
 
+/** A line hides its points, so one with no line on either side gets a dot. */
+const LONE_POINT = { symbol: "circle", symbolSize: 5 } as const;
+
 /**
  * The steps as separate strokes: one along each value, one between two values.
  * ECharts skips points closer than two pixels, so on a single line a small
@@ -55,7 +58,11 @@ function stepStrokes(
     return [
       ...outsideRests(dayTime(step.date), until, rests).flatMap(
         ([from, to]) => [
-          { value: [from, step.vdot] as [number, number], tip },
+          {
+            value: [from, step.vdot] as [number, number],
+            tip,
+            ...(from === to && LONE_POINT),
+          },
           { value: [to, step.vdot] as [number, number], tip },
           gap,
         ],
@@ -89,6 +96,9 @@ function fitnessOption(
     tip,
   });
   const values = [...steps.map((s) => s.vdot), ...garmin.map((g) => g.value)];
+  /** Is the line broken right before this reading? */
+  const breaksAt = (g?: { date: string }) =>
+    g != null && rests.garmin.some((r) => r.to === dayTime(g.date));
   return {
     ...datedChart(window),
     yAxis: {
@@ -104,16 +114,22 @@ function fitnessOption(
         itemStyle: { color: READING_DOT_COLOR },
         lineStyle: { color: READING_DOT_COLOR, width: 1.5 },
         connectNulls: false,
-        data: garmin.flatMap((g) => [
-          ...(rests.garmin.some((r) => r.to === dayTime(g.date))
-            ? [{ value: [null, null] }]
-            : []),
-          point(
-            g.date,
-            g.value,
-            `${formatDateLabel(g.date)} Garmin VO2max ${formatNumber(g.value, 1)}`,
-          ),
-        ]),
+        data: garmin.flatMap((g, index) => {
+          const next = garmin[index + 1];
+          const alone =
+            (index === 0 || breaksAt(g)) && (next == null || breaksAt(next));
+          return [
+            ...(breaksAt(g) ? [{ value: [null, null] }] : []),
+            {
+              ...point(
+                g.date,
+                g.value,
+                `${formatDateLabel(g.date)} Garmin VO2max ${formatNumber(g.value, 1)}`,
+              ),
+              ...(alone && LONE_POINT),
+            },
+          ];
+        }),
       },
       {
         name: "実走からのVDOT",
@@ -193,12 +209,15 @@ export default function FitnessBlock({
   // Rests are looked for in the whole curve: one can reach into the window.
   const rests = useMemo(() => {
     const start = dayTime(window.from);
-    const spans = (points: { date: string }[]) =>
-      restSpans(
-        points.map((p) => p.date).filter((date) => date <= window.to),
-        window.to,
-      ).filter((rest) => rest.to > start);
-    return { vdot: spans(data.objective_curve), garmin: spans(garmin) };
+    const runDays = data.objective_curve
+      .map((p) => p.date)
+      .filter((date) => date <= window.to);
+    const readingDays = garmin.map((g) => g.date);
+    return {
+      vdot: restSpans(runDays, window.to).filter((rest) => rest.to > start),
+      // This line ends at its last reading, so nothing breaks after that.
+      garmin: restSpans(readingDays, readingDays.at(-1) ?? window.to),
+    };
   }, [data.objective_curve, garmin, window]);
   const option = useMemo(
     () =>

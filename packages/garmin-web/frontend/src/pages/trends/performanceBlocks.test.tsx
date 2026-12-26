@@ -33,6 +33,7 @@ vi.mock("../../components/EChart", () => ({
 interface Datum {
   value: [number, number] | number;
   symbolSize?: number;
+  symbol?: string;
   itemStyle?: { color?: string; borderColor?: string; opacity?: number };
   label?: unknown;
 }
@@ -137,6 +138,41 @@ describe("FitnessBlock", () => {
       48,
     ]);
     expect(screen.getByText(REST_NOTE)).toBeInTheDocument();
+    // Alone on its side of the break, a reading has no line to show it.
+    const garmin = option.series.find((s) => s.name === "Garmin VO2max")!;
+    expect(garmin.data.map((d) => d.symbol)).toEqual([
+      "circle",
+      undefined,
+      "circle",
+    ]);
+  });
+
+  it("shows the value of a first run back on the last day", () => {
+    const option = fitness("2026-02-01", "2026-07-01");
+    const vdot = option.series.find((s) => s.name === "実走からのVDOT")!;
+    expect(vdot.data[3]).toMatchObject({
+      value: [new Date("2026-07-01T00:00:00").getTime(), 36],
+      symbol: "circle",
+    });
+  });
+
+  it("explains no break when only the watch stopped estimating", () => {
+    optionsOf(
+      <FitnessBlock
+        data={{
+          objective_curve: ["2026-01-10", "2026-03-20", "2026-06-10"].map(
+            (date) => ({ date, vdot: 34, source_distance_km: 5 }),
+          ),
+          garmin_vo2max: [
+            { date: "2026-01-10", value: 47 },
+            { date: "2026-01-20", value: 47 },
+          ],
+          optimism_gap: null,
+        }}
+        window={WINDOW}
+      />,
+    );
+    expect(screen.queryByText(REST_NOTE)).toBeNull();
   });
 
   it("test_fitness_line_holds_over_a_short_rest", () => {

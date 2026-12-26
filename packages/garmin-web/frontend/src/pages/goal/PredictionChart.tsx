@@ -7,6 +7,8 @@ import SectionBlock from "../../components/SectionBlock";
 import { COMPARE_COLOR, INK_COLOR } from "../../components/chartTheme";
 import type { RacePredictionHistory } from "../../types";
 import { BlockLead, CHART_HEIGHT } from "../trends/blockShell";
+import { BEST_EFFORT_DAYS } from "../trends/performanceSeries";
+import { daysUntil } from "../../utils/race";
 import { buildPredictionChartOption, needsSlope } from "./predictionChartOption";
 
 /** "4分34秒" */
@@ -15,7 +17,11 @@ function minutesText(seconds: number): string {
   return `${Math.floor(whole / 60)}分${String(whole % 60).padStart(2, "0")}秒`;
 }
 
-/** Where the latest prediction stands, or nothing without a target. */
+/**
+ * Where the latest prediction stands. Nothing without a target, nor once the
+ * run behind it is too old to speak for today: the top of the page then
+ * predicts from another source, and the two gaps would disagree.
+ */
 function PredictionLead({
   history,
 }: {
@@ -24,6 +30,10 @@ function PredictionLead({
   const latest = history.series[history.series.length - 1];
   const target = history.goal?.target_time_seconds;
   if (latest == null || target == null) {
+    return null;
+  }
+  const ageDays = -(daysUntil(latest.date) ?? 0);
+  if (ageDays > BEST_EFFORT_DAYS) {
     return null;
   }
   const behind = latest.predicted_time_seconds - target;

@@ -1,5 +1,5 @@
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { RacePredictionHistory } from "../../types";
 import PredictionChart from "./PredictionChart";
 
@@ -34,6 +34,24 @@ function renderWith(predicted: number, target: number | null = 16200) {
 }
 
 describe("PredictionChart", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ now: new Date("2026-09-20T12:00:00") });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("does not call a prediction older than 90 days the current one", () => {
+    vi.setSystemTime(new Date("2026-12-14T12:00:00"));
+    const { unmount } = renderWith(14700);
+    expect(screen.getByText(/いまの予測は/)).toBeInTheDocument();
+    unmount();
+
+    vi.setSystemTime(new Date("2026-12-15T12:00:00"));
+    renderWith(14700);
+    expect(screen.queryByText(/いまの予測は/)).toBeNull();
+  });
+
   it("test_prediction_lead_names_the_gap", () => {
     const { container, unmount } = renderWith(14700);
     expect(container).toHaveTextContent(
