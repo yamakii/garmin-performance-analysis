@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import type { IntensityMonth } from "../../api/trends";
-import ChartKey from "../../components/ChartKey";
+import ChartKey, { type ChartKeyItem } from "../../components/ChartKey";
 import Disclosure from "../../components/Disclosure";
 import EChart from "../../components/EChart";
 import {
@@ -8,6 +8,7 @@ import {
   BASE_CHART_OPTION,
   HARD_TIME_COLOR,
   INK_COLOR,
+  ONGOING_BAR_OPACITY,
   PAST_BAR_COLOR,
   X_AXIS_STYLE,
   ZONE_COLORS,
@@ -37,6 +38,7 @@ function barName(key: string): string {
 
 function stackOption(
   bars: IntensityBar[],
+  ongoing: IntensityBar | null,
   series: { name: string; color: string; hours: (bar: IntensityBar) => number }[],
 ): EChartsOption {
   const top = series.length - 1;
@@ -46,7 +48,7 @@ function stackOption(
     tooltip: bucketTooltip(
       bars.map((bar) =>
         [
-          barName(bar.key),
+          `${barName(bar.key)}${bar === ongoing ? "（途中）" : ""}`,
           ...series.map(
             ({ name, hours }) => `${name} ${hours(bar).toFixed(1)}時間`,
           ),
@@ -72,15 +74,22 @@ function stackOption(
       stack: "time",
       barCategoryGap: "32%",
       itemStyle: { color, borderRadius: 0 },
-      data: bars.map(hours),
+      data: bars.map((bar) => ({
+        value: hours(bar),
+        ...(bar === ongoing && {
+          itemStyle: { opacity: ONGOING_BAR_OPACITY },
+        }),
+      })),
       ...(index === top && {
         label: {
           show: true,
           position: "top" as const,
           color: INK_COLOR,
+          // The share stays readable above a faint bar.
+          opacity: 1,
           formatter: ({ dataIndex }: { dataIndex: number }) => {
             const pct = bars[dataIndex]?.easyPct;
-            return pct != null ? pct.toFixed(0) : "";
+            return pct != null ? `${pct.toFixed(0)}%` : "";
           },
         },
       }),
@@ -108,25 +117,31 @@ export default function IntensityBlock({
     () => intensityBars(data, period, window),
     [data, period, window],
   );
+  // The bar the window ends in, once it has a run: its period is not over.
+  const ongoing =
+    bars.find(
+      (bar) => bar.easyPct != null && window.to.startsWith(bar.key),
+    ) ?? null;
   const option = useMemo(
     () =>
-      stackOption(bars, [
+      stackOption(bars, ongoing, [
         { name: "Z2以下", color: EASY_COLOR, hours: (bar) => bar.easyHours },
         { name: "Z3以上", color: HARD_COLOR, hours: (bar) => bar.hardHours },
       ]),
-    [bars],
+    [bars, ongoing],
   );
   const zoneOption = useMemo(
     () =>
       stackOption(
         bars,
+        ongoing,
         ZONE_COLORS.map((color, zone) => ({
           name: zoneName(zone),
           color,
           hours: (bar: IntensityBar) => bar.zoneHours[zone],
         })),
       ),
-    [bars],
+    [bars, ongoing],
   );
   const run = bars.filter((bar) => bar.easyPct != null);
   const latest = run[run.length - 1];
@@ -134,6 +149,16 @@ export default function IntensityBlock({
     return <BlockEmpty message="この期間の心拍ゾーンの記録がありません" />;
   }
   const before = run[run.length - 2];
+  const ongoingKey: ChartKeyItem[] =
+    ongoing != null
+      ? [
+          {
+            mark: "bar",
+            color: `color-mix(in srgb, ${HARD_COLOR} ${ONGOING_BAR_OPACITY * 100}%, transparent)`,
+            label: `薄い棒は${period === "all" ? "今年" : "今月"}（途中）`,
+          },
+        ]
+      : [];
   return (
     <div className="flex flex-col gap-3">
       <BlockLead>
@@ -147,6 +172,7 @@ export default function IntensityBlock({
         items={[
           { mark: "bar", color: EASY_COLOR, label: "低い強度（Z2以下）" },
           { mark: "bar", color: HARD_COLOR, label: "Z3以上" },
+          ...ongoingKey,
         ]}
       />
       <EChart
@@ -161,11 +187,14 @@ export default function IntensityBlock({
       <Disclosure title="Z1〜Z5の内訳を見る" lazy>
         <div className="flex flex-col gap-3">
           <ChartKey
-            items={ZONE_COLORS.map((color, zone) => ({
-              mark: "bar" as const,
-              color,
-              label: zoneName(zone),
-            }))}
+            items={[
+              ...ZONE_COLORS.map((color, zone) => ({
+                mark: "bar" as const,
+                color,
+                label: zoneName(zone),
+              })),
+              ...ongoingKey,
+            ]}
           />
           <EChart
             option={zoneOption}

@@ -20,34 +20,54 @@ import CriticalSpeedPanel from "./CriticalSpeedPanel";
 import LactateThresholdTable from "./LactateThresholdTable";
 import { datedChart, hasLabelRoom, type TipPoint } from "./performanceChart";
 import {
+  BEST_EFFORT_DAYS,
   inWindow,
+  outsideRests,
+  restSpans,
   roundScale,
   vdotSteps,
   type DateWindow,
+  type RestSpan,
   type VdotStep,
 } from "./performanceSeries";
 
 const VDOT_COLOR = METRIC_COLORS.objective_vdot;
 
+/** A line hides its points, so one with no line on either side gets a dot. */
+const LONE_POINT = { symbol: "circle", symbolSize: 5 } as const;
+
 /**
  * The steps as separate strokes: one along each value, one between two values.
  * ECharts skips points closer than two pixels, so on a single line a small
  * change of value turned the level stretch after it into a slope.
+ *
+ * Nothing is drawn over a rest: a level line through months without a run read
+ * as fitness that was kept (#1874).
  */
 function stepStrokes(
   steps: VdotStep[],
   end: string,
+  rests: RestSpan[],
 ): (TipPoint | { value: [null, null] })[] {
   return steps.flatMap((step, index) => {
     const next = steps[index + 1];
     const until = dayTime(next?.date ?? end);
     const tip = `${formatDateLabel(step.date)} 実走からのVDOT ${step.vdot.toFixed(1)}`;
     const gap = { value: [null, null] as [null, null] };
+    const rested = rests.some((r) => r.from < until && until <= r.to);
     return [
-      { value: [dayTime(step.date), step.vdot] as [number, number], tip },
-      { value: [until, step.vdot] as [number, number], tip },
-      gap,
-      ...(next != null
+      ...outsideRests(dayTime(step.date), until, rests).flatMap(
+        ([from, to]) => [
+          {
+            value: [from, step.vdot] as [number, number],
+            tip,
+            ...(from === to && LONE_POINT),
+          },
+          { value: [to, step.vdot] as [number, number], tip },
+          gap,
+        ],
+      ),
+      ...(next != null && !rested
         ? [
             { value: [until, step.vdot] as [number, number], tip: "" },
             { value: [until, next.vdot] as [number, number], tip: "" },
@@ -66,6 +86,7 @@ function sourceText(step: VdotStep): string {
 function fitnessOption(
   steps: VdotStep[],
   garmin: { date: string; value: number }[],
+  rests: { vdot: RestSpan[]; garmin: RestSpan[] },
   window: DateWindow,
 ): EChartsOption {
   const rises = steps.filter((s) => s.rose);
@@ -75,6 +96,9 @@ function fitnessOption(
     tip,
   });
   const values = [...steps.map((s) => s.vdot), ...garmin.map((g) => g.value)];
+  /** Is the line broken right before this reading? */
+  const breaksAt = (g?: { date: string }) =>
+    g != null && rests.garmin.some((r) => r.to === dayTime(g.date));
   return {
     ...datedChart(window),
     yAxis: {
@@ -89,13 +113,23 @@ function fitnessOption(
         symbol: "none",
         itemStyle: { color: READING_DOT_COLOR },
         lineStyle: { color: READING_DOT_COLOR, width: 1.5 },
-        data: garmin.map((g) =>
-          point(
-            g.date,
-            g.value,
-            `${formatDateLabel(g.date)} Garmin VO2max ${formatNumber(g.value, 1)}`,
-          ),
-        ),
+        connectNulls: false,
+        data: garmin.flatMap((g, index) => {
+          const next = garmin[index + 1];
+          const alone =
+            (index === 0 || breaksAt(g)) && (next == null || breaksAt(next));
+          return [
+            ...(breaksAt(g) ? [{ value: [null, null] }] : []),
+            {
+              ...point(
+                g.date,
+                g.value,
+                `${formatDateLabel(g.date)} Garmin VO2max ${formatNumber(g.value, 1)}`,
+              ),
+              ...(alone && LONE_POINT),
+            },
+          ];
+        }),
       },
       {
         name: "実走からのVDOT",
@@ -104,7 +138,7 @@ function fitnessOption(
         connectNulls: false,
         itemStyle: { color: VDOT_COLOR },
         lineStyle: { color: VDOT_COLOR, width: 2 },
-        data: stepStrokes(steps, window.to),
+        data: stepStrokes(steps, window.to, rests.vdot),
       },
       {
         name: "VDOTが上がったラン",
@@ -172,12 +206,25 @@ export default function FitnessBlock({
     () => inWindow(data.garmin_vo2max, window),
     [data.garmin_vo2max, window],
   );
+  // Rests are looked for in the whole curve: one can reach into the window.
+  const rests = useMemo(() => {
+    const start = dayTime(window.from);
+    const runDays = data.objective_curve
+      .map((p) => p.date)
+      .filter((date) => date <= window.to);
+    const readingDays = garmin.map((g) => g.date);
+    return {
+      vdot: restSpans(runDays, window.to).filter((rest) => rest.to > start),
+      // This line ends at its last reading, so nothing breaks after that.
+      garmin: restSpans(readingDays, readingDays.at(-1) ?? window.to),
+    };
+  }, [data.objective_curve, garmin, window]);
   const option = useMemo(
     () =>
       steps.length > 0 || garmin.length > 0
-        ? fitnessOption(steps, garmin, window)
+        ? fitnessOption(steps, garmin, rests, window)
         : null,
-    [steps, garmin, window],
+    [steps, garmin, rests, window],
   );
 
   const last = steps[steps.length - 1];
@@ -223,6 +270,8 @@ export default function FitnessBlock({
           />
           <BlockNote>
             VDOT は直近90日の一番良い走りで決まるので、古い記録が期限を過ぎると下がります。
+            {rests.vdot.length + rests.garmin.length > 0 &&
+              `線の切れ目は、${BEST_EFFORT_DAYS}日を超えて記録が無い期間です。`}
           </BlockNote>
         </>
       )}

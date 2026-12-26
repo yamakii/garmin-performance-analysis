@@ -1,3 +1,4 @@
+import { dayTime } from "../../components/timeAxis";
 import { describe, expect, it } from "vitest";
 import {
   easyPaceChange,
@@ -7,6 +8,8 @@ import {
   periodWindow,
   roundScale,
   vdotChange,
+  outsideRests,
+  restSpans,
   vdotSteps,
   volumeWeeks,
 } from "./performanceSeries";
@@ -69,6 +72,41 @@ describe("volumeWeeks", () => {
       false,
       true,
     ]);
+  });
+});
+
+describe("restSpans", () => {
+  const span = (from: string, to: string) => ({
+    from: dayTime(from),
+    to: dayTime(to),
+  });
+
+  it("starts a rest the day the last run's value expires", () => {
+    // 90 days apart is still covered; one more is not.
+    expect(restSpans(["2026-01-01", "2026-04-01"], "2026-04-02")).toEqual([]);
+    expect(restSpans(["2026-01-01", "2026-04-02"], "2026-04-02")).toEqual([
+      span("2026-04-01", "2026-04-02"),
+    ]);
+  });
+
+  it("counts a rest that is still going on", () => {
+    expect(restSpans(["2026-01-01"], "2026-06-01")).toEqual([
+      span("2026-04-01", "2026-06-01"),
+    ]);
+    expect(restSpans([], "2026-06-01")).toEqual([]);
+  });
+});
+
+describe("outsideRests", () => {
+  const rest = { from: 10, to: 20 };
+
+  it("keeps what lies before and after a rest", () => {
+    expect(outsideRests(0, 30, [rest])).toEqual([[0, 10], [20, 30]]);
+    expect(outsideRests(0, 20, [rest])).toEqual([[0, 10]]);
+    expect(outsideRests(12, 18, [rest])).toEqual([]);
+    expect(outsideRests(20, 30, [rest])).toEqual([[20, 30]]);
+    // The value of today's run has no length yet, but it is there.
+    expect(outsideRests(20, 20, [rest])).toEqual([[20, 20]]);
   });
 });
 

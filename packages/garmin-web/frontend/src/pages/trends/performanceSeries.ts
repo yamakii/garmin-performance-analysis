@@ -125,6 +125,50 @@ export function vdotSteps(
   return steps;
 }
 
+/** Days a best effort counts for: the window of the server's curve. */
+export const BEST_EFFORT_DAYS = 90;
+
+/** A stretch of time with no value behind the line, as timestamps. */
+export interface RestSpan {
+  from: number;
+  to: number;
+}
+
+/**
+ * The stretches up to `end` that lie more than {@link BEST_EFFORT_DAYS} after
+ * the last of `days` (ISO, ascending). Each ends on the day of the next one.
+ */
+export function restSpans(days: string[], end: string): RestSpan[] {
+  return days.flatMap((day, index) => {
+    const from = dayTime(addDays(day, BEST_EFFORT_DAYS));
+    const to = dayTime(days[index + 1] ?? end);
+    return to > from ? [{ from, to }] : [];
+  });
+}
+
+/** The parts of `[from, to]` that no rest covers. */
+export function outsideRests(
+  from: number,
+  to: number,
+  rests: RestSpan[],
+): [number, number][] {
+  const parts: [number, number][] = [];
+  let start = from;
+  for (const rest of rests) {
+    if (rest.to <= start || rest.from >= to) {
+      continue;
+    }
+    if (rest.from > start) {
+      parts.push([start, rest.from]);
+    }
+    start = rest.to;
+  }
+  if (start < to || start === from) {
+    parts.push([start, to]);
+  }
+  return parts;
+}
+
 /** A reading then and now. */
 export interface Change {
   from: number;

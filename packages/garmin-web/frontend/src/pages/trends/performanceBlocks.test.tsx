@@ -33,7 +33,8 @@ vi.mock("../../components/EChart", () => ({
 interface Datum {
   value: [number, number] | number;
   symbolSize?: number;
-  itemStyle?: { color?: string; borderColor?: string };
+  symbol?: string;
+  itemStyle?: { color?: string; borderColor?: string; opacity?: number };
   label?: unknown;
 }
 interface ChartOption {
@@ -81,7 +82,7 @@ describe("FitnessBlock", () => {
       <FitnessBlock
         data={{
           objective_curve: [
-            { date: "2026-02-01", vdot: 34, source_distance_km: 5 },
+            { date: "2026-04-01", vdot: 34, source_distance_km: 5 },
             { date: "2026-06-10", vdot: 36, source_distance_km: 10 },
           ],
           garmin_vo2max: [{ date: "2026-06-10", value: 48 }],
@@ -100,6 +101,86 @@ describe("FitnessBlock", () => {
     expect(screen.getByText(/6\/10 の10km区間で/)).toHaveTextContent(
       "6/10 の10km区間で 36.0 に上がりました。Garmin の VO2max は 48 で、実走より高めに出ています。",
     );
+  });
+
+  const REST_NOTE = /線の切れ目は/;
+  const fitness = (first: string, second: string) =>
+    optionsOf(
+      <FitnessBlock
+        data={{
+          objective_curve: [
+            { date: first, vdot: 34, source_distance_km: 5 },
+            { date: second, vdot: 36, source_distance_km: 10 },
+          ],
+          garmin_vo2max: [
+            { date: first, value: 47 },
+            { date: second, value: 48 },
+          ],
+          optimism_gap: null,
+        }}
+        window={WINDOW}
+      />,
+    )[0];
+  const pairs = (option: ChartOption, name: string) =>
+    option.series
+      .find((s) => s.name === name)!
+      .data.map((d) => d.value as [number, number]);
+
+  it("test_fitness_line_breaks_over_a_long_rest", () => {
+    // 129 days without a run: the best effort behind the value has expired.
+    const option = fitness("2026-02-01", "2026-06-10");
+    const vdot = pairs(option, "実走からのVDOT");
+    expect(vdot.map(([, value]) => value)).toEqual([34, 34, null, 36, 36, null]);
+    expect(vdot[1][0]).toBe(new Date("2026-05-02T00:00:00").getTime());
+    expect(pairs(option, "Garmin VO2max").map(([, value]) => value)).toEqual([
+      47,
+      null,
+      48,
+    ]);
+    expect(screen.getByText(REST_NOTE)).toBeInTheDocument();
+    // Alone on its side of the break, a reading has no line to show it.
+    const garmin = option.series.find((s) => s.name === "Garmin VO2max")!;
+    expect(garmin.data.map((d) => d.symbol)).toEqual([
+      "circle",
+      undefined,
+      "circle",
+    ]);
+  });
+
+  it("shows the value of a first run back on the last day", () => {
+    const option = fitness("2026-02-01", "2026-07-01");
+    const vdot = option.series.find((s) => s.name === "実走からのVDOT")!;
+    expect(vdot.data[3]).toMatchObject({
+      value: [new Date("2026-07-01T00:00:00").getTime(), 36],
+      symbol: "circle",
+    });
+  });
+
+  it("explains no break when only the watch stopped estimating", () => {
+    optionsOf(
+      <FitnessBlock
+        data={{
+          objective_curve: ["2026-01-10", "2026-03-20", "2026-06-10"].map(
+            (date) => ({ date, vdot: 34, source_distance_km: 5 }),
+          ),
+          garmin_vo2max: [
+            { date: "2026-01-10", value: 47 },
+            { date: "2026-01-20", value: 47 },
+          ],
+          optimism_gap: null,
+        }}
+        window={WINDOW}
+      />,
+    );
+    expect(screen.queryByText(REST_NOTE)).toBeNull();
+  });
+
+  it("test_fitness_line_holds_over_a_short_rest", () => {
+    const option = fitness("2026-04-01", "2026-06-10");
+    expect(pairs(option, "Garmin VO2max").map(([, value]) => value)).toEqual([
+      47, 48,
+    ]);
+    expect(screen.queryByText(REST_NOTE)).toBeNull();
   });
 });
 
@@ -225,11 +306,47 @@ describe("IntensityBlock", () => {
         period="half"
       />,
     );
-    const june = option.series.map((s) => s.data[4]);
+    const june = option.series.map((s) => s.data[4].value);
     expect(june).toEqual([3, 1]);
     expect(screen.getByText(/低い強度（Z2以下）でした/)).toHaveTextContent(
       "6月は走った時間の 75% が低い強度（Z2以下）でした。",
     );
+  });
+
+  const intensity = (month: string) =>
+    optionsOf(
+      <IntensityBlock
+        data={[
+          { month: "2026-05", zone_seconds: [0, 3600, 3600, 0, 0] },
+          { month, zone_seconds: [0, 3600, 3600, 0, 0] },
+        ]}
+        window={WINDOW}
+        period="half"
+      />,
+    )[0];
+
+  it("test_intensity_labels_carry_percent", () => {
+    // A bare 50 above a bar on an axis of hours reads as 50 hours (#1874).
+    const top = intensity("2026-06").series.at(-1) as unknown as {
+      label: { formatter: (p: { dataIndex: number }) => string };
+    };
+    expect(top.label.formatter({ dataIndex: 3 })).toBe("50%");
+    expect(top.label.formatter({ dataIndex: 0 })).toBe("");
+  });
+
+  it("test_running_month_is_faint", () => {
+    // The window ends on 7/1, so July is the month still being run.
+    const option = intensity("2026-07");
+    for (const { data } of option.series) {
+      const faint = data.map((d) => (d.itemStyle?.opacity ?? 1) < 1);
+      expect(faint).toEqual([false, false, false, false, false, true]);
+    }
+    expect(screen.getByText("薄い棒は今月（途中）")).toBeInTheDocument();
+  });
+
+  it("names no faint bar while the month has no run", () => {
+    intensity("2026-06");
+    expect(screen.queryByText(/薄い棒は/)).toBeNull();
   });
 });
 
