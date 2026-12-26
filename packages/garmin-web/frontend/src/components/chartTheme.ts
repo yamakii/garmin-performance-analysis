@@ -32,6 +32,12 @@ export const PAST_BAR_COLOR = "#b9c9c4";
 export const CURRENT_BAR_COLOR = "#1f6f6b";
 
 /**
+ * A stacked bar of the period still being run: its colours already name the
+ * parts, so it is the same bar, fainter (#1874).
+ */
+export const ONGOING_BAR_OPACITY = 0.45;
+
+/**
  * Hours above Zone 2, stacked on the easy ones. A neutral dark: hard running is
  * a share of the month, not a fault, so it takes no warning hue (#1835).
  */

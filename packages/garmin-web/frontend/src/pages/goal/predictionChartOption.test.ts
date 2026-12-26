@@ -3,6 +3,7 @@ import {
   buildPredictionChartOption,
   halfHourCeil,
   halfHourFloor,
+  needsSlope,
 } from "./predictionChartOption";
 import type { RacePredictionHistory, RacePredictionPoint } from "../../types";
 
@@ -77,9 +78,26 @@ describe("buildPredictionChartOption", () => {
     expect(markLine.map((mark) => mark.yAxis)).toContain(TARGET);
     expect(markLine.map((mark) => mark.xAxis)).toContain(RACE_DATE);
 
-    // The required slope runs from the latest prediction to the target.
+  });
+
+  it("test_no_slope_while_ahead_of_target", () => {
+    // From a prediction faster than the target the line climbed to it, and
+    // read as a forecast of slowing down (#1874).
+    for (const latest of [14700, TARGET]) {
+      const data = history({ series: [point("2026-09-15", latest)] });
+      expect(needsSlope(data)).toBe(false);
+      expect(buildPredictionChartOption(data)!.series).toHaveLength(1);
+    }
+  });
+
+  it("test_slope_while_behind_target", () => {
+    const data = history({
+      series: [point("2026-09-08", 17200), point("2026-09-15", 17000)],
+    });
+    expect(needsSlope(data)).toBe(true);
+    const series = buildPredictionChartOption(data)!.series as Series[];
     expect(series[1].data).toEqual([
-      ["2026-09-15", 14700],
+      ["2026-09-15", 17000],
       [RACE_DATE, TARGET],
     ]);
   });
@@ -95,6 +113,7 @@ describe("buildPredictionChartOption", () => {
           distance_km: 42.195,
           target_time_seconds: TARGET,
         },
+        series: [point("2026-09-01", 17200), point("2026-09-15", 17000)],
       }),
     )!;
 

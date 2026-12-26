@@ -22,6 +22,21 @@ const HALF_HOUR_SECONDS = 1800;
 /** Right margin that holds the target's label, "4:00:00" in the mono face. */
 const TARGET_LABEL_WIDTH = 60;
 
+/**
+ * Is there still time to find before race day? Only then is the slope to the
+ * target drawn: from a prediction already faster than the target it climbs, and
+ * read as a forecast of slowing down (#1874).
+ */
+export function needsSlope({ goal, series }: RacePredictionHistory): boolean {
+  const latest = series[series.length - 1];
+  return (
+    latest != null &&
+    goal?.race_date != null &&
+    goal.target_time_seconds != null &&
+    latest.predicted_time_seconds > goal.target_time_seconds
+  );
+}
+
 /** Rounds an axis extent down to the half-hour at or below it. */
 export function halfHourFloor(seconds: number): number {
   return Math.floor(seconds / HALF_HOUR_SECONDS) * HALF_HOUR_SECONDS;
@@ -34,7 +49,8 @@ export function halfHourCeil(seconds: number): number {
 
 /**
  * "予測の推移": the goal-race time each day's fitness implied, read against
- * the target (Issue #1133).
+ * the target (Issue #1133). While the prediction is behind the target, a
+ * hairline shows the slope it takes to get there ({@link needsSlope}).
  *
  * The x axis is a *time* axis, so every day sits at its real distance from
  * every other one. That is the whole point of the panel: race day is typically
@@ -107,7 +123,7 @@ export function buildPredictionChartOption(
     },
   ];
 
-  if (raceDate != null && target != null) {
+  if (needsSlope(history)) {
     series.push({
       name: REQUIRED_SERIES,
       type: "line" as const,

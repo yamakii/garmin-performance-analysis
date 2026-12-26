@@ -147,6 +147,7 @@ QueryBoundary によるカード単位の失敗、URL に持つフィルタ)は�
 - 基準帯(個人ベースライン・最適帯)は `markArea` `rgba(28,27,24,0.06)`。閾値線は `markLine` 点線: 注意 `#9a5b12`, 高リスク `#a83a2e`。ラベルは mono 11。
 - `splitLine` は Y のみ表示(`xAxis.splitLine.show = false`)、`axisLine` なし、`legend` は不要なら省略(直接ラベル)。
 - 測る日が飛び飛びの系列は、実際の日付の間隔で描く（`components/timeAxis.ts` の `dateAxis`）。目盛りは数週間なら月曜、それより長ければ月初。category 軸は、週や月のように等間隔のときだけ。
+- まだ終わっていない週や月の棒は色を変え、凡例に「途中」と書く。積み上げの棒は色が内訳を表すので、薄くする。90 日を超えて走っていない期間は、走力の線を切る（#1874）。
 - 単位の違う 2 つの値を左右 2 軸で重ねない。段を分ける（#1768）。
 - 1 日ごとにぶれる値は、点（`READING_DOT_COLOR`）と平均の線に分ける。
 - 棒の `borderRadius` は 0。ホームにチャートは置かない(`Sparkline.tsx` は削除)。
@@ -219,7 +220,7 @@ Layout: `flex flex-col gap-12`。
 
 1. VerdictLine: `目標 {target} に対して予測 {pred}。` + `あと {days} 日、{順調|前倒し|遅れ}。差 {gap} は{要因}で埋める。` lead に VDOT 推移と到達見込み。
 2. **A/B 2 列** `grid md:grid-cols-2 border-t border-ink border-b border-hairline`(左 `pr-8 border-r`、右 `pl-8`): 1 行目 mono 12 `[A] {race} · YYYY-MM-DD DDD · {type} {km}`(A タグ `bg-ink text-paper`、B タグ `border border-ink`)、日数 mono 64 500 + 「日」18 bold、dl 3 列 mono(目標 / 予測(VDOT x) / 差、差が負なら status-warn)、notes 13。
-3. 予測の推移(新規チャート 180): 予測フルタイム ink、目標 点線、レース日縦線、必要な傾きを hairline。データは `race-readiness` の履歴が無ければ省略可。
+3. 予測の推移(新規チャート 180): 目標との差の 1 文 → 凡例 → グラフ。予測フルタイム ink、目標 点線、レース日縦線。必要な傾きの hairline は、予測が目標より遅いときだけ引いて凡例に名前を書く。速いときに引くと、これから遅くなる予測に見える（#1874）。データは `race-readiness` の履歴が無ければ省略可。
 4. 現フェーズ: 計画の期と何週目か、`current_focus` の最初の 1 文を `text-xl font-bold`、残りは「ねらいの続き」の Disclosure、`/plan` へのリンク（#1842）。`parseFocusNotes` の節を `grid-cols-[160px_1fr]` の罫線行に(4 件目以降は「ルール(n件) 展開 ↓」)。
 5. その他のレース: `grid-cols-[120px_1fr_100px_90px_70px]` 罫線行(日付 mono / 名前 bold / 種別 / 目標 / `{priority} · {status}` mono 11)。RaceCard は廃止。
 6. 昨季の振り返り: `grid-cols-[120px_1fr]` 行、左に季節ラベル + 期間 mono 12、右 narrative 14、`key_learnings` は `border-l-2 border-ink pl-3` で「学び:」太字。開くのは最新の 1 期だけで、それより前は「それより前の振り返り n件」の Disclosure（#1842）。
