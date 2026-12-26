@@ -10,6 +10,7 @@ import {
   CURRENT_BAR_COLOR,
   CHART_FONT_FAMILY,
   INK_COLOR,
+  PAPER_COLOR,
   PAST_BAR_COLOR,
   THRESHOLD_LINE,
   X_AXIS_STYLE,
@@ -126,11 +127,22 @@ function loadOption(weeks: AcwrWeek[], ongoing: boolean): EChartsOption {
       {
         type: "value",
         gridIndex: 1,
-        name: "急な増え方（ACWR）",
+        // The warning is named up here, not on its line: a week above it puts
+        // its dot and value where the words would be (#1876).
+        name: `急な増え方（ACWR） {warning|${ACWR_WARNING_LINE}から高リスク}`,
         min: 0,
         max: Math.max(2, Math.ceil(Math.max(0, ...ratios) * 2) / 2),
         interval: 0.5,
         ...title,
+        nameTextStyle: {
+          ...title.nameTextStyle,
+          rich: {
+            warning: {
+              color: THRESHOLD_LINE.bad,
+              fontFamily: CHART_FONT_FAMILY,
+            },
+          },
+        },
         ...AXIS_STYLE,
       },
     ],
@@ -167,9 +179,16 @@ function loadOption(weeks: AcwrWeek[], ongoing: boolean): EChartsOption {
           ...(index === last && {
             label: {
               show: true,
-              position: "bottom" as const,
+              // Away from the warning line, whichever side the dot is on.
+              position:
+                w.acwr != null && w.acwr >= ACWR_WARNING_LINE
+                  ? ("top" as const)
+                  : ("bottom" as const),
               color: INK_COLOR,
               fontWeight: 600,
+              // A steep fall runs down through the number.
+              textBorderColor: PAPER_COLOR,
+              textBorderWidth: 4,
               formatter: formatNumber(w.acwr, 2),
             },
           }),
@@ -186,11 +205,7 @@ function loadOption(weeks: AcwrWeek[], ongoing: boolean): EChartsOption {
             {
               yAxis: ACWR_WARNING_LINE,
               lineStyle: { color: THRESHOLD_LINE.bad, type: "dotted" },
-              label: {
-                formatter: `${ACWR_WARNING_LINE}から高リスク`,
-                position: "insideEndTop",
-                color: THRESHOLD_LINE.bad,
-              },
+              label: { show: false },
             },
           ],
         },

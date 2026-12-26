@@ -162,9 +162,9 @@ export default function IntensityBlock({
   return (
     <div className="flex flex-col gap-3">
       <BlockLead>
-        {barName(latest.key)}は走った時間の{" "}
+        {barName(latest.key)}は{latest === ongoing && "ここまで、"}走った時間の{" "}
         <strong className="text-ink">{latest.easyPct?.toFixed(0)}%</strong>{" "}
-        が低い強度（Z2以下）でした。
+        が低い強度（Z2以下）{latest === ongoing ? "です" : "でした"}。
         {before != null &&
           `${barName(before.key)}は ${before.easyPct?.toFixed(0)}% でした。`}
       </BlockLead>

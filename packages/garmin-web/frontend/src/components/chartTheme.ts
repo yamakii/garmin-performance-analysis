@@ -15,6 +15,9 @@
 /** Near-black ink: the primary series of every single-series chart. */
 export const INK_COLOR = "#1c1b18";
 
+/** The page ground: the halo that keeps a value readable where a line passes. */
+export const PAPER_COLOR = "#f4f1ea";
+
 /** Comparison series and reference lines: the hairline gray. */
 export const COMPARE_COLOR = "#c9c3b6";
 
