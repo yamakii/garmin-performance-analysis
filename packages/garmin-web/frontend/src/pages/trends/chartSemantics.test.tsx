@@ -198,6 +198,36 @@ describe("TrainingLoadBlock", () => {
     // over although the trend ends before its Sunday.
     expect(load.data?.[1].itemStyle?.color).toBe(PAST_BAR_COLOR);
   });
+
+  it("test_acwr_warning_text_stays_off_the_line", () => {
+    const [option] = optionsOf(<TrainingLoadBlock data={LOAD} />);
+    const line = option.series?.[1].markLine?.data?.[0] as unknown as {
+      label: { show: boolean };
+    };
+    // On the plot the words sat where a high week's dot and value go (#1876).
+    expect(line.label.show).toBe(false);
+    expect((option.yAxis as Axis[])[1].name).toContain("1.5から高リスク");
+  });
+
+  it.each([
+    [1.49, "bottom"],
+    [1.5, "top"],
+    [1.56, "top"],
+  ])(
+    "test_last_ratio_label_clears_the_warning_line (%s -> %s)",
+    (acwr, position) => {
+      const weeks = LOAD.trend.weeks.map((week) => ({ ...week, acwr }));
+      const [option] = optionsOf(
+        <TrainingLoadBlock
+          data={{ ...LOAD, trend: { ...LOAD.trend, weeks } }}
+        />,
+      );
+      const { data } = option.series?.[1] as unknown as {
+        data: { label?: { position: string } }[];
+      };
+      expect(data.map((d) => d.label?.position)).toEqual([undefined, position]);
+    },
+  );
 });
 
 describe("RecoveryPanel", () => {

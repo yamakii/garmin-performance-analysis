@@ -334,6 +334,34 @@ describe("IntensityBlock", () => {
     expect(top.label.formatter({ dataIndex: 0 })).toBe("");
   });
 
+  it("test_running_month_is_told_as_so_far", () => {
+    intensity("2026-07");
+    expect(screen.getByText(/低い強度（Z2以下）です/)).toHaveTextContent(
+      "7月はここまで、走った時間の 50% が低い強度（Z2以下）です。5月は 50% でした。",
+    );
+  });
+
+  it("test_finished_month_is_told_as_past", () => {
+    intensity("2026-06");
+    expect(screen.queryByText(/ここまで/)).not.toBeInTheDocument();
+  });
+
+  it("test_running_year_is_told_as_so_far", () => {
+    optionsOf(
+      <IntensityBlock
+        data={[
+          { month: "2025-05", zone_seconds: [0, 3600, 3600, 0, 0] },
+          { month: "2026-06", zone_seconds: [0, 3600, 3600, 0, 0] },
+        ]}
+        window={{ ...WINDOW, from: "2025-01-01" }}
+        period="all"
+      />,
+    );
+    expect(screen.getByText(/低い強度（Z2以下）です/)).toHaveTextContent(
+      "2026年はここまで、走った時間の 50% が低い強度（Z2以下）です。2025年は 50% でした。",
+    );
+  });
+
   it("test_running_month_is_faint", () => {
     // The window ends on 7/1, so July is the month still being run.
     const option = intensity("2026-07");
