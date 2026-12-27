@@ -51,7 +51,9 @@ def ingest_wellness_range(
         Dict ``{"ingested_days": int, "with_data": int, "dates": list[str]}``.
         ``ingested_days`` counts every day in the window; ``with_data`` counts
         only days that had actual wellness data (empty marker days excluded);
-        ``dates`` lists each processed day (``YYYY-MM-DD``).
+        ``dates`` lists each processed day (``YYYY-MM-DD``). When Garmin could
+        not be read for a past day, ``failed_dates`` lists those days and
+        ``error`` is set, so callers do not take the gap for a day without data.
     """
     resolved_path = str(get_db_path(db_path))
     writer = GarminDBWriter(db_path=resolved_path)
@@ -61,6 +63,7 @@ def ingest_wellness_range(
     end = date.fromisoformat(end_date)
 
     dates: list[str] = []
+    failed: list[str] = []
     with_data = 0
     pending_throttle = False
 
@@ -79,6 +82,13 @@ def ingest_wellness_range(
             date=date_str, wellness_data=raw_data
         ):
             with_data += 1
+        elif (
+            raw_data is None
+            and current < date.today()
+            and not (wellness_raw_dir / f"{date_str}.json").exists()
+        ):
+            # A day without data leaves an empty marker; a failed fetch leaves none.
+            failed.append(date_str)
 
         dates.append(date_str)
         if not cache_hit:
@@ -93,8 +103,12 @@ def ingest_wellness_range(
         with_data,
     )
 
-    return {
+    result: dict[str, Any] = {
         "ingested_days": len(dates),
         "with_data": with_data,
         "dates": dates,
     }
+    if failed:
+        result["failed_dates"] = failed
+        result["error"] = "WellnessFetchFailed"
+    return result

@@ -75,3 +75,33 @@ def test_ingest_wellness_range_fills_window(tmp_path: Path) -> None:
     with get_connection(str(db_path)) as conn:
         count_row = conn.execute("SELECT COUNT(*) FROM daily_wellness").fetchone()
     assert count_row is not None and count_row[0] == 3
+
+
+@pytest.mark.integration
+def test_ingest_wellness_range_reports_days_garmin_did_not_give(tmp_path: Path) -> None:
+    """A failed fetch is an error; a day without data (empty marker) is not (#1880)."""
+    wellness_dir = tmp_path / "wellness"
+    _write_cache(wellness_dir, "2026-06-20", _wellness_payload())
+    _write_cache(wellness_dir, "2026-06-21", {})
+
+    def ingest(end: str) -> dict[str, Any]:
+        with (
+            patch(
+                "garmin_mcp.ingest.wellness_ingest.get_wellness_raw_dir",
+                return_value=wellness_dir,
+            ),
+            patch(
+                "garmin_mcp.ingest.raw_data_fetcher.get_garmin_client",
+                side_effect=RuntimeError("login failed"),
+            ),
+        ):
+            return ingest_wellness_range(
+                "2026-06-20", end, db_path=str(tmp_path / "t.duckdb")
+            )
+
+    # Long past, so the empty marker is trusted and not fetched again.
+    assert "error" not in ingest("2026-06-21")
+    result = ingest("2026-06-22")
+    assert result["with_data"] == 1
+    assert result["failed_dates"] == ["2026-06-22"]
+    assert "error" in result
