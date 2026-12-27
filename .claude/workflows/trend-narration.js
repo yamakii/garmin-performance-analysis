@@ -106,6 +106,10 @@ function narrationPrompt(ctx) {
     `  ・direction_caveat が非null なら、その内容（頑健性・レバレッジ点・絶対水準）を散文に反映して緩衝する。\n` +
     `  ・fragile=true の direction は「単一点のレバレッジに依存し統計的に頑健でない（例外的に良い初回ロング走がアンカーになっている等）」ものとして扱い、` +
     `absolute_assessment.band が poor でない限り、worsening を根拠にロング走の距離制限・ペース抑制などの強い介入を推奨しないこと。\n` +
+    `【走者の言葉】athlete_stated は、走者がランごとに話した体感と事情（runs）と、期間中の体の状態（symptoms）。走った本人の一次情報なので、` +
+    `数値の意味はこれと合わせて読む。体感と食い違うまとめ方をせず、走者が話した理由があることを「原因は分からない」と書かず、` +
+    `走者が当てにならないと言った計測は、他の週のランでも傾向や最大・最小の根拠にしない（best_run / worst_run の転記より優先。` +
+    `そのランには順位で触れず、代わりのランも自分で選ばない。そのランを含む direction は断定しない）。散文は走者本人に話しかける文で書く。\n` +
     `【カットバック判定】headline_metrics.cutback_due_long_run は、ロング走の連続延伸が` +
     `カットバック閾値に達したかを決定的に判定済みのフラグ。true のときは recommendations に次週のディロードを、` +
     `headline_metrics.deload_prescription の値（ロング走の削減率 long_run_reduction_pct・週間量の削減率 ` +

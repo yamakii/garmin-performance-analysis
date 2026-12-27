@@ -16,6 +16,10 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from garmin_mcp.database.connection import get_write_connection
+from garmin_mcp.database.inserters.athlete import (
+    insert_activity_context,
+    insert_symptom,
+)
 from garmin_mcp.scripts.prefetch_trend_context import prefetch_trend_context
 from tests.support.schema import init_schema
 
@@ -338,3 +342,75 @@ def test_prefetch_bundle_weekly_shapes(db_path: Path) -> None:
     assert pace["mode"] == "descriptive"
     assert "slope" not in pace
     assert "prev_data_points" in pace
+
+
+@pytest.mark.integration
+def test_bundle_carries_what_the_athlete_said(db_path: Path) -> None:
+    """The narrator reads how the runs felt, for this week and for the earlier
+    long runs the trailing trend compares it with; other runs stay out."""
+    this_week, trailing, unrelated = 790000011, 790000012, 790000013
+    _insert_activity(db_path, this_week, "2026-06-17")
+    _insert_activity(db_path, trailing, "2026-06-03")
+    _insert_activity(db_path, unrelated, "2026-06-04")
+    for activity_id, note in (
+        (this_week, "思ったよりしんどかった"),
+        (trailing, "心拍は当てにならない"),
+        (unrelated, "関係のないラン"),
+    ):
+        insert_activity_context(
+            {"activity_id": activity_id, "kind": "other", "note": note},
+            db_path=str(db_path),
+        )
+    for day, severity in (("2026-06-18", 2), ("2026-06-10", 3)):
+        insert_symptom(
+            {
+                "date": day,
+                "body_region": "calf",
+                "severity": severity,
+                "phase": "morning",
+            },
+            db_path=str(db_path),
+        )
+
+    with (
+        patch(
+            "garmin_mcp.scripts.prefetch_trend_context.get_db_path",
+            return_value=db_path,
+        ),
+        patch(
+            "garmin_mcp.database.db_reader.GarminDBReader.get_durability_trend",
+            return_value={"activities": [{"activity_id": trailing}]},
+        ),
+    ):
+        stated = prefetch_trend_context("2026-06-15", "2026-06-21")["athlete_stated"]
+
+    assert [(r["activity_date"], r["facts"]) for r in stated["runs"]] == [
+        ("2026-06-03", [{"kind": "other", "note": "心拍は当てにならない"}]),
+        ("2026-06-17", [{"kind": "other", "note": "思ったよりしんどかった"}]),
+    ]
+    assert stated["symptoms"] == [
+        {
+            "date": "2026-06-18",
+            "body_region": "calf",
+            "severity": 2,
+            "phase": "morning",
+        }
+    ]
+
+
+@pytest.mark.integration
+def test_bundle_survives_unreadable_athlete_words(db_path: Path) -> None:
+    with (
+        patch(
+            "garmin_mcp.scripts.prefetch_trend_context.get_db_path",
+            return_value=db_path,
+        ),
+        patch(
+            "garmin_mcp.scripts.prefetch_trend_context._athlete_stated",
+            side_effect=RuntimeError,
+        ),
+    ):
+        result = prefetch_trend_context("2026-06-15", "2026-06-21")
+
+    assert result["athlete_stated"] is None
+    assert result["headline_metrics"] is not None
