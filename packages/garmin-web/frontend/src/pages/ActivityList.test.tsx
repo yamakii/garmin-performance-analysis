@@ -341,14 +341,20 @@ describe("ActivityList", () => {
 });
 
 describe("ActivityList filters (Issue #893)", () => {
-  it("test_preset_to_range_counts_back_days", () => {
+  it("test_preset_to_range_starts_on_a_month", () => {
     const today = new Date(2026, 7, 9); // 2026-08-09, local time
 
-    expect(presetToRange("4w", today)).toEqual({ from: "2026-07-12" });
-    expect(presetToRange("3m", today)).toEqual({ from: "2026-05-09" });
-    expect(presetToRange("1y", today)).toEqual({ from: "2025-08-09" });
+    // This month and the ones before it, each from its first day.
+    expect(presetToRange("3m", today)).toEqual({ from: "2026-06-01" });
+    expect(presetToRange("1y", today)).toEqual({ from: "2025-09-01" });
+    // 28 days, today included.
+    expect(presetToRange("4w", today)).toEqual({ from: "2026-07-13" });
     // "全期間" keeps the request unbounded.
     expect(presetToRange("all", today)).toEqual({});
+    // Over a year end, from a day the earlier month does not have.
+    expect(presetToRange("3m", new Date(2026, 0, 31))).toEqual({
+      from: "2025-11-01",
+    });
   });
 
   it("test_range_preset_updates_url_and_query", async () => {
@@ -382,17 +388,42 @@ describe("ActivityList filters (Issue #893)", () => {
     expect(currentSearch().get("range")).toBeNull();
   });
 
-  it("test_month_cut_by_the_period_says_so", async () => {
-    vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 8, 6) });
+  it.each([
+    ["running", new Date(2026, 5, 10), "2026-06ここまで 10本"],
+    ["finished", new Date(2026, 6, 1), "2026-0610本"],
+  ])(
+    "test_running_month_is_marked_so_far (%s)",
+    async (_state, now, heading) => {
+      vi.useFakeTimers({ toFake: ["Date"], now });
+      try {
+        stubFetch(NAMED_ACTIVITIES);
+
+        renderList();
+
+        expect(
+          await screen.findByRole("heading", { level: 2 }),
+        ).toHaveTextContent(heading);
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
+
+  it("test_four_weeks_are_one_group", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 5, 10) });
     try {
-      // Three months back from 9/6 is 6/6: June is there only in part.
-      stubFetch(NAMED_ACTIVITIES);
+      stubFetch([
+        ...NAMED_ACTIVITIES,
+        { ...NAMED_ACTIVITIES[0], activity_id: 1, activity_date: "2026-05-20" },
+      ]);
 
-      renderList();
+      renderList("/activities?range=4w");
 
+      // One total over both months: neither is there in full.
       expect(
-        await screen.findByRole("heading", { level: 2, name: /2026-06/ }),
-      ).toHaveTextContent("6/6以降 10本");
+        await screen.findByRole("heading", { level: 2 }),
+      ).toHaveTextContent("5/14〜6/1011本 · 合計 110.0 km");
+      expect(screen.getAllByRole("listitem")).toHaveLength(11);
     } finally {
       vi.useRealTimers();
     }
