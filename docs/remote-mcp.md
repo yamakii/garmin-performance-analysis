@@ -71,7 +71,7 @@ Home-only in a cloud session — each skill says what it does instead:
 |---|---|
 | `export` + Python | aggregate with `query_db` |
 | `cleanup_generated_workouts` | registration already runs the same cleanup |
-| `trend-narration` (uv scripts) | skipped; the pending period is reported |
+| `trend-narration` (uv scripts) | skipped; the pending period is reported. `/weekly-narration` writes the missing weeks through `get_weekly_narration_inputs` / `save_weekly_narration`, also from a Claude Duet schedule |
 
 ## claude.ai skills (chat and Claude Duet)
 

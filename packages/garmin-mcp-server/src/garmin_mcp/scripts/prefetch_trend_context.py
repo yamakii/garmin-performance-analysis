@@ -210,6 +210,7 @@ def prefetch_trend_context(
     period_end: str,
     granularity: str = "week",
     user_id: str = "default",
+    db_path: str | None = None,
 ) -> dict[str, Any]:
     """Fetch a single trend CONTEXT bundle for ``[period_start, period_end]``.
 
@@ -221,6 +222,7 @@ def prefetch_trend_context(
             period_end is outside the trailing recovery window yields
             ``recovery_trend=None`` + a ``recovery_trend_note``).
         user_id: Athlete profile key (defaults to ``"default"``).
+        db_path: DuckDB path (defaults to the configured database).
 
     Returns:
         A JSON-serializable bundle (see module docstring). ``{"error": "..."}``
@@ -238,8 +240,7 @@ def prefetch_trend_context(
 
     is_week = granularity == "week"
 
-    db_path = get_db_path()
-    db_path_str = str(db_path)
+    db_path_str = str(get_db_path(db_path))
 
     # Weekly windowing bounds (Issue #813): the previous week (for the
     # descriptive metric baseline) and the trailing heat-fit window.
@@ -252,7 +253,7 @@ def prefetch_trend_context(
     # previous-week and trailing heat-window IDs) once.
     prev_activity_ids: list[int] = []
     heat_activity_ids: list[int] = []
-    with get_connection(db_path) as conn:
+    with get_connection(db_path_str) as conn:
         activity_ids = _resolve_activity_ids(conn, period_start, period_end)
         if is_week:
             prev_activity_ids = _resolve_activity_ids(conn, prev_start, prev_end)

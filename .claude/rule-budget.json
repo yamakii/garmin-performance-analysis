@@ -28,6 +28,8 @@
         ".claude/skills/run-debrief/SKILL.md",
         ".claude/skills/race-debrief/SKILL.md",
         ".claude/skills/weekly-review/SKILL.md",
+        ".claude/skills/weekly-narration/SKILL.md",
+        ".claude/skills/weekly-narration/writing-rules.md",
         ".claude/skills/plan-block/SKILL.md",
         ".claude/skills/schedule-workout/SKILL.md",
         ".claude/skills/set-goal/SKILL.md",

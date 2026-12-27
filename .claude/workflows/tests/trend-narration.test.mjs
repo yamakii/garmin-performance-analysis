@@ -16,6 +16,23 @@ const { normalizeTrendArgs, buildTrendTempDir, narrationPrompt, mergeTrendPrompt
   `${m[1]}\nreturn { normalizeTrendArgs, buildTrendTempDir, narrationPrompt, mergeTrendPrompt }`,
 )()
 
+// The writing rules are one file, read by this workflow and by the
+// weekly-narration skill (#1880), so the guards are asserted there.
+const RULES_PATH = '.claude/skills/weekly-narration/writing-rules.md'
+const rules = readFileSync(new URL(`../../../${RULES_PATH}`, import.meta.url), 'utf8')
+
+test('test_narration_prompt_reads_the_shared_writing_rules', () => {
+  const out = narrationPrompt({
+    tempDir: '/tmp/trend_week_2026-06-15',
+    periodStart: '2026-06-15',
+    periodEnd: '2026-06-21',
+    granularity: 'week',
+  })
+  assert.ok(out.includes(RULES_PATH))
+  // No second copy of a rule in the prompt.
+  assert.doesNotMatch(out, /insufficient_data|decoupling|cutback_due_long_run|athlete_stated/)
+})
+
 test('test_narration_agent_uses_opus_medium', () => {
   // The Analyze-phase agent() options live outside the testable block; read them from source.
   const call = src.match(/await agent\(narrationPrompt\(ctx\), \{([\s\S]*?)\n\}\)/)
@@ -61,52 +78,31 @@ test('test_narration_prompt_reads_context_file', () => {
   assert.match(out, /trend\.json/)
 })
 
-test('narrationPrompt includes small-N guard', () => {
-  const ctx = {
-    tempDir: '/tmp/trend_week_2026-06-15_1',
-    periodStart: '2026-06-15',
-    periodEnd: '2026-06-21',
-    granularity: 'week',
-  }
-  const out = narrationPrompt(ctx)
+test('writing rules include small-N guard', () => {
   // insufficient_data / small-N components must not be narrated as trends,
   // and an underpowered "stable" is 判定不能, not 安定 (#813).
-  assert.match(out, /insufficient_data/)
-  assert.match(out, /判定不能/)
-  assert.match(out, /descriptive/) // weekly metric_trends are descriptive
+  assert.match(rules, /insufficient_data/)
+  assert.match(rules, /判定不能/)
+  assert.match(rules, /descriptive/) // weekly metric_trends are descriptive
 })
 
-test('narrationPrompt includes durability decoupling-ranking guard', () => {
-  const ctx = {
-    tempDir: '/tmp/trend_week_2026-06-15_1',
-    periodStart: '2026-06-15',
-    periodEnd: '2026-06-21',
-    granularity: 'week',
-  }
-  const out = narrationPrompt(ctx)
+test('writing rules include durability decoupling-ranking guard', () => {
   // durability quality is judged by decoupling and transcribed from best_run,
   // NOT derived from raw signed values (#823).
-  assert.match(out, /best_run/)
-  assert.match(out, /decoupling/)
+  assert.match(rules, /best_run/)
+  assert.match(rules, /decoupling/)
   // pace_fade is a pacing-strategy descriptor, not a quality axis.
-  assert.match(out, /pace_fade/)
-  assert.match(out, /優劣軸ではない/)
+  assert.match(rules, /pace_fade/)
+  assert.match(rules, /優劣軸ではない/)
 })
 
-test('narrationPrompt includes long-run cutback guard', () => {
-  const ctx = {
-    tempDir: '/tmp/trend_week_2026-06-15_1',
-    periodStart: '2026-06-15',
-    periodEnd: '2026-06-21',
-    granularity: 'week',
-  }
-  const out = narrationPrompt(ctx)
+test('writing rules include long-run cutback guard', () => {
   // The cutback gate is decided deterministically and only transcribed (#1110).
-  assert.match(out, /cutback_due_long_run/)
-  assert.match(out, /long_run_build_weeks/)
+  assert.match(rules, /cutback_due_long_run/)
+  assert.match(rules, /long_run_build_weeks/)
   // A due cutback must be stated as a deload, not softened to a hold.
-  assert.match(out, /ディロード/)
-  assert.match(out, /据え置く/)
+  assert.match(rules, /ディロード/)
+  assert.match(rules, /据え置く/)
 })
 
 test('test_merge_prompt_references_save_script', () => {
@@ -148,17 +144,11 @@ test('test_narration_prompt_runs_prefetch_into_temp_dir', () => {
   assert.match(out, /rm -f "\$TD\/trend\.json"/)
 })
 
-test('test_narration_prompt_cites_deload_prescription', () => {
-  const out = narrationPrompt({
-    tempDir: '/tmp/trend_week_2026-06-15',
-    periodStart: '2026-06-15',
-    periodEnd: '2026-06-21',
-    granularity: 'week',
-  })
-  // The deload numbers come from the CONTEXT, not a copy in the prompt.
-  assert.match(out, /deload_prescription/)
-  assert.doesNotMatch(out, /−30〜40%/)
-  assert.doesNotMatch(out, /−20〜30%/)
+test('test_writing_rules_cite_deload_prescription', () => {
+  // The deload numbers come from the CONTEXT, not a copy in the rules.
+  assert.match(rules, /deload_prescription/)
+  assert.doesNotMatch(rules, /−30〜40%/)
+  assert.doesNotMatch(rules, /−20〜30%/)
 })
 
 test('test_workflow_has_no_fetch_agent', () => {
@@ -184,12 +174,6 @@ test('test_narration_prompt_checks_the_draft_before_it_is_saved', () => {
   assert.match(out, /save_trend_narration \/tmp\/trend_week_2026-06-15 --check/)
 })
 
-test('test_narration_prompt_reads_what_the_athlete_said', () => {
-  const out = narrationPrompt({
-    tempDir: '/tmp/trend_week_2026-06-15',
-    periodStart: '2026-06-15',
-    periodEnd: '2026-06-21',
-    granularity: 'week',
-  })
-  assert.match(out, /athlete_stated/)
+test('test_writing_rules_cover_what_the_athlete_said', () => {
+  assert.match(rules, /athlete_stated/)
 })

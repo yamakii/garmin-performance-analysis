@@ -1816,6 +1816,51 @@
     }
   },
   {
+    "name": "get_weekly_narration_inputs",
+    "description": "Get the oldest finished week of the last 4 that has no weekly narration, with everything needed to write it. Returns {period: {period_start, period_end}, context}, or {period: null} when none is missing. A week counts as finished from the day after its last day. context holds load_trend, metric_trends (median vs the previous week), fitness_curve (last 90 days), recovery_trend, durability_trend, acwr, heat_adjusted_trend, athlete_stated (what the athlete said about the runs, and symptoms), headline_metrics and fusion_flags, all computed. Call again after save_weekly_narration for the next missing week. Run catch_up_ingest first.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {}
+    }
+  },
+  {
+    "name": "save_weekly_narration",
+    "description": "Save the weekly narration the Web app shows. Send only the prose; headline_metrics and fusion_flags are computed and stored beside it. Saving a week again adds a new version. Returns {saved: true, period_start, period_end}, or {saved: false, error} naming what to change: an empty narrative, more than 2 recommendations, internal words or emoji in the prose, a period_start that is not a week start, or a week that is not over.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "period_start": {
+          "type": "string",
+          "description": "period.period_start from get_weekly_narration_inputs (YYYY-MM-DD)"
+        },
+        "narrative": {
+          "type": "string",
+          "description": "The narration, in Japanese"
+        },
+        "key_learnings": {
+          "type": "array",
+          "description": "What the week showed, one per item",
+          "items": {
+            "type": "string"
+          }
+        },
+        "recommendations": {
+          "type": "array",
+          "description": "Next actions, at most 2",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "period_start",
+        "narrative",
+        "key_learnings",
+        "recommendations"
+      ]
+    }
+  },
+  {
     "name": "get_server_info",
     "description": "Get diagnostic info about the running MCP server (shim started_at plus worker DB diagnostics). Use to verify readiness.",
     "inputSchema": {
