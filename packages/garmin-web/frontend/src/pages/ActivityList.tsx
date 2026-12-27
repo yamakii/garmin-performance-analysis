@@ -1,4 +1,3 @@
-import { useMemo } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useActivities, type ActivityRange } from "../api/hooks";
 import EmptyState from "../components/EmptyState";
@@ -31,31 +30,44 @@ export function monthSummary(activities: ActivitySummary[]): string {
   return `${activities.length}本 · 合計 ${formatDistanceKm(totalKm, 1)}`;
 }
 
-function groupByMonth(
-  activities: ActivitySummary[],
-): Map<string, ActivitySummary[]> {
-  const groups = new Map<string, ActivitySummary[]>();
-  for (const activity of activities) {
-    const month = activity.activity_date.slice(0, 7); // YYYY-MM
-    const group = groups.get(month);
-    if (group) {
-      group.push(activity);
-    } else {
-      groups.set(month, [activity]);
-    }
-  }
-  return groups;
+interface RunGroup {
+  label: string;
+  /** Said before the total when it is not yet the whole of the group. */
+  note: string;
+  activities: ActivitySummary[];
 }
 
-/** Lookback window of each range preset, in days counted back from today. */
-const PRESET_DAYS = {
-  "4w": 28,
-  "3m": 92,
-  "1y": 365,
+function groupByMonth(activities: ActivitySummary[], today: string): RunGroup[] {
+  const groups = new Map<string, RunGroup>();
+  for (const activity of activities) {
+    const label = activity.activity_date.slice(0, 7); // YYYY-MM
+    const group = groups.get(label);
+    if (group) {
+      group.activities.push(activity);
+    } else {
+      groups.set(label, {
+        label,
+        note: label === today.slice(0, 7) ? "ここまで " : "",
+        activities: [activity],
+      });
+    }
+  }
+  return [...groups.values()];
+}
+
+/**
+ * How far back each preset reaches, today's month or day included. The long
+ * ones count calendar months, so every past month in the list is a whole one
+ * and its heading total is the month's (#1878).
+ */
+const PRESET_SPAN = {
+  "4w": { days: 28 },
+  "3m": { months: 3 },
+  "1y": { months: 12 },
   all: null,
 } as const;
 
-export type RangePreset = keyof typeof PRESET_DAYS;
+export type RangePreset = keyof typeof PRESET_SPAN;
 
 /** The plan the reader is in; older runs are one press away (#1845). */
 const DEFAULT_PRESET: RangePreset = "3m";
@@ -76,18 +88,21 @@ export function presetToRange(
   preset: RangePreset,
   today: Date = new Date(),
 ): ActivityRange {
-  const days = PRESET_DAYS[preset];
-  if (days == null) {
+  const span = PRESET_SPAN[preset];
+  if (span == null) {
     return {};
   }
-  const from = new Date(today);
-  from.setDate(from.getDate() - days);
+  const [year, month] = [today.getFullYear(), today.getMonth()];
+  const from =
+    "months" in span
+      ? new Date(year, month - span.months + 1, 1)
+      : new Date(year, month, today.getDate() - span.days + 1);
   return { from: toIsoDate(from) };
 }
 
 /** Read the `range` search param, falling back to the default on junk input. */
 export function parsePreset(raw: string | null): RangePreset {
-  return raw != null && raw in PRESET_DAYS
+  return raw != null && raw in PRESET_SPAN
     ? (raw as RangePreset)
     : DEFAULT_PRESET;
 }
@@ -147,7 +162,7 @@ export default function ActivityList() {
 
   // The date range is a server-side bound (fewer rows over the wire); the kind
   // and the text filter what came back, so neither triggers a refetch.
-  const range = useMemo(() => presetToRange(preset), [preset]);
+  const range = presetToRange(preset);
   const { data, isPending, error, refetch } = useActivities(range);
   const activities = data ?? [];
   const visible = activities.filter(
@@ -186,7 +201,19 @@ export default function ActivityList() {
     setSearchParams(params, options);
   }
 
-  const groups = groupByMonth(visible);
+  const today = toIsoDate(new Date());
+  // Four weeks never line up with months, so they stay one block with one
+  // total instead of two part-months.
+  const groups: RunGroup[] =
+    preset === "4w" && range.from != null
+      ? [
+          {
+            label: `${shortDate(range.from)}〜${shortDate(today)}`,
+            note: "",
+            activities: visible,
+          },
+        ]
+      : groupByMonth(visible, today);
   const linkButton =
     "cursor-pointer font-medium text-accent underline underline-offset-2 hover:text-ink";
   const wholePeriod = (
@@ -265,22 +292,19 @@ export default function ActivityList() {
           />
         </div>
       ) : (
-        [...groups.entries()].map(([month, monthActivities]) => (
-          <section key={month} className="mb-8">
+        groups.map((group) => (
+          <section key={group.label} className="mb-8">
             <h2 className="mb-2 flex items-baseline gap-3 border-b border-ink pb-2">
               <span className="font-mono text-[13px] font-semibold text-ink">
-                {month}
+                {group.label}
               </span>
               <span className="font-mono text-xs text-ink-muted">
-                {/* The month the period starts in is not a whole one. */}
-                {range.from?.slice(0, 7) === month && !range.from.endsWith("-01")
-                  ? `${shortDate(range.from)}以降 `
-                  : ""}
-                {monthSummary(monthActivities)}
+                {group.note}
+                {monthSummary(group.activities)}
               </span>
             </h2>
             <ul>
-              {monthActivities.map((activity) => (
+              {group.activities.map((activity) => (
                 <li key={activity.activity_id}>
                   {/*
                     A rule row, not a card: the month's runs read as one
