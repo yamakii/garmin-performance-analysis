@@ -396,3 +396,21 @@ def test_bundle_carries_what_the_athlete_said(db_path: Path) -> None:
             "phase": "morning",
         }
     ]
+
+
+@pytest.mark.integration
+def test_bundle_survives_unreadable_athlete_words(db_path: Path) -> None:
+    with (
+        patch(
+            "garmin_mcp.scripts.prefetch_trend_context.get_db_path",
+            return_value=db_path,
+        ),
+        patch(
+            "garmin_mcp.scripts.prefetch_trend_context._athlete_stated",
+            side_effect=RuntimeError,
+        ),
+    ):
+        result = prefetch_trend_context("2026-06-15", "2026-06-21")
+
+    assert result["athlete_stated"] is None
+    assert result["headline_metrics"] is not None
