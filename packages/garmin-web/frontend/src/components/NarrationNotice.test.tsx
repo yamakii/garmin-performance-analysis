@@ -21,12 +21,7 @@ afterEach(() => {
 
 describe("NarrationNotice", () => {
   it.each([
-    ["sign_in", "Claude のサインインが切れています。"],
-    ["usage_limit", "Claude の使用量が上限に達しました。"],
     ["sync", "データの同期ができていません。"],
-    ["prose", "文章が保存前の確認に通りませんでした。"],
-    ["permission", "許可していない操作が必要になり、止まりました。"],
-    ["other", ""],
     [null, ""],
   ])("test_notice_names_the_week_and_reason %s", async (reason, text) => {
     stubNotice(notice(reason));

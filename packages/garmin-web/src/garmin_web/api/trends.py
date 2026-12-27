@@ -115,9 +115,8 @@ def get_trend_narration_versions_endpoint(
 def get_trend_narration_notice(request: Request) -> dict | None:
     """Last week, when its weekly narration should exist by now and does not.
 
-    ``null`` while there is nothing to say. ``reason`` is ``sign_in`` /
-    ``usage_limit`` / ``sync`` / ``prose`` / ``permission`` / ``other``, or
-    ``null`` when unknown.
+    ``null`` while there is nothing to say. ``reason`` is ``sync`` when the week's
+    data never came in, or ``null`` when unknown.
     """
     return narration_notice(_db_path(request), datetime.now())
 

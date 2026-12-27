@@ -347,7 +347,7 @@ describe("Dashboard", () => {
     vi.mocked(fetchNarrationNotice).mockResolvedValue({
       period_start: "2026-12-21",
       period_end: "2026-12-27",
-      reason: "sign_in",
+      reason: "sync",
     });
     renderDashboard();
 

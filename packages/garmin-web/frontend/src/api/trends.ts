@@ -117,7 +117,7 @@ export interface TrendNarration {
 export interface NarrationNotice {
   period_start: string;
   period_end: string;
-  reason: string | null;
+  reason: "sync" | null;
 }
 
 async function fetchJson<T>(url: string): Promise<T> {
