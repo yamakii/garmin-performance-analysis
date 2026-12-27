@@ -31,8 +31,17 @@ Output (JSON to stdout, one line):
       "recovery_trend_note": null | "<why recovery_trend is null>",
       "durability_trend": {...},
       "acwr": {...},
-      "heat_adjusted_trend": {...}
+      "heat_adjusted_trend": {...},
+      "athlete_stated": {
+        "runs": [{"activity_id": 123, "activity_date": "...",
+                  "facts": [{"kind": "...", "value": "...", "note": "..."}]}],
+        "symptoms": [{"date": "...", "body_region": "...", "severity": 0, ...}]
+      }
     }
+
+``athlete_stated`` is what the athlete said about the runs the narration can
+talk about: the period's own and those of the trailing ``durability_trend``
+(a heart rate the athlete called unreliable must not be read as a trend).
 
 All bundle keys are additive (Issue #235): each trend reader is called
 independently and any per-reader failure yields ``null`` for that key rather
@@ -124,6 +133,47 @@ def _proven_long_run(reader: Any, load_trend: Any) -> dict[str, Any] | None:
         return None
     proven = _safe(lambda: reader.get_proven_long_run(start))
     return proven if isinstance(proven, dict) else None
+
+
+def _athlete_stated(
+    db_path: str,
+    activity_ids: list[int],
+    period_start: str,
+    period_end: str,
+    user_id: str,
+) -> dict[str, Any]:
+    """The athlete's own words on ``activity_ids`` and the period's symptoms."""
+    from garmin_mcp.database.readers.athlete import AthleteReader
+
+    athlete = AthleteReader(db_path=db_path)
+    runs: dict[int, dict[str, Any]] = {}
+    for row in athlete.get_activity_context(activity_ids, user_id=user_id):
+        run = runs.setdefault(
+            row["activity_id"],
+            {
+                "activity_id": row["activity_id"],
+                "activity_date": row["activity_date"],
+                "facts": [],
+            },
+        )
+        run["facts"].append(
+            {
+                key: row[key]
+                for key in ("kind", "value", "load_kg", "note")
+                if row[key] is not None
+            }
+        )
+    return {
+        "runs": list(runs.values()),
+        "symptoms": [
+            {
+                key: row[key]
+                for key in ("date", "body_region", "side", "severity", "phase", "note")
+                if row[key] is not None
+            }
+            for row in athlete.get_symptoms(period_start, period_end, user_id=user_id)
+        ],
+    }
 
 
 def _resolve_activity_ids(conn: Any, period_start: str, period_end: str) -> list[int]:
@@ -313,6 +363,21 @@ def prefetch_trend_context(
             "get_recovery_trend has no end_date param (follow-up)."
         )
 
+    trailing_ids = {
+        a["activity_id"]
+        for a in (durability_trend or {}).get("activities", [])
+        if a.get("activity_id") is not None
+    }
+    athlete_stated = _safe(
+        lambda: _athlete_stated(
+            db_path_str,
+            sorted({*activity_ids, *trailing_ids}),
+            period_start,
+            period_end,
+            user_id,
+        )
+    )
+
     bundle: dict[str, Any] = {
         "period_start": period_start,
         "period_end": period_end,
@@ -327,6 +392,7 @@ def prefetch_trend_context(
         "durability_trend": durability_trend,
         "acwr": acwr,
         "heat_adjusted_trend": heat_adjusted_trend,
+        "athlete_stated": athlete_stated,
     }
 
     # Proven long run (Issue #1568): measured before the streak's first counted
