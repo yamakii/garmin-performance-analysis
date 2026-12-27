@@ -113,6 +113,13 @@ export interface TrendNarration {
   created_at: string | null;
 }
 
+/** Last week, when its narration should exist by now and does not (#1880). */
+export interface NarrationNotice {
+  period_start: string;
+  period_end: string;
+  reason: string | null;
+}
+
 async function fetchJson<T>(url: string): Promise<T> {
   const response = await fetch(url);
   if (!response.ok) {
@@ -171,4 +178,8 @@ export function fetchTrendNarrationVersions(
     `/api/trends/narration/versions?granularity=${granularity}` +
       `&period_start=${encodeURIComponent(periodStart)}`,
   );
+}
+
+export function fetchNarrationNotice(): Promise<NarrationNotice | null> {
+  return fetchJson("/api/trends/narration/notice");
 }

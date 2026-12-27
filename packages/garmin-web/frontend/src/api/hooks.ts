@@ -34,6 +34,7 @@ import {
   fetchFormTrend,
   fetchHeatAdjustedTrend,
   fetchIntensityTrend,
+  fetchNarrationNotice,
   fetchObjectiveFitnessTrend,
   fetchPhysiologyTrend,
   fetchTrendNarration,
@@ -45,6 +46,7 @@ import {
   type Granularity,
   type HeatAdjustedTrend,
   type IntensityMonth,
+  type NarrationNotice,
   type ObjectiveFitnessTrend,
   type PhysiologyTrend,
   type TrendNarration,
@@ -319,6 +321,16 @@ export function useTrendNarrationVersions(
     queryKey: ["trendNarrationVersions", granularity, periodStart],
     queryFn: () => fetchTrendNarrationVersions(granularity, periodStart as string),
     enabled: periodStart != null,
+  });
+}
+
+export function useNarrationNotice(): UseQueryResult<
+  NarrationNotice | null,
+  Error
+> {
+  return useQuery({
+    queryKey: ["narrationNotice"],
+    queryFn: () => fetchNarrationNotice(),
   });
 }
 

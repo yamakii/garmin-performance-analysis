@@ -14,6 +14,7 @@ import QueryBoundary from "../components/QueryBoundary";
 import SectionBlock from "../components/SectionBlock";
 import Segment, { type SegmentOption } from "../components/Segment";
 import SectionNav from "../components/SectionNav";
+import NarrationNotice from "../components/NarrationNotice";
 import TrendNarrationCard from "../components/TrendNarrationCard";
 import VerdictLine from "../components/VerdictLine";
 import VitalsRow, { type VitalItem } from "../components/VitalsRow";
@@ -302,6 +303,7 @@ export default function Performance() {
           lead={lead !== "" ? lead : undefined}
         />
         <TrendNarrationCard granularity="week" />
+        <NarrationNotice />
       </div>
 
       <VitalsRow

@@ -1,10 +1,11 @@
 """Trends API router."""
 
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Query, Request
 from garmin_mcp.database.connection import get_connection
+from garmin_mcp.ingest.weekly_narration import narration_notice
 
 from garmin_web.queries import objective_fitness as objective_fitness_queries
 from garmin_web.queries import settings as settings_queries
@@ -108,6 +109,17 @@ def get_trend_narration_versions_endpoint(
         return trends_queries.list_trend_narration_versions(
             conn, granularity, period_start
         )
+
+
+@router.get("/narration/notice")
+def get_trend_narration_notice(request: Request) -> dict | None:
+    """Last week, when its weekly narration should exist by now and does not.
+
+    ``null`` while there is nothing to say. ``reason`` is ``sign_in`` /
+    ``usage_limit`` / ``sync`` / ``prose`` / ``permission`` / ``other``, or
+    ``null`` when unknown.
+    """
+    return narration_notice(_db_path(request), datetime.now())
 
 
 @router.get("/narration")

@@ -34,6 +34,10 @@ vi.mock("../api/training_load", () => ({
   fetchTrainingLoad: vi.fn(),
 }));
 
+vi.mock("../api/trends", () => ({
+  fetchNarrationNotice: vi.fn(),
+}));
+
 import {
   fetchActivities,
   fetchGoal,
@@ -47,6 +51,7 @@ import {
   fetchWellnessBaselineDeviation,
 } from "../api/recovery";
 import { fetchTrainingLoad } from "../api/training_load";
+import { fetchNarrationNotice } from "../api/trends";
 
 const RECOVERY_STATUS = {
   date: "2026-07-02",
@@ -229,6 +234,7 @@ function mockAll() {
   vi.mocked(fetchRaceReadiness).mockResolvedValue(READINESS as never);
   vi.mocked(fetchGoal).mockResolvedValue(GOAL as never);
   vi.mocked(fetchActivities).mockResolvedValue(ACTIVITIES as never);
+  vi.mocked(fetchNarrationNotice).mockResolvedValue(null);
 }
 
 function renderDashboard() {
@@ -334,6 +340,20 @@ describe("Dashboard", () => {
     // Not the planned distance: a session prescribed by time has none.
     expect(await screen.findByText(/走った 16\.4km/)).toBeInTheDocument();
     expect(screen.queryByText(/計画 10km/)).not.toBeInTheDocument();
+  });
+
+  it("test_dashboard_says_when_the_narration_is_missing", async () => {
+    mockAll();
+    vi.mocked(fetchNarrationNotice).mockResolvedValue({
+      period_start: "2026-12-21",
+      period_end: "2026-12-27",
+      reason: "sign_in",
+    });
+    renderDashboard();
+
+    expect(
+      await screen.findByText(/12\/21〜12\/27 の解説を作れていません/),
+    ).toBeInTheDocument();
   });
 
   it("test_dashboard_coach_note_markdown", async () => {

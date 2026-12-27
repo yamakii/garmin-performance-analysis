@@ -1,0 +1,16 @@
+# systemd --user unit for the weekly coach narration (issue #1880).
+# Install: docs/scheduled-sync.md, "Weekly narration".
+
+[Unit]
+Description=Garmin weekly coach narration
+# When both timers fire together after the PC was off, wait for the sync.
+After=garmin-sync.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/workspace/garmin-performance-analysis
+# systemd does not load direnv; without this the run looks at an empty DB.
+Environment=GARMIN_DATA_DIR=
+# Needs uv, claude and node; systemd --user does not read your shell PATH.
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=%h/.local/bin/uv run --directory packages/garmin-mcp-server python -m garmin_mcp.scripts.weekly_narration

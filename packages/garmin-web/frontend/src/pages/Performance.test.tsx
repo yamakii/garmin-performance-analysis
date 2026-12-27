@@ -125,6 +125,7 @@ const PAYLOADS: Record<string, unknown> = {
     series: [],
     note: "",
   },
+  "/api/trends/narration/notice": null,
   "/api/trends/narration/versions": [NARRATION],
   "/api/trends/narration": NARRATION,
 };
@@ -224,6 +225,23 @@ describe("Performance", () => {
       );
       expect(container.querySelector(`#${id}`)).not.toBeNull();
     }
+  });
+
+  it("test_missing_narration_is_said_beside_the_last_one", async () => {
+    stubFetch({
+      overrides: {
+        "/api/trends/narration/notice": {
+          period_start: "2025-10-13",
+          period_end: "2025-10-19",
+          reason: null,
+        },
+      },
+    });
+    renderPerformance();
+
+    expect(
+      await screen.findByText("10/13〜10/19 の解説を作れていません。"),
+    ).toBeInTheDocument();
   });
 
   it("test_hard_time_is_not_a_warning_colour", async () => {

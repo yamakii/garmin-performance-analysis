@@ -30,6 +30,7 @@ counts land under ``prescriptions_reconciled`` (``None`` when that step failed).
 from __future__ import annotations
 
 import logging
+from collections.abc import Collection
 from datetime import date, timedelta
 from typing import Any
 
@@ -72,6 +73,7 @@ def find_pending_trend_period(
     granularity: str = "week",
     user_id: str = "default",
     lookback_weeks: int = DEFAULT_TREND_LOOKBACK_WEEKS,
+    skip: Collection[str] = (),
 ) -> dict[str, Any] | None:
     """Return the OLDEST completed week within the lookback window lacking a narration.
 
@@ -100,6 +102,8 @@ def find_pending_trend_period(
         user_id: Athlete profile key.
         lookback_weeks: How many completed weeks to scan (oldest first). Values
             below 1 are clamped to 1.
+        skip: Period starts (``YYYY-MM-DD``) to pass over, so a week that keeps
+            failing does not hold back the newer ones (issue #1880).
 
     Returns:
         ``{"granularity", "period_start", "period_end"}`` for the oldest pending
@@ -121,6 +125,8 @@ def find_pending_trend_period(
     # Oldest first, ending on the newest completed week.
     for offset in range(newest_offset + lookback - 1, newest_offset - 1, -1):
         period_start = current_week_start - timedelta(days=7 * offset)
+        if str(period_start) in skip:
+            continue
         existing = reader.get_trend_analysis(granularity, str(period_start), user_id)
         if existing is None:
             return {

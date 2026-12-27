@@ -34,7 +34,7 @@ def check_trend_narration(analysis_data: dict[str, Any]) -> list[str]:
     return trend_prose_problems(analysis_data)
 
 
-def _load_trend(temp_dir: str) -> dict[str, Any]:
+def load_trend(temp_dir: str) -> dict[str, Any]:
     """Read ``<temp_dir>/trend.json`` and check its structure (fail-closed)."""
     path = os.path.join(temp_dir, "trend.json")
     if not os.path.exists(path):
@@ -68,7 +68,7 @@ def save_trend_narration(temp_dir: str, db_path: str | None = None) -> dict[str,
         ValueError: When a required key is missing or ``analysis_data`` is not a
             dict (fail-closed — never persist a malformed narration row).
     """
-    data = _load_trend(temp_dir)
+    data = load_trend(temp_dir)
     trend = {
         "granularity": data["granularity"],
         "period_start": data["period_start"],
@@ -102,7 +102,7 @@ def main() -> int:
     args = parser.parse_args()
 
     if args.check:
-        problems = check_trend_narration(_load_trend(args.temp_dir)["analysis_data"])
+        problems = check_trend_narration(load_trend(args.temp_dir)["analysis_data"])
         print(
             json.dumps({"ok": not problems, "problems": problems}, ensure_ascii=False)
         )

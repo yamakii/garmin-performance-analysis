@@ -1,12 +1,14 @@
 """API tests for GET /api/trends/narration[/versions]."""
 
 import json
+from datetime import datetime
 from pathlib import Path
 
 import duckdb
 import pytest
 from fastapi.testclient import TestClient
 
+from garmin_web.api import trends as trends_api
 from garmin_web.app import create_app
 
 _CREATE_TREND_ANALYSES = """
@@ -130,3 +132,34 @@ def test_api_trend_narration_versions_empty_returns_200(empty_narration_db_path)
 
     assert response.status_code == 200
     assert response.json() == []
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize(
+    ("now", "expected"),
+    [
+        (datetime(2025, 10, 15, 12, 0), None),  # 10/6 is narrated
+        (datetime(2025, 10, 22, 11, 59), None),  # 10/13 may still come
+        (
+            datetime(2025, 10, 22, 12, 0),
+            {
+                "period_start": "2025-10-13",
+                "period_end": "2025-10-19",
+                "reason": "sync",
+            },
+        ),
+    ],
+)
+def test_api_trend_narration_notice(narration_db_path, monkeypatch, now, expected):
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return now
+
+    monkeypatch.setattr(trends_api, "datetime", Clock)
+    client = TestClient(create_app(db_path=narration_db_path))
+
+    response = client.get("/api/trends/narration/notice")
+
+    assert response.status_code == 200
+    assert response.json() == expected
