@@ -164,8 +164,8 @@ WEEKLY_NARRATION_TOOLS: list[ToolDef] = [
         ),
         params=GetWeeklyNarrationInputsParams,
         handler=_get_weekly_narration_inputs,
-        cli_group="narration",
-        cli_name="inputs",
+        cli_group="analysis",
+        cli_name="weekly-narration-inputs",
     ),
     ToolDef(
         name="save_weekly_narration",
@@ -181,7 +181,7 @@ WEEKLY_NARRATION_TOOLS: list[ToolDef] = [
         ),
         params=SaveWeeklyNarrationParams,
         handler=_save_weekly_narration,
-        cli_group="narration",
-        cli_name="save",
+        cli_group="analysis",
+        cli_name="save-weekly-narration",
     ),
 ]

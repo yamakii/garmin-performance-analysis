@@ -140,8 +140,9 @@ test('test_narration_prompt_runs_prefetch_into_temp_dir', () => {
   assert.match(out, /--period-start 2026-06-15 --period-end 2026-06-21 --granularity week/)
   assert.match(out, /> "\$TD\/context\.json"/)
   assert.match(out, /TD=\/tmp\/trend_week_2026-06-15/)
-  // A failed prefetch must not leave a stale trend.json for the save step.
-  assert.match(out, /rm -f "\$TD\/trend\.json"/)
+  // A failed prefetch must not leave a stale file, and `>` fails on an existing
+  // context.json where the shell sets noclobber.
+  assert.match(out, /rm -f "\$TD\/context\.json" "\$TD\/trend\.json"/)
 })
 
 test('test_writing_rules_cite_deload_prescription', () => {

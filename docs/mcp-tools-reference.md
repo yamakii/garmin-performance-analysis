@@ -18,7 +18,7 @@ Tools are callable as MCP tools (`mcp__garmin-db__<name>`) and, for domain tools
 - [Export](#export) (1)
 - [Metadata](#metadata) (3)
 - [Splits](#splits) (2)
-- [Analysis](#analysis) (8)
+- [Analysis](#analysis) (10)
 - [Physiology](#physiology) (11)
 - [Performance](#performance) (4)
 - [Time Series](#time-series) (2)
@@ -35,7 +35,6 @@ Tools are callable as MCP tools (`mcp__garmin-db__<name>`) and, for domain tools
 - [gear](#gear) (1)
 - [query](#query) (2)
 - [nutrition](#nutrition) (5)
-- [narration](#narration) (2)
 - [Server](#server) (2)
 
 ## Export
@@ -231,6 +230,31 @@ Get everything the run-note (coach review) agent writes from, in one call: repor
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
 | `activity_id` | integer | **required** | Activity ID to build the deterministic run report for. |
+
+### `get_weekly_narration_inputs`
+
+CLI: `garmin-db analysis weekly-narration-inputs`
+
+Remote: yes (served to cloud sessions, see remote-mcp.md)
+
+Get the oldest finished week of the last 4 that has no weekly narration, with everything needed to write it. Returns {period: {period_start, period_end}, context}, or {period: null} when none is missing. A week counts as finished from the day after its last day. context holds load_trend, metric_trends (median vs the previous week), fitness_curve (last 90 days), recovery_trend, durability_trend, acwr, heat_adjusted_trend, athlete_stated (what the athlete said about the runs, and symptoms), headline_metrics and fusion_flags, all computed. Call again after save_weekly_narration for the next missing week. Run catch_up_ingest first.
+
+_No parameters._
+
+### `save_weekly_narration`
+
+CLI: `garmin-db analysis save-weekly-narration`
+
+Remote: yes (served to cloud sessions, see remote-mcp.md)
+
+Save the weekly narration the Web app shows. Send only the prose; headline_metrics and fusion_flags are computed and stored beside it. Saving a week again adds a new version. Returns {saved: true, period_start, period_end}, or {saved: false, error} naming what to change: an empty narrative, more than 2 recommendations, internal words or emoji in the prose, a period_start that is not a week start, or a week that is not over.
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `period_start` | string | **required** | period.period_start from get_weekly_narration_inputs (YYYY-MM-DD) |
+| `narrative` | string | **required** | The narration, in Japanese |
+| `key_learnings` | array[string] | **required** | What the week showed, one per item |
+| `recommendations` | array[string] | **required** | Next actions, at most 2 |
 
 ## Physiology
 
@@ -1152,33 +1176,6 @@ Send unsent food-log items to the Garmin nutrition log and remove deleted ones t
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
 | `date` | string | optional | Only this day (YYYY-MM-DD); omit for every day with unsent items |
-
-## narration
-
-### `get_weekly_narration_inputs`
-
-CLI: `garmin-db narration inputs`
-
-Remote: yes (served to cloud sessions, see remote-mcp.md)
-
-Get the oldest finished week of the last 4 that has no weekly narration, with everything needed to write it. Returns {period: {period_start, period_end}, context}, or {period: null} when none is missing. A week counts as finished from the day after its last day. context holds load_trend, metric_trends (median vs the previous week), fitness_curve (last 90 days), recovery_trend, durability_trend, acwr, heat_adjusted_trend, athlete_stated (what the athlete said about the runs, and symptoms), headline_metrics and fusion_flags, all computed. Call again after save_weekly_narration for the next missing week. Run catch_up_ingest first.
-
-_No parameters._
-
-### `save_weekly_narration`
-
-CLI: `garmin-db narration save`
-
-Remote: yes (served to cloud sessions, see remote-mcp.md)
-
-Save the weekly narration the Web app shows. Send only the prose; headline_metrics and fusion_flags are computed and stored beside it. Saving a week again adds a new version. Returns {saved: true, period_start, period_end}, or {saved: false, error} naming what to change: an empty narrative, more than 2 recommendations, internal words or emoji in the prose, a period_start that is not a week start, or a week that is not over.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `period_start` | string | **required** | period.period_start from get_weekly_narration_inputs (YYYY-MM-DD) |
-| `narrative` | string | **required** | The narration, in Japanese |
-| `key_learnings` | array[string] | **required** | What the week showed, one per item |
-| `recommendations` | array[string] | **required** | Next actions, at most 2 |
 
 ## Server
 

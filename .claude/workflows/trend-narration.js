@@ -79,7 +79,7 @@ function narrationPrompt(ctx) {
   return (
     `期間 ${ctx.periodStart} 〜 ${ctx.periodEnd}（${ctx.granularity}）の縦断トレンドを、ランニングコーチとして解説してください。\n` +
     `**最初に Bash で CONTEXT をファイルへ書き出す**（数十 KB になるので、出力を自分で読み上げたり転記したりしない）:\n` +
-    `   TD=${ctx.tempDir}; mkdir -p "$TD" && rm -f "$TD/trend.json" && ` +
+    `   TD=${ctx.tempDir}; mkdir -p "$TD" && rm -f "$TD/context.json" "$TD/trend.json" && ` +
     `uv run --directory packages/garmin-mcp-server python -m garmin_mcp.scripts.prefetch_trend_context ` +
     `--period-start ${ctx.periodStart} --period-end ${ctx.periodEnd} --granularity ${ctx.granularity} > "$TD/context.json"\n` +
     `**続けて Read で ${ctx.tempDir}/context.json を読むこと**。空・JSON でない・"error" キーを含むときは、` +
