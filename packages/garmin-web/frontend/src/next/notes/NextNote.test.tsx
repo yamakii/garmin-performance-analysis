@@ -301,6 +301,37 @@ describe("NextNote", () => {
     ).toEqual(["45"]);
   });
 
+  it("test_mornings_wait_for_the_runs", async () => {
+    stubFetch();
+    const answer = fetch;
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        if (url.startsWith("/api/activities")) await held;
+        return answer(url);
+      }),
+    );
+    open("/weekly-notes/2025-10-13");
+
+    // The distance row would push the page down if it came in later.
+    await screen.findByRole("slider", { name: "週の距離" });
+    const mornings = { name: "7日間の朝の回復" };
+    expect(screen.queryByRole("slider", mornings)).toBeNull();
+    release();
+    await screen.findByRole("slider", mornings);
+    expect(screen.getByText("20.0")).toBeInTheDocument();
+  });
+
+  it("test_mornings_are_drawn_when_the_runs_fail", async () => {
+    stubFetch({ fail: "/api/activities" });
+    open("/weekly-notes/2025-10-13");
+
+    await screen.findByRole("slider", { name: "7日間の朝の回復" });
+    expect(screen.queryByText("20.0")).toBeNull();
+  });
+
   it("test_distance_ends_at_the_week", async () => {
     stubFetch();
     open("/weekly-notes/2025-10-13");

@@ -9,6 +9,7 @@ import {
   Paragraphs,
   Prose,
   Section,
+  Waiting,
   type LeadItem,
 } from "../parts";
 import { isBelowBand, sevenDays } from "./mornings";
@@ -34,7 +35,8 @@ interface PartProps {
 /** The week's mornings, drawn from the records and not by the coach. */
 export function MorningsPart({ week, comment }: PartProps) {
   const mornings = useMornings(week.period_start, week.period_end);
-  // The runs only stand over the mornings; without them the rest is drawn.
+  // The runs only stand over the mornings: when they fail the rest is drawn, but
+  // it waits for them, so that their row does not push the page down later.
   const runs = useActivities({ from: week.period_start, to: week.period_end });
   const kmOn = (date: string) =>
     (runs.data ?? [])
@@ -45,7 +47,9 @@ export function MorningsPart({ week, comment }: PartProps) {
       {comment != null && <Paragraphs text={comment} />}
       <Loaded label="朝の回復" query={mornings}>
         {(data) =>
-          data.length === 0 ? (
+          runs.isPending ? (
+            <Waiting />
+          ) : data.length === 0 ? (
             <Prose>この週の朝の記録はありません。</Prose>
           ) : (
             <>
