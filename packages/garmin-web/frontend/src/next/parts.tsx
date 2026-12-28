@@ -4,6 +4,9 @@ import type { QueryLike } from "../components/QueryBoundary";
 import { nextPath } from "./links";
 import { cutText } from "./text";
 
+/** Parts two halves of one line, where a comma would join them. */
+export const WIDE_SPACE = "\u3000";
+
 /** The page's heading: the day (or the run, the race) it is about. */
 export function DateHeading({ children }: { children: ReactNode }) {
   return <h1 className="nx-date">{children}</h1>;
@@ -21,9 +24,16 @@ export interface LeadItem {
 }
 
 /** The numbers a page opens with, large enough to be read before any text. */
-export function Leads({ items }: { items: LeadItem[] }) {
+export function Leads({
+  items,
+  small = false,
+}: {
+  items: LeadItem[];
+  /** For numbers inside a section, which must not outweigh the page's own. */
+  small?: boolean;
+}) {
   return (
-    <dl className="nx-leads">
+    <dl className={small ? "nx-leads nx-leads-small" : "nx-leads"}>
       {items.map(({ label, value, unit, out, notes = [] }) => (
         <div key={label} className="nx-lead">
           <dt>{label}</dt>

@@ -28,7 +28,11 @@ import {
   fetchWellnessBaselineDeviation,
 } from "./recovery";
 import { fetchDurabilityTrend } from "./durability";
-import { fetchTrainingLoad } from "./training_load";
+import {
+  fetchDailyLoad,
+  fetchTrainingLoad,
+  type DailyLoad,
+} from "./training_load";
 import {
   fetchCriticalSpeed,
   fetchEasyPaceTrend,
@@ -410,6 +414,17 @@ export function useTrainingLoad(
   return useQuery({
     queryKey: ["trainingLoad", lookbackWeeks],
     queryFn: () => fetchTrainingLoad(lookbackWeeks),
+  });
+}
+
+/** The load of each of the last `days` days up to `endDate` (#1897). */
+export function useDailyLoad(
+  endDate: string,
+  days: number,
+): UseQueryResult<DailyLoad[], Error> {
+  return useQuery({
+    queryKey: ["dailyLoad", endDate, days],
+    queryFn: () => fetchDailyLoad(endDate, days),
   });
 }
 

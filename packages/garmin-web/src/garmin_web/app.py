@@ -10,6 +10,7 @@ from fastapi.responses import FileResponse
 
 from garmin_web.api.activities import router as activities_router
 from garmin_web.api.activity_detail import router as activity_detail_router
+from garmin_web.api.daily_load import router as daily_load_router
 from garmin_web.api.durability import router as durability_router
 from garmin_web.api.goal import router as goal_router
 from garmin_web.api.plan import router as plan_router
@@ -61,6 +62,7 @@ def create_app(
     app.include_router(goal_router)
     app.include_router(race_router)
     app.include_router(training_load_router)
+    app.include_router(daily_load_router)
     app.include_router(durability_router)
     app.include_router(recovery_router)
     app.include_router(weekly_reviews_router)
