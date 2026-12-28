@@ -164,6 +164,18 @@ def dummy_activity_id() -> int:
     return 12345678901
 
 
+@pytest.fixture(autouse=True)
+def _no_live_weight_goal(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The weight sync asks Garmin for the goal: never the real one in a test."""
+
+    def _refuse() -> None:
+        raise RuntimeError("no Garmin in tests")
+
+    monkeypatch.setattr(
+        "garmin_mcp.ingest.weight_goal_ingest.get_garmin_client", _refuse
+    )
+
+
 @pytest.fixture
 def temp_db_path(tmp_path: Path) -> Path:
     """Return a temporary DuckDB database path.

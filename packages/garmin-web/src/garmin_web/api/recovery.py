@@ -74,6 +74,13 @@ def get_body_composition_trend_endpoint(
         return recovery_queries.get_body_composition_trend(conn, weeks)
 
 
+@router.get("/weight-goal")
+def get_weight_goal_endpoint(request: Request) -> dict[str, Any] | None:
+    """The target weight the athlete set in Garmin; null when there is none (#1908)."""
+    with get_connection(_db_path(request)) as conn:
+        return recovery_queries.get_weight_goal(conn)
+
+
 @router.get("/energy-balance")
 def get_energy_balance_endpoint(
     request: Request, end_date: str | None = None, window_days: int = 7

@@ -78,4 +78,36 @@ describe("Weight", () => {
     expect(screen.getByText(/比べられません/)).toBeInTheDocument();
     expect(screen.queryByRole("table")).toBeNull();
   });
+
+  it("test_goal_line_and_distance_are_shown", () => {
+    const { container } = render(
+      <Weight
+        data={data([
+          ...START,
+          point("2026-02-20", 61, 13),
+          point("2026-02-25", 61, 13),
+          point("2026-03-01", 61, 13),
+        ])}
+        goal={{
+          target_weight_kg: 58,
+          target_date: "2026-09-01",
+          weekly_change_kg: 0.25,
+        }}
+      />,
+    );
+    // From the mean of the last two weeks, not from the last weigh-in.
+    expect(
+      screen.getByText(
+        /目標は58\.0kg（2026年9月1日まで）で、直近の2週間の平均からあと3\.0kgです。/,
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByText("目標 58.0")).toBeInTheDocument();
+    expect(container.querySelectorAll(".nx-s-goal")).toHaveLength(1);
+  });
+
+  it("test_without_a_goal_nothing_is_added", () => {
+    const { container } = render(<Weight data={data(START)} goal={null} />);
+    expect(screen.queryByText(/目標/)).toBeNull();
+    expect(container.querySelector(".nx-s-goal")).toBeNull();
+  });
 });
