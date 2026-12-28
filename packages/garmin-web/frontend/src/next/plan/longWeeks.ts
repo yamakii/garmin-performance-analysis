@@ -15,7 +15,6 @@ import {
 import { shiftMonth } from "../../utils/week";
 import { addDays, daysBetween } from "../dates";
 import { kmOf } from "../home/days";
-import { mainSteps } from "../week/sessions";
 
 /** One bar of the long-run figure: a week, what was planned and what was run. */
 export interface LongWeek {
@@ -45,7 +44,7 @@ export interface LongWeek {
 export const PAST_WEEKS = 7;
 
 /** "終盤6kmをMP", "終盤6kmを4/19で決めたペース" */
-const FAST_FINISH = /終盤(\d+(?:\.\d+)?)km(?:を|だけ)[^。、]*?(?:MP|ペース)/;
+const FAST_FINISH = /終盤(\d+(?:\.\d+)?)km(?:を|だけ)[^。、]*?(?:MP|本番のペース|本番ペース|決めたペース)/;
 
 /** The end of a ladder step that its note asks to run at race pace. */
 export function fastFinish(step: LadderStep): number {
@@ -53,15 +52,17 @@ export function fastFinish(step: LadderStep): number {
   return step.target_km != null && km < step.target_km ? km : 0;
 }
 
-/** The same for a prescribed session, which spells its steps out. */
-function fastPart({ structure }: Prescription): number {
-  if (structure == null) {
+/** The same for a prescribed session: the steps with a pace of their own. */
+function fastPart({ purpose, structure }: Prescription): number {
+  if (purpose !== "long_goal_pace" || structure == null) {
     return 0;
   }
-  const main = mainSteps(structure);
   return structure.reduce(
-    (sum, item, index) =>
-      main[index] && "distance_m" in item && item.distance_m != null
+    (sum, item) =>
+      "step_type" in item &&
+      item.step_type === "run" &&
+      item.pace_low_s_per_km != null &&
+      item.distance_m != null
         ? sum + item.distance_m / 1000
         : sum,
     0,
@@ -94,20 +95,22 @@ function stepOf(blocks: TrainingBlockDetail[], start: string): LadderStep | null
   );
 }
 
-/** The long run or race of this week, and whether it is still to come. */
-function thisLong(week: PlanWeek | null): {
-  prescription: Prescription;
-  pending: boolean;
-} | null {
-  const longs = (week?.days ?? [])
-    .flatMap(plannedRuns)
-    .filter(({ prescription }) =>
-      ["long", "race"].includes(sessionKind(prescription)),
-    );
-  const found = longs.find(({ outcome }) => outcome === "pending") ?? longs.at(-1);
-  return found == null
-    ? null
-    : { prescription: found.prescription, pending: found.outcome === "pending" };
+/** The long run or race a week prescribes, and whether it can still be run. */
+function prescribedLong(
+  week: PlanWeek | null,
+  today: string,
+): { prescription: Prescription; ahead: boolean } | null {
+  const longs = (week?.days ?? []).flatMap((day) =>
+    plannedRuns(day)
+      .filter(({ prescription }) =>
+        ["long", "race"].includes(sessionKind(prescription)),
+      )
+      .map(({ prescription, outcome }) => ({
+        prescription,
+        ahead: outcome === "pending" && day.date >= today,
+      })),
+  );
+  return longs.find(({ ahead }) => ahead) ?? longs.at(-1) ?? null;
 }
 
 /**
@@ -117,7 +120,8 @@ function thisLong(week: PlanWeek | null): {
 export function longWeeks({
   blocks,
   runs,
-  thisWeek,
+  planWeeks,
+  today,
   weekStart,
   pace,
   everything,
@@ -125,8 +129,9 @@ export function longWeeks({
 }: {
   blocks: TrainingBlockDetail[];
   runs: ActivitySummary[];
-  /** This week of the month's plan, whose prescriptions overrule the ladder. */
-  thisWeek: PlanWeek | null;
+  /** Weeks of the months' plans, whose prescriptions overrule the ladder. */
+  planWeeks: PlanWeek[];
+  today: string;
   /** First day of this week. */
   weekStart: string;
   /** Easy pace, for the long runs set in minutes. */
@@ -155,10 +160,11 @@ export function longWeeks({
       return start <= day && day <= end;
     });
     const step = stepOf(blocks, start);
-    const long = isNow ? thisLong(thisWeek) : null;
-    // Once the week is prescribed, the prescriptions are its plan.
+    const planned = planWeeks.find((week) => week.week_start === start) ?? null;
+    const long = prescribedLong(planned, today);
+    // Once a week is prescribed, the prescriptions are its plan.
     const settled =
-      isNow && (thisWeek?.days ?? []).some((day) => day.prescriptions.length > 0);
+      planned?.days.some((day) => day.prescriptions.length > 0) ?? false;
     const session = long?.prescription ?? null;
     const plannedText =
       session != null
@@ -183,14 +189,18 @@ export function longWeeks({
       plannedKm: plannedKm > 0 ? plannedKm : null,
       plannedText,
       fastKm:
-        session != null ? fastPart(session) : step == null ? 0 : fastFinish(step),
+        session != null
+          ? fastPart(session)
+          : step == null || settled
+            ? 0
+            : fastFinish(step),
       hrCap: session != null ? session.hr_high : (step?.hr_ceiling ?? null),
       raceAhead:
         session != null
           ? sessionKind(session) === "race"
           : step?.kind === "race",
       ahead:
-        index > back || (isNow && (long != null ? long.pending : !settled)),
+        index > back || (isNow && (long != null ? long.ahead : !settled)),
       longest,
       changed: longest != null && changed.has(longest.activity_id),
       totalKm: own.reduce((sum, run) => sum + (run.total_distance_km ?? 0), 0),

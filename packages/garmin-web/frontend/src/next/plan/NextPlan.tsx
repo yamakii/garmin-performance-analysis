@@ -113,29 +113,39 @@ function Countdown({ goals, today }: { goals: GoalRace[]; today: string }) {
 function LongRuns({
   blocks,
   runs,
-  thisWeek,
+  today,
   weekStart,
   pace,
 }: {
   blocks: TrainingBlockDetail[];
   runs: ActivitySummary[];
-  thisWeek: PlanWeek | null;
+  today: string;
   weekStart: string;
   pace: number | null;
 }) {
   const [everything, setEverything] = useState(false);
-  // Which runs replaced their session is in the plan of their month.
+  // What each week was asked for, and which runs replaced it, is in the plan
+  // of its month. The coming week can be prescribed already.
   const first = everything
     ? (blocks.flatMap((block) => block.start_date ?? []).sort()[0] ?? weekStart)
     : weekStart;
   const plans = useMonthPlans(
     monthsBetween(
       [first, addDays(weekStart, -7 * PAST_WEEKS)].sort()[0],
-      weekStart,
+      addDays(weekStart, 7),
     ),
   );
-  const changed = changedRuns(plans.flatMap(({ data }) => data ?? []));
-  const given = { blocks, runs, thisWeek, weekStart, pace, changed };
+  const known = plans.flatMap(({ data }) => data ?? []);
+  const missing = plans.filter(({ error }) => error != null);
+  const given = {
+    blocks,
+    runs,
+    planWeeks: known.flatMap((plan) => plan.weeks),
+    today,
+    weekStart,
+    pace,
+    changed: changedRuns(known),
+  };
   const weeks = longWeeks({ ...given, everything });
   const hasMore =
     everything ||
@@ -180,6 +190,12 @@ function LongRuns({
       <div className="nx-plan-figure">
         <LongFigure key={String(everything)} weeks={weeks} />
       </div>
+      {missing.length > 0 && (
+        <Failed
+          label="一部の週の予定"
+          onRetry={() => missing.forEach((plan) => void plan.refetch())}
+        />
+      )}
       <Key items={key} />
       <Caption>{capText(weeks)}</Caption>
     </Section>
@@ -466,16 +482,21 @@ export default function NextPlan({
 
       {blocks.isPending || activities.isPending || now.isPending ? (
         <Waiting />
-      ) : activities.error != null ? (
-        // Bars without the runs would say that nothing was run.
+      ) : activities.error != null || blocks.error != null ? (
+        // Bars without the runs or the plan would say that there is none.
         <Section title="週のロング km">
-          <Failed label="ラン" onRetry={() => void activities.refetch()} />
+          {activities.error != null && (
+            <Failed label="ラン" onRetry={() => void activities.refetch()} />
+          )}
+          {blocks.error != null && (
+            <Failed label="ロングの予定" onRetry={() => void blocks.refetch()} />
+          )}
         </Section>
       ) : (
         <LongRuns
           blocks={blocks.data ?? []}
           runs={runs}
-          thisWeek={thisWeek}
+          today={today}
           weekStart={weekStart}
           pace={pace}
         />

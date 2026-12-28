@@ -170,7 +170,16 @@ const WEEKS: Record<string, PlanWeek> = {
 function monthPlan(month: string): MonthPlan {
   const weeks = Array.from({ length: 5 }, (_, index) => {
     const start = addDays("2026-03-30", index * 7);
-    return WEEKS[start] ?? week(start);
+    return (
+      WEEKS[start] ??
+      week(
+        start,
+        {},
+        start === "2026-04-20"
+          ? { ladder_step: BLOCKS[1].long_run_ladder[2] }
+          : {},
+      )
+    );
   });
   return {
     month,
@@ -317,7 +326,7 @@ describe("NextPlan", () => {
     expect(looks.get("2026-04-12")).toBe("key");
     expect(looks.get("2026-04-18")).toBe("ahead");
     // The ladder's long run stands in for a week without a menu.
-    expect(looks.get("2026-04-26")).toBe("none");
+    expect(looks.get("2026-04-26")).toBe("ahead");
     expect(within(figure).getByText("変更")).toBeInTheDocument();
     expect(figure.querySelectorAll(".nx-bar-missed")).toHaveLength(1);
     // From Wednesday 15 up a week and on: what was asked instead.
@@ -428,24 +437,68 @@ describe("longWeeks", () => {
     blocks: BLOCKS,
     runs: RUNS,
     weekStart: "2026-04-13",
+    today: TODAY,
+    planWeeks: [] as PlanWeek[],
     pace: 400,
     everything: false,
   };
+  const at = (start: string, planWeeks: PlanWeek[], today = TODAY) =>
+    longWeeks({ ...given, planWeeks, today }).find(
+      (candidate) => candidate.start === start,
+    );
+  const long = (date: string, values: Parameters<typeof row>[0]) => ({
+    [date]: {
+      prescriptions: [row({ session_type: "long", target_km: 15, ...values })],
+    },
+  });
 
   it("test_prescriptions_overrule_the_ladder", () => {
     // Prescribed without a long run: the ladder's one is off.
     const prescribed = week("2026-04-13", {
       "2026-04-14": { prescriptions: [row()], activities: [planRun(6, 9)] },
     });
-    const now = longWeeks({ ...given, thisWeek: prescribed }).find(
-      ({ isNow }) => isNow,
-    );
-    expect(now).toMatchObject({ ahead: false, plannedKm: null });
+    expect(at("2026-04-13", [prescribed])).toMatchObject({
+      ahead: false,
+      plannedKm: null,
+    });
     // Not prescribed yet: the ladder is the plan.
-    const open = longWeeks({ ...given, thisWeek: week("2026-04-13") }).find(
-      ({ isNow }) => isNow,
+    expect(at("2026-04-13", [week("2026-04-13")])).toMatchObject({
+      ahead: true,
+      plannedKm: 18,
+    });
+    // The same goes for a finished week and for the next one.
+    for (const [start, day] of [
+      ["2026-04-06", "2026-04-12"],
+      ["2026-04-20", "2026-04-26"],
+    ]) {
+      expect(at(start, [week(start, long(day, {}))])).toMatchObject({
+        plannedKm: 15,
+        fastKm: 0,
+      });
+    }
+  });
+
+  it("test_long_run_not_done_on_its_day_is_no_longer_ahead", () => {
+    const planned = [week("2026-04-13", long("2026-04-18", {}))];
+    expect(at("2026-04-13", planned, "2026-04-18")?.ahead).toBe(true);
+    expect(at("2026-04-13", planned, "2026-04-19")?.ahead).toBe(false);
+  });
+
+  it("test_race_pace_is_only_what_the_session_says", () => {
+    const structure = [
+      { step_type: "run" as const, distance_m: 5000, hr_high: 140 },
+      { step_type: "run" as const, distance_m: 10000, hr_high: 150 },
+    ];
+    const paced = structure.map((step, index) =>
+      index === 1
+        ? { ...step, pace_low_s_per_km: 330, pace_high_s_per_km: 335 }
+        : step,
     );
-    expect(open).toMatchObject({ ahead: true, plannedKm: 18 });
+    const km = (values: Parameters<typeof row>[0]) =>
+      at("2026-04-13", [week("2026-04-13", long("2026-04-18", values))])?.fastKm;
+    // A higher cap alone is no race pace.
+    expect(km({ purpose: "long_easy", structure })).toBe(0);
+    expect(km({ purpose: "long_goal_pace", structure: paced })).toBe(10);
   });
 
   it("test_long_run_that_replaced_its_session_is_marked", () => {
@@ -454,7 +507,6 @@ describe("longWeeks", () => {
     const weeks = longWeeks({
       ...given,
       runs: RUNS.filter(({ activity_id: id }) => id !== 5),
-      thisWeek: null,
       changed: new Set([3]),
     });
     expect(weeks.find(({ start }) => start === "2026-04-06")).toMatchObject({
@@ -467,11 +519,12 @@ describe("longWeeks", () => {
     expect(km("4/26 20km、終盤5kmを4/19で決めたペース")).toBe(5);
     expect(km("終盤3kmだけMP 5:00")).toBe(3);
     expect(km("イージー20km。次の週は終盤が大事")).toBe(0);
+    expect(km("終盤5kmを少し速いペース")).toBe(0);
     expect(km("終盤12km以降は向かい風")).toBe(0);
   });
 
   it("test_cap_sentence_leaves_out_what_differs", () => {
-    const weeks = longWeeks({ ...given, thisWeek: null });
+    const weeks = longWeeks(given);
     expect(capText(weeks)).toContain("レースが160");
     // 145 and 155 on the easy weeks have no single cap to state.
     expect(capText(weeks)).not.toContain("ゆっくり走る週");

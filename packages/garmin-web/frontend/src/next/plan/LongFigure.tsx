@@ -23,7 +23,7 @@ function weekParts(week: LongWeek): string[] {
       : [
           `予定${week.raceAhead && week.ahead ? "のレース" : ""}${week.plannedText}`,
           ...(week.ahead && week.fastKm > 0
-            ? [`うち終盤${week.fastKm}kmは本番ペース`]
+            ? [`うち${week.fastKm}kmは本番ペース`]
             : []),
           ...(week.ahead && week.hrCap != null ? [`心拍${week.hrCap}まで`] : []),
         ];
