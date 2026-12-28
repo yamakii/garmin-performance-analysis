@@ -358,6 +358,8 @@ export interface WeekRuns {
   count: number;
   longest: ActivitySummary | null;
   race: ActivitySummary | null;
+  /** Day of the latest run; null without one. */
+  lastDate: string | null;
 }
 
 /** The runs of the week from `start`, out of every run on record. */
@@ -376,6 +378,11 @@ export function weekRuns(runs: ActivitySummary[], start: string): WeekRuns {
       null,
     ),
     race: week.find((run) => run.race_name != null) ?? null,
+    lastDate:
+      week
+        .map((run) => run.activity_date.slice(0, 10))
+        .sort()
+        .at(-1) ?? null,
   };
 }
 

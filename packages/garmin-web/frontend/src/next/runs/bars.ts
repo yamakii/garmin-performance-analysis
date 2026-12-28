@@ -2,6 +2,7 @@ import type { ActivitySummary } from "../../types";
 import { runKind } from "../../utils/runKind";
 import { addDays, daysBetween, shortDate } from "../dates";
 import { round, textWidth, type Scale } from "../figure/scale";
+import { wholeKm } from "../km";
 
 /** The bars of the distance figure and where their labels fit. */
 
@@ -136,7 +137,7 @@ export function labelsOf(
         Number(raceOf(b) != null) - Number(raceOf(a) != null) || b.km - a.km,
     );
   for (const bar of candidates) {
-    const number = String(Math.round(bar.km));
+    const number = String(wholeKm(bar.km));
     const race = bar.key.length === 10 ? raceOf(bar)?.race_name : null;
     const texts = [
       ...(race != null ? [`${shortName(race)} ${number}`] : []),

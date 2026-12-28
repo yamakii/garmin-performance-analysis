@@ -33,14 +33,14 @@ const RUNS = [
   },
 ];
 
-function show(reviews: object[], { runsStatus = 200 } = {}) {
+function show(reviews: object[], { runsStatus = 200, runs = RUNS } = {}) {
   vi.stubGlobal(
     "fetch",
     vi.fn().mockImplementation((input: RequestInfo | URL) =>
       Promise.resolve(
         String(input).includes("/api/weekly-reviews")
           ? new Response(JSON.stringify(reviews))
-          : new Response(JSON.stringify(RUNS), { status: runsStatus }),
+          : new Response(JSON.stringify(runs), { status: runsStatus }),
       ),
     ),
   );
@@ -86,6 +86,31 @@ describe("NextReviews", () => {
     const row = await screen.findByRole("listitem");
     expect(row).toHaveTextContent("途中");
     expect(row).toHaveTextContent("注意して走る日が1日");
+  });
+
+  it.each([
+    ["not run yet", RUNS, "2日"],
+    [
+      "already run",
+      [
+        { activity_id: 9, activity_date: "2026-04-20", total_distance_km: 5 },
+        ...RUNS,
+      ],
+      "1日",
+    ],
+  ])("counts the days for care still ahead, today %s", async (_, runs, days) => {
+    const dates = ["2026-04-19", "2026-04-20", "2026-04-22"];
+    const open = {
+      ...review("2026-04-20", "週。"),
+      review_data: {
+        overall: "週。",
+        verdict: dates.map((date) => ({ date, rating: "\u{1F7E1}" })),
+      },
+    };
+    show([open], { runs });
+    expect(await screen.findByRole("listitem")).toHaveTextContent(
+      `注意して走る日が${days}`,
+    );
   });
 
   it("folds the weeks beyond a season", async () => {
