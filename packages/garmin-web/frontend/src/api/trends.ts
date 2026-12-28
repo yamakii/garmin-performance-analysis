@@ -109,8 +109,53 @@ export interface TrendNarration {
   period_end: string;
   // Free-form coach narration payload (narrative prose + optional structured
   // fields). The card renders string values as prose and string[] as lists.
-  analysis_data: Record<string, unknown>;
+  analysis_data: Record<string, unknown> & { page?: NotePageContent };
   created_at: string | null;
+  /** What the blocks of `analysis_data.page` point at; only with a page. */
+  page_records?: NoteRecords;
+}
+
+/** One block of a weekly note; the coach writes the text, never a number. */
+export type NoteBlock =
+  | { type: "mornings" | "week_distance"; comment: string }
+  | {
+      type: "run_compare";
+      activity_id: number;
+      other_activity_id: number;
+      comment: string;
+    }
+  | { type: "quote"; context_id: number; text: string }
+  | { type: "next_session"; date: string; comment: string }
+  | { type: "text"; title: string; text: string };
+
+/** A weekly note the coach made of blocks (#1889). */
+export interface NotePageContent {
+  headline: string;
+  lead: string;
+  blocks: NoteBlock[];
+}
+
+/** One run with the conditions it was run in. */
+export interface RunRecord {
+  activity_id: number;
+  activity_date: string;
+  distance_km: number | null;
+  pace_s_per_km: number | null;
+  heart_rate: number | null;
+  temp_c: number | null;
+  wind_mps: number | null;
+  /** Distance already run that week when the run started. */
+  week_km_before: number | null;
+  laps: { end_km: number; pace_s_per_km: number }[];
+}
+
+/** The records a note's blocks name, by the id or the date in the block. */
+export interface NoteRecords {
+  runs: Partial<Record<string, RunRecord>>;
+  quotes: Partial<
+    Record<string, Pick<RunRecord, "activity_id" | "activity_date" | "distance_km">>
+  >;
+  sessions: Partial<Record<string, { title: string }>>;
 }
 
 /** A week that has a saved narration. */

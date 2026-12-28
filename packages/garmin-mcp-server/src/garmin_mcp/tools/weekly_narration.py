@@ -15,6 +15,12 @@ from typing import Any
 from pydantic import BaseModel, Field
 
 from garmin_mcp.database.db_reader import GarminDBReader
+from garmin_mcp.database.readers.narration_page import (
+    NarrationPage,
+    page_materials,
+    page_problems,
+    parse_page,
+)
 from garmin_mcp.tools.registry import ToolDef
 
 logger = logging.getLogger(__name__)
@@ -25,6 +31,19 @@ _AGENT_NAME = "weekly-narration"
 # the bundle's size; the narration only places the week on its recent part.
 _CURVE_DAYS = 90
 _CURVE_SERIES = ("objective_curve", "garmin_vo2max")
+
+_TEXT_FIELDS = ("narrative", "key_learnings", "recommendations")
+_PAGE_SHAPE = (
+    "The narration as blocks: {headline, lead, blocks: [...]}, shown in the order "
+    "given. Each block is one of {type: 'mornings', comment} (resting HR and "
+    "overnight HRV of the seven mornings), {type: 'run_compare', activity_id, "
+    "other_activity_id, comment} (a run of this week beside another run), {type: "
+    "'quote', context_id, text} (text copied unchanged from athlete_words), {type: "
+    "'week_distance', comment} (this week and the eight before it), {type: "
+    "'next_session', date, comment} (a planned day after this week), {type: "
+    "'text', title, text} (anything else). The site draws the figures, tables and "
+    "run dates from the records, so send no numbers for them"
+)
 
 
 class GetWeeklyNarrationInputsParams(BaseModel):
@@ -37,9 +56,20 @@ class SaveWeeklyNarrationParams(BaseModel):
     period_start: str = Field(
         description="period.period_start from get_weekly_narration_inputs (YYYY-MM-DD)"
     )
-    narrative: str = Field(description="The narration, in Japanese")
-    key_learnings: list[str] = Field(description="What the week showed, one per item")
-    recommendations: list[str] = Field(description="Next actions, at most 2")
+    page: dict[str, Any] | None = Field(default=None, description=_PAGE_SHAPE)
+    narrative: str | None = Field(
+        default=None,
+        description=(
+            "The narration as text only, in Japanese. Send this with "
+            "key_learnings and recommendations, or send page"
+        ),
+    )
+    key_learnings: list[str] | None = Field(
+        default=None, description="With narrative: what the week showed, one per item"
+    )
+    recommendations: list[str] | None = Field(
+        default=None, description="With narrative: next actions, at most 2"
+    )
 
 
 def _today() -> date:
@@ -85,13 +115,23 @@ def _get_weekly_narration_inputs(
     period = {key: str(due[key]) for key in ("period_start", "period_end")}
     context = _week_context(reader, **period)
     _trim_curve(context)
-    return {"period": period, "context": context}
+    return {
+        "period": period,
+        "context": context,
+        "page_materials": page_materials(
+            str(reader.db_path),
+            date.fromisoformat(period["period_start"]),
+            date.fromisoformat(period["period_end"]),
+        ),
+    }
 
 
-def _problems(reader: GarminDBReader, p: SaveWeeklyNarrationParams) -> list[str]:
-    from garmin_mcp.database.connection import get_connection
-    from garmin_mcp.utils.week import get_week_start_day, week_bounds
-
+def _text_problems(p: SaveWeeklyNarrationParams) -> list[str]:
+    if p.narrative is None or p.key_learnings is None or p.recommendations is None:
+        return [
+            "send page, or narrative with key_learnings and recommendations; "
+            "one of the two is needed"
+        ]
     problems = []
     if not p.narrative.strip():
         problems.append("narrative is empty")
@@ -100,6 +140,16 @@ def _problems(reader: GarminDBReader, p: SaveWeeklyNarrationParams) -> list[str]
             f"recommendations has {len(p.recommendations)} items; "
             f"keep at most {_MAX_RECOMMENDATIONS}"
         )
+    return problems
+
+
+def _problems(
+    reader: GarminDBReader, p: SaveWeeklyNarrationParams, page: NarrationPage | None
+) -> list[str]:
+    from garmin_mcp.database.connection import get_connection
+    from garmin_mcp.utils.week import get_week_start_day, week_bounds
+
+    problems = [] if page else _text_problems(p)
     try:
         given = date.fromisoformat(p.period_start)
     except ValueError:
@@ -112,16 +162,36 @@ def _problems(reader: GarminDBReader, p: SaveWeeklyNarrationParams) -> list[str]
         )
     elif end >= _today():
         problems.append(f"the week of {start} is not over; it ends on {end}")
+    elif page:
+        problems += page_problems(str(reader.db_path), page, start, end)
     return problems
+
+
+def _prose(reader: GarminDBReader, p: SaveWeeklyNarrationParams) -> dict[str, Any]:
+    """What the coach wrote, as it is stored; raises naming all there is to change."""
+    text = {
+        key: value for key in _TEXT_FIELDS if (value := getattr(p, key)) is not None
+    }
+    page = None
+    if p.page is not None:
+        if text:
+            raise ValueError(
+                f"send either page or narrative, not both: got page and {', '.join(text)}"
+            )
+        page, problems = parse_page(p.page)
+        if problems:
+            raise ValueError("; ".join(problems))
+    problems = _problems(reader, p, page)
+    if problems:
+        raise ValueError("; ".join(problems))
+    return {"page": page.model_dump(mode="json")} if page else text
 
 
 def _save_weekly_narration(reader: GarminDBReader, p: SaveWeeklyNarrationParams) -> Any:
     from garmin_mcp.database.inserters.trend_analyses import insert_trend_analysis
 
     try:
-        problems = _problems(reader, p)
-        if problems:
-            raise ValueError("; ".join(problems))
+        prose = _prose(reader, p)
         period_end = str(date.fromisoformat(p.period_start) + timedelta(days=6))
         context = _week_context(reader, p.period_start, period_end)
         insert_trend_analysis(
@@ -130,9 +200,7 @@ def _save_weekly_narration(reader: GarminDBReader, p: SaveWeeklyNarrationParams)
                 "period_start": p.period_start,
                 "period_end": period_end,
                 "analysis_data": {
-                    "narrative": p.narrative,
-                    "key_learnings": p.key_learnings,
-                    "recommendations": p.recommendations,
+                    **prose,
                     "headline_metrics": context["headline_metrics"],
                     "fusion_flags": context["fusion_flags"],
                 },
@@ -153,13 +221,17 @@ WEEKLY_NARRATION_TOOLS: list[ToolDef] = [
         description=(
             "Get the oldest finished week of the last 4 that has no weekly "
             "narration, with everything needed to write it. Returns {period: "
-            "{period_start, period_end}, context}, or {period: null} when none is "
-            "missing. A week counts as finished from the day after its last day. "
+            "{period_start, period_end}, context, page_materials}, or {period: null} "
+            "when none is missing. A week counts as finished from the day after its last day. "
             "context holds load_trend, metric_trends (median vs the previous "
             "week), fitness_curve (last 90 days), recovery_trend, "
             "durability_trend, acwr, heat_adjusted_trend, athlete_stated (what "
             "the athlete said about the runs, and symptoms), headline_metrics and "
-            "fusion_flags, all computed. Call again after save_weekly_narration "
+            "fusion_flags, all computed. page_materials holds what the blocks of a "
+            "page can point at: runs of the week and earlier_runs of about the same "
+            "distance (date, distance, pace, heart rate, temperature, wind, the "
+            "distance already run that week, load carried, lap paces), athlete_words with their "
+            "context_id, and next_week's planned sessions. Call again after save_weekly_narration "
             "for the next missing week. Run catch_up_ingest first."
         ),
         params=GetWeeklyNarrationInputsParams,
@@ -171,12 +243,15 @@ WEEKLY_NARRATION_TOOLS: list[ToolDef] = [
         name="save_weekly_narration",
         remote=True,
         description=(
-            "Save the weekly narration the Web app shows. Send only the prose; "
+            "Save the weekly narration the Web app shows, either as a page of blocks "
+            "or as text (narrative, key_learnings, recommendations). Send only the "
+            "prose and what it points at; "
             "headline_metrics and fusion_flags are computed and stored beside it. "
             "Saving a week again adds a new version. Returns {saved: true, "
             "period_start, period_end}, or {saved: false, error} naming what to "
-            "change: an empty narrative, more than 2 recommendations, internal "
-            "words or emoji in the prose, a period_start that is not a week "
+            "change: both forms or neither, an empty text, more than 2 "
+            "recommendations, a block naming a run, a day or words the records do "
+            "not hold, internal words or emoji in the prose, a period_start that is not a week "
             "start, or a week that is not over."
         ),
         params=SaveWeeklyNarrationParams,

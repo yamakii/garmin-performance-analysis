@@ -21,6 +21,7 @@ vi.mock("../components/EChart", () => ({
 
 const HRV_CHART = "夜間の心拍変動のグラフ";
 const DISTANCE_CHART = "週の距離のグラフ";
+const PACE_CHART = "2本のランの1kmごとのペースのグラフ";
 
 // 10/6 was never written, so 9/29 and 10/13 are neighbours.
 const WEEKS = [
@@ -52,6 +53,67 @@ const VERSIONS: Record<string, unknown[]> = {
   "2025-09-29": [
     version("2025-09-29", "9月の週の文章です。", "2025-10-06T09:00:00"),
   ],
+};
+
+// A week told in blocks (#1889): the coach's text holds no number, and
+// page_records is what the server looked up for the ids and the day in it.
+const PAGE_VERSION = {
+  ...version("2025-10-13", "", "2025-10-20T09:00:00"),
+  analysis_data: {
+    page: {
+      headline: "歩かずに走りきった週",
+      lead: "下げる日を自分で選べました。",
+      blocks: [
+        {
+          type: "run_compare",
+          activity_id: 2,
+          other_activity_id: 1,
+          comment: "暑さのせいではありません。",
+        },
+        { type: "quote", context_id: 7, text: "自信になりました" },
+        { type: "mornings", comment: "崩れたのは一日だけでした。" },
+        { type: "week_distance", comment: "積み上げに戻しました。" },
+        { type: "text", title: "シューズのこと", text: "替えどきです。" },
+        { type: "next_session", date: "2025-10-25", comment: "下げてもかまいません。" },
+      ],
+    },
+  },
+  page_records: {
+    runs: {
+      "1": {
+        activity_id: 1,
+        activity_date: "2025-09-21",
+        distance_km: 30.07,
+        pace_s_per_km: 404.2,
+        heart_rate: 142,
+        temp_c: 12.2,
+        wind_mps: 1.4,
+        week_km_before: 19.9,
+        laps: [
+          { end_km: 1, pace_s_per_km: 383 },
+          { end_km: 2, pace_s_per_km: 399 },
+        ],
+      },
+      "2": {
+        activity_id: 2,
+        activity_date: "2025-10-19",
+        distance_km: 30.01,
+        pace_s_per_km: 417.9,
+        heart_rate: 143,
+        temp_c: 3.9,
+        wind_mps: null,
+        week_km_before: 31,
+        laps: [
+          { end_km: 1, pace_s_per_km: 424 },
+          { end_km: 2, pace_s_per_km: 427 },
+        ],
+      },
+    },
+    quotes: {
+      "7": { activity_id: 2, activity_date: "2025-10-19", distance_km: 30.01 },
+    },
+    sessions: { "2025-10-25": { title: "ロング18km" } },
+  },
 };
 
 const MORNINGS = [
@@ -89,8 +151,10 @@ function stubFetch({
   weeks = WEEKS,
   failPrefix,
   volumes = VOLUME,
+  versions = VERSIONS,
 }: {
   weeks?: typeof WEEKS;
+  versions?: Record<string, unknown[]>;
   failPrefix?: string;
   volumes?: typeof VOLUME;
 } = {}) {
@@ -107,7 +171,7 @@ function stubFetch({
       }
       if (url.startsWith("/api/trends/narration/versions")) {
         const start = new URL(url, "http://x").searchParams.get("period_start");
-        return ok(VERSIONS[start ?? ""] ?? []);
+        return ok(versions[start ?? ""] ?? []);
       }
       if (url === "/api/trends/mornings?start_date=2025-10-13&end_date=2025-10-19") {
         return ok(MORNINGS);
@@ -245,6 +309,60 @@ describe("WeeklyNote", () => {
     const weeks = charts.get(DISTANCE_CHART)!.xAxis.data;
     expect(weeks).toHaveLength(9);
     expect([weeks[0], weeks[8]]).toEqual(["8/18", "10/13"]);
+  });
+
+  it("test_page_blocks_render_numbers_from_records", async () => {
+    stubFetch({ versions: { "2025-10-13": [PAGE_VERSION] } });
+    renderAt("/weekly-notes/2025-10-13");
+
+    expect(
+      await screen.findByRole("heading", {
+        level: 1,
+        name: "歩かずに走りきった週",
+      }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("下げる日を自分で選べました。")).toBeInTheDocument();
+
+    // The coach's order, under headings the site makes from the records.
+    await screen.findByRole("img", { name: DISTANCE_CHART });
+    await screen.findByRole("img", { name: HRV_CHART });
+    expect(
+      screen
+        .getAllByRole("heading", { level: 2 })
+        .map((heading) => heading.textContent),
+    ).toEqual([
+      "9/21 の30kmと比べて",
+      "朝の回復",
+      "週の距離",
+      "シューズのこと",
+      "次は 10/25 のロング18km",
+    ]);
+    expect(screen.getByText("替えどきです。")).toBeInTheDocument();
+    expect(screen.getByText("下げてもかまいません。")).toBeInTheDocument();
+
+    const comparison = screen.getByRole("table", { name: "2本のランの比較" });
+    expect(
+      within(comparison)
+        .getAllByRole("row")
+        .map((row) => row.textContent),
+    ).toEqual([
+      "10/199/21",
+      "距離30.0 km30.1 km",
+      "平均ペース6:58/km6:44/km",
+      "平均心拍143 bpm142 bpm",
+      "気温4°C12°C",
+      "風-1.4 m/s",
+      "その週に先に走った距離31 km20 km",
+    ]);
+    expect(
+      charts.get(PACE_CHART)!.series.map((s) => s.data),
+    ).toEqual([
+      [[1, 383], [2, 399]],
+      [[1, 424], [2, 427]],
+    ]);
+
+    const quote = screen.getByText("「自信になりました」").closest("figure")!;
+    expect(within(quote).getByText("10/19 の30kmのあと")).toBeInTheDocument();
   });
 
   it("points a week without a note to the latest one", async () => {
