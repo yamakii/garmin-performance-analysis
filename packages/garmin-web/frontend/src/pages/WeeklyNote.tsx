@@ -79,7 +79,7 @@ function NoteList({ title, items }: { title: string; items: unknown }) {
   }
   return (
     <SectionBlock title={title} stacked>
-      <ul className="max-w-[720px] list-disc space-y-2 pl-5 text-[15px] leading-[1.8] text-ink-soft">
+      <ul className="max-w-[720px] wrap-anywhere list-disc space-y-2 pl-5 text-[15px] leading-[1.8] text-ink-soft">
         {items.map((item) => (
           <li key={String(item)}>{String(item)}</li>
         ))}
