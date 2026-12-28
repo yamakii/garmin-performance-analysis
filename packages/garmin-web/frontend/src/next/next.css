@@ -261,15 +261,6 @@ html:has(.nx) body {
   font-weight: 500;
 }
 
-.nx-table thead th {
-  color: var(--nx-muted);
-  font-size: 13px;
-}
-
-.nx-table thead th:not(:first-child) {
-  text-align: right;
-}
-
 .nx-details {
   margin-top: 4px;
 }
