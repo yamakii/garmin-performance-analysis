@@ -7,6 +7,7 @@
  */
 const BUILT = new Set([
   "/",
+  "/activities",
   "/condition",
   "/goal",
   "/performance",

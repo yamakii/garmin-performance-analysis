@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../App";
+import { nextPath } from "./links";
 import { render, screen, within } from "../test/utils";
 
 vi.mock("../lib/echarts", () => ({
@@ -51,7 +52,9 @@ describe("NextApp", () => {
       within(nav).getByRole("link", { name }).getAttribute("href");
     expect(href("体調")).toBe("/next/condition");
     expect(href("ホーム")).toBe("/next");
-    expect(href("ラン")).toBe("/activities");
+    expect(href("ラン")).toBe("/next/activities");
+    // Not built yet.
+    expect(nextPath("/weekly-notes")).toBe("/weekly-notes");
     expect(within(nav).getByRole("link", { name: "体調" })).toHaveAttribute(
       "aria-current",
       "page",

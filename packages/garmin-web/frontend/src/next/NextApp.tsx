@@ -14,6 +14,7 @@ const NextCondition = lazy(() => import("./condition/NextCondition"));
 const NextRun = lazy(() => import("./run/NextRun"));
 const NextPerformance = lazy(() => import("./performance/NextPerformance"));
 const NextGoal = lazy(() => import("./goal/NextGoal"));
+const NextRuns = lazy(() => import("./runs/NextRuns"));
 const NextPlan = lazy(() => import("./plan/NextPlan"));
 const NextReviews = lazy(() => import("./review/NextReviews"));
 const NextReview = lazy(() => import("./review/NextReview"));
@@ -30,6 +31,7 @@ export default function NextApp() {
           <Route path="/next/activities/:id" element={<NextRun />} />
           <Route path="/next/performance" element={<NextPerformance />} />
           <Route path="/next/goal" element={<NextGoal />} />
+          <Route path="/next/activities" element={<NextRuns />} />
           <Route path="/next/plan" element={<NextPlan />} />
           <Route path="/next/weekly-reviews" element={<NextReviews />} />
           <Route

@@ -118,6 +118,7 @@ inside `/next` to a page that is not built yet opens the current one
 | `/next/activities/:id` | `/activities/:id` | built (#1898) |
 | `/next/performance` | `/performance` | built (#1899): five rows on one month axis (whole months, or years over the whole record), form per sensor, the rest under さらに詳しく |
 | `/next/goal` | `/goal` | built (#1900) |
+| `/next/activities` | `/activities` | built (#1901) |
 | `/next/plan` | `/plan` | built (#1902): days to the race, long runs planned and run on one week axis up to the race, this week's table, the month as bars (`?month=`) with a link to each week's review, every training block |
 | `/next/weekly-reviews[/:weekStart]` | `/weekly-reviews[/:weekStart]` | built (#1903): distance and heart rate of the seven days over the week table with the coach's comments; an earlier version shows its own plan beside the runs |
 
