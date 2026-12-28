@@ -9,7 +9,7 @@ import type { Stretch } from "./series";
  * Horizontal rules with the marks on them, and each value above the left end
  * of its rule. The values are written over the dots, so none is hidden, and
  * under what is `over`: a line cut by a label reads as a missing record. A
- * value that `line` would cross goes under its rule, or to the right end.
+ * value that `line` would cross goes to the right end, or under its rule.
  */
 export function Ruled({
   rules,
