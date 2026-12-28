@@ -648,6 +648,25 @@ html:has(.nx) body {
   }
 }
 
+/* The day's text gets the whole width, the buttons the line under it. */
+@media (max-width: 599px) {
+  .nx-plan-figure .nx-readout {
+    min-height: 88px;
+    flex-wrap: wrap;
+    align-content: flex-end;
+    justify-content: flex-end;
+    gap: 0 12px;
+  }
+
+  .nx-plan-figure .nx-readout > :first-child {
+    flex: 1 1 100%;
+  }
+}
+
+.nx-phrase {
+  display: inline-block;
+}
+
 .nx-steps {
   display: flex;
   flex: none;
@@ -772,6 +791,38 @@ html:has(.nx) body {
   stroke: var(--nx-run);
   stroke-width: 1.3px;
   vector-effect: non-scaling-stroke;
+}
+
+/* Run, but not as asked. */
+.nx-bar-changed {
+  fill: var(--nx-run-soft);
+  stroke: var(--nx-run);
+  stroke-width: 1.3px;
+}
+
+/* Asked for and not run. */
+.nx-bar-missed {
+  fill: var(--nx-ground);
+  stroke: var(--nx-muted);
+  stroke-width: 1px;
+  stroke-dasharray: 2 2;
+}
+
+/* A race still to be run. */
+.nx-bar-race {
+  fill: var(--nx-ground);
+  stroke: var(--nx-ink);
+  stroke-width: 1.3px;
+}
+
+.nx-t-inside {
+  fill: var(--nx-ground);
+}
+
+.nx-s-planned {
+  fill: none;
+  stroke: var(--nx-ink);
+  stroke-width: 2px;
 }
 
 .nx-s-target {
