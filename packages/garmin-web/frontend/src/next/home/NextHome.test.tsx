@@ -263,7 +263,7 @@ describe("NextHome", () => {
     expect(screen.getByText("149", { selector: "dd" })).toHaveClass("nx-out");
     expect(
       screen.getByRole("link", { name: "このランを見る" }),
-    ).toHaveAttribute("href", "/next/activities/72");
+    ).toHaveAttribute("href", "/activities/72");
     expect(screen.queryByText("前回のラン")).not.toBeInTheDocument();
   });
 

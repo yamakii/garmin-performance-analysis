@@ -164,7 +164,7 @@ function open(path: string) {
   return render(
     <MemoryRouter initialEntries={[path]}>
       <Routes>
-        {["/next/weekly-notes", "/next/weekly-notes/:weekStart"].map((at) => (
+        {["/weekly-notes", "/weekly-notes/:weekStart"].map((at) => (
           <Route
             key={at}
             path={at}
@@ -181,7 +181,7 @@ afterEach(() => vi.unstubAllGlobals());
 describe("NextNote", () => {
   it("test_blocks_keep_the_coachs_order", async () => {
     stubFetch({ versions: { "2025-10-13": [pageVersion()] } });
-    const { container } = open("/next/weekly-notes/2025-10-13");
+    const { container } = open("/weekly-notes/2025-10-13");
 
     await screen.findByRole("slider", { name: "7日間の朝の回復" });
     expect(
@@ -202,7 +202,7 @@ describe("NextNote", () => {
 
   it("test_two_runs_are_compared_from_the_records", async () => {
     stubFetch({ versions: { "2025-10-13": [pageVersion()] } });
-    open("/next/weekly-notes/2025-10-13");
+    open("/weekly-notes/2025-10-13");
 
     const table = await screen.findByRole("table", { name: "2本のランの比較" });
     expect(
@@ -220,7 +220,7 @@ describe("NextNote", () => {
     ]);
     expect(within(table).getByRole("link", { name: "9月21日" })).toHaveAttribute(
       "href",
-      "/next/activities/1",
+      "/activities/1",
     );
     const figure = screen.getByRole("slider", {
       name: "2本のランの1kmごとのペース",
@@ -238,7 +238,7 @@ describe("NextNote", () => {
         "2025-10-13": [pageVersion({ runs: {}, quotes: {}, sessions: {} })],
       },
     });
-    open("/next/weekly-notes/2025-10-13");
+    open("/weekly-notes/2025-10-13");
 
     expect(
       await screen.findByText("暑さのせいではありません。"),
@@ -254,7 +254,7 @@ describe("NextNote", () => {
 
   it("test_text_note_is_shown_whole", async () => {
     stubFetch();
-    const { container } = open("/next/weekly-notes/2025-10-13");
+    const { container } = open("/weekly-notes/2025-10-13");
 
     expect(await screen.findByText("書き直した文章です。")).toBeInTheDocument();
     expect(screen.getByText(LONG)).toBeVisible();
@@ -270,7 +270,7 @@ describe("NextNote", () => {
 
   it("test_mornings_keep_a_day_without_a_record", async () => {
     stubFetch();
-    open("/next/weekly-notes/2025-10-13");
+    open("/weekly-notes/2025-10-13");
 
     const figure = await screen.findByRole("slider", {
       name: "7日間の朝の回復",
@@ -301,7 +301,7 @@ describe("NextNote", () => {
 
   it("test_distance_ends_at_the_week", async () => {
     stubFetch();
-    open("/next/weekly-notes/2025-10-13");
+    open("/weekly-notes/2025-10-13");
 
     const figure = await screen.findByRole("slider", { name: "週の距離" });
     // The week and the eight before it, however far back the runs go.
@@ -314,18 +314,18 @@ describe("NextNote", () => {
 
   it("opens the latest week when none is named", async () => {
     stubFetch();
-    open("/next/weekly-notes");
+    open("/weekly-notes");
     expect(await screen.findByText("最新の週の文章です。")).toBeInTheDocument();
   });
 
   it("test_week_links_skip_a_week_without_a_note", async () => {
     stubFetch();
-    open("/next/weekly-notes/2025-10-13");
+    open("/weekly-notes/2025-10-13");
 
     const nav = await screen.findByRole("navigation", { name: "週の移動" });
     expect(within(nav).getByRole("link", { name: "次の週" })).toHaveAttribute(
       "href",
-      "/next/weekly-notes/2025-10-20",
+      "/weekly-notes/2025-10-20",
     );
     fireEvent.click(within(nav).getByRole("link", { name: "前の週" }));
     expect(await screen.findByText("9月の週の文章です。")).toBeInTheDocument();
@@ -340,7 +340,7 @@ describe("NextNote", () => {
 
   it("test_version_picker_only_with_versions", async () => {
     stubFetch();
-    open("/next/weekly-notes/2025-10-13");
+    open("/weekly-notes/2025-10-13");
 
     fireEvent.change(await screen.findByLabelText(/書いた日時/), {
       target: { value: "1" },
@@ -360,7 +360,7 @@ describe("NextNote", () => {
         "2025-10-13": [pageVersion(), ...VERSIONS["2025-10-13"]],
       },
     });
-    open("/next/weekly-notes/2025-10-13");
+    open("/weekly-notes/2025-10-13");
 
     fireEvent.change(await screen.findByLabelText(/書いた日時/), {
       target: { value: "2" },
@@ -373,7 +373,7 @@ describe("NextNote", () => {
     "test_text_stays_when_a_figure_fails %s",
     async (fail) => {
       stubFetch({ fail });
-      open("/next/weekly-notes/2025-10-13");
+      open("/weekly-notes/2025-10-13");
 
       expect(
         await screen.findByText("書き直した文章です。"),
@@ -388,17 +388,17 @@ describe("NextNote", () => {
 
   it("says so when the week has no note, and when there is none at all", async () => {
     stubFetch();
-    const { unmount } = open("/next/weekly-notes/2025-10-06");
+    const { unmount } = open("/weekly-notes/2025-10-06");
     expect(
       await screen.findByText(/この週の解説はありません/),
     ).toBeInTheDocument();
     expect(
       screen.getByRole("link", { name: "最新の週の解説" }),
-    ).toHaveAttribute("href", "/next/weekly-notes");
+    ).toHaveAttribute("href", "/weekly-notes");
     unmount();
 
     stubFetch({ weeks: [] });
-    open("/next/weekly-notes");
+    open("/weekly-notes");
     expect(
       await screen.findByText("週の解説はまだありません。"),
     ).toBeInTheDocument();

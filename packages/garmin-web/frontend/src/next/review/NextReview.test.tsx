@@ -123,10 +123,10 @@ function show({
     }),
   );
   return render(
-    <MemoryRouter initialEntries={[`/next/weekly-reviews/${at}`]}>
+    <MemoryRouter initialEntries={[`/weekly-reviews/${at}`]}>
       <Routes>
         <Route
-          path="/next/weekly-reviews/:weekStart"
+          path="/weekly-reviews/:weekStart"
           element={<NextReview todayIso={TODAY} />}
         />
       </Routes>
@@ -269,7 +269,7 @@ describe("NextReview", () => {
       ],
     });
     const link = await screen.findByRole("link", { name: "みなと10K" });
-    expect(link).toHaveAttribute("href", "/next/activities/12");
+    expect(link).toHaveAttribute("href", "/activities/12");
     expect(link.closest("p")).toHaveTextContent(
       "みなと10Kは48:20でした。記録にある同じ距離の中でいちばん速く、" +
         "前回のレース（2025年4月20日）より2分10秒速いです。",

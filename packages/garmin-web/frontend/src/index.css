@@ -64,8 +64,9 @@
 }
 
 @layer base {
+  /* White, the ground of the site; the old look paints its own paper. */
   body {
-    @apply bg-paper font-sans text-ink antialiased;
+    @apply bg-white font-sans text-ink antialiased;
   }
   a {
     @apply text-accent;

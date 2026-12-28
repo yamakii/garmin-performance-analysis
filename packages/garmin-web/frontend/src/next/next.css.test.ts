@@ -12,7 +12,6 @@ import { describe, expect, it } from "vitest";
  */
 
 const NEXT_DIR = fileURLToPath(new URL(".", import.meta.url));
-const SRC_DIR = join(NEXT_DIR, "..");
 const CSS = readFileSync(join(NEXT_DIR, "next.css"), "utf8");
 
 function sources(dir: string): { path: string; text: string }[] {
@@ -70,13 +69,5 @@ describe("next.css", () => {
     for (const name of ["ink", "muted", "run", "out"]) {
       expect(1.05 / (luminance(name) + 0.05), name).toBeGreaterThanOrEqual(4.5);
     }
-  });
-
-  it("test_live_pages_do_not_link_to_next", () => {
-    const mentions = sources(SRC_DIR)
-      .filter(({ path }) => !path.startsWith("next/"))
-      .filter(({ text }) => /["'`]\/next/.test(text))
-      .map(({ path }) => path);
-    expect(mentions).toEqual([]);
   });
 });

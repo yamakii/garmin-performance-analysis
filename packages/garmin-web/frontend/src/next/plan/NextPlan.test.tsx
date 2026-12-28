@@ -191,7 +191,7 @@ function monthPlan(month: string): MonthPlan {
 }
 
 function open({
-  path = "/next/plan",
+  path = "/plan",
   changes = {},
 }: { path?: string; changes?: Record<string, unknown> } = {}) {
   const served: Record<string, unknown> = {
@@ -371,7 +371,7 @@ describe("NextPlan", () => {
     ).toBeInTheDocument();
     expect(
       await screen.findByRole("link", { name: "4/6–4/12のレビュー" }),
-    ).toHaveAttribute("href", "/next/weekly-reviews/2026-04-06");
+    ).toHaveAttribute("href", "/weekly-reviews/2026-04-06");
     fireEvent.click(screen.getByRole("button", { name: "前の月" }));
     expect(
       await screen.findByRole("heading", { name: /^3月.走った距離/ }),
@@ -391,7 +391,7 @@ describe("NextPlan", () => {
   });
 
   it("test_plan_opens_on_the_month_of_the_address", async () => {
-    open({ path: "/next/plan?month=2025-12" });
+    open({ path: "/plan?month=2025-12" });
     expect(
       await screen.findByRole("heading", { name: /^2025年12月/ }),
     ).toBeInTheDocument();

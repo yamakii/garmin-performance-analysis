@@ -211,10 +211,10 @@ function open(changes: Record<string, unknown> = {}) {
     }),
   );
   return render(
-    <MemoryRouter initialEntries={["/next/activities/7"]}>
+    <MemoryRouter initialEntries={["/activities/7"]}>
       <Routes>
         <Route
-          path="/next/activities/:id"
+          path="/activities/:id"
           element={<NextRun today={TODAY} />}
         />
       </Routes>

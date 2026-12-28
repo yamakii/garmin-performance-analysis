@@ -1,6 +1,6 @@
 import { MemoryRouter, useNavigate } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "./test/utils";
+import { fireEvent, render, screen, waitFor, within } from "./test/utils";
 import App, { ScrollToTop } from "./App";
 
 // echarts requires a real canvas; mock the modular wrapper out for jsdom
@@ -78,17 +78,103 @@ describe("ScrollToTop", () => {
   });
 });
 
+function open(path: string) {
+  window.history.pushState({}, "", path);
+  return render(<App />);
+}
+
+const here = () =>
+  window.location.pathname + window.location.search + window.location.hash;
+
 describe("App routing", () => {
-  it("test_unknown_route_renders_not_found", async () => {
-    window.history.pushState({}, "", "/no-such-page");
+  it.each([
+    ["/", "ホーム"],
+    ["/activities", "ラン"],
+    ["/activities/7", "ラン"],
+    ["/condition", "体調"],
+    ["/performance", "走力"],
+    ["/goal", "目標"],
+    ["/plan", "計画"],
+    ["/weekly-reviews", "計画"],
+    ["/weekly-reviews/2026-04-13", "計画"],
+    ["/weekly-notes", "走力"],
+    ["/weekly-notes/2026-04-13", "走力"],
+  ])("test_everyday_addresses_open_the_new_look %s", async (path, name) => {
+    stubFailingApi();
+    const { container } = open(path);
 
-    render(<App />);
-
-    // NotFound is lazy-loaded, so wait for the chunk to resolve.
+    expect(container.querySelector(".nx")).not.toBeNull();
+    const nav = screen.getByRole("navigation", { name: "メインナビゲーション" });
     expect(
-      await screen.findByText("ページが見つかりません"),
+      within(nav)
+        .getAllByRole("link")
+        .filter((link) => link.getAttribute("aria-current") === "page")
+        .map((link) => link.textContent),
+    ).toEqual([name]);
+    // The page itself, not the 404, once its chunk is there.
+    await waitFor(() => expect(screen.queryByText("読み込んでいます")).toBeNull());
+    expect(screen.queryByText("ページが見つかりません")).toBeNull();
+    expect(here()).toBe(path);
+    // The same page in the old look, by a full load.
+    expect(
+      screen.getByRole("link", { name: "このページを前の画面で見る" }),
+    ).toHaveAttribute("href", `/old${path}`);
+  });
+
+  it("test_old_look_stays_under_old", async () => {
+    stubFailingApi();
+    const { container } = open("/old/condition");
+
+    expect(
+      await screen.findByRole("heading", { level: 2, name: "回復の推移" }),
     ).toBeInTheDocument();
-    // The Layout shell (and its nav) still wraps the 404 page.
+    expect(container.querySelector(".nx")).toBeNull();
+    expect(
+      screen.getByRole("link", { name: "このページを新しい画面で見る" }),
+    ).toHaveAttribute("href", "/condition");
+
+    // Its own links keep to it.
+    const nav = screen.getByRole("navigation", { name: "メインナビゲーション" });
+    expect(
+      within(nav)
+        .getAllByRole("link")
+        .every((link) => link.getAttribute("href")?.startsWith("/old")),
+    ).toBe(true);
+    fireEvent.click(within(nav).getByRole("link", { name: "ラン" }));
+    await waitFor(() => expect(document.title).toContain("ラン"));
+    expect(window.location.pathname).toBe("/old/activities");
+    expect(container.querySelector(".nx")).toBeNull();
+  });
+
+  it.each([
+    ["/next", "/"],
+    ["/next/", "/"],
+    ["/next/performance#form", "/performance#form"],
+    ["/next/plan?month=2026-04", "/plan?month=2026-04"],
+    ["/next/activities/7", "/activities/7"],
+  ])("test_next_addresses_are_sent_on %s", async (from, to) => {
+    stubFailingApi();
+    open(from);
+    await waitFor(() => expect(here()).toBe(to));
+  });
+
+  it.each([
+    ["/trends#recovery", "/condition#recovery"],
+    ["/old/trends#recovery", "/old/condition#recovery"],
+  ])("test_trends_redirects_to_condition %s", async (from, to) => {
+    stubFailingApi();
+    // A stale bookmark into the retired page.
+    open(from);
+    await waitFor(() => expect(here()).toBe(to));
+  });
+
+  it("test_unknown_route_renders_not_found", async () => {
+    open("/no-such-page");
+
+    expect(
+      await screen.findByRole("heading", { name: "ページが見つかりません" }),
+    ).toBeInTheDocument();
+    // The frame and its nav still stand around it.
     expect(
       screen.getByRole("navigation", { name: "メインナビゲーション" }),
     ).toBeInTheDocument();
@@ -98,44 +184,17 @@ describe("App routing", () => {
     );
   });
 
-  it("test_trends_redirects_to_condition", async () => {
-    stubFailingApi();
-    // A stale bookmark / Home snapshot tile deep link into the retired page.
-    window.history.pushState({}, "", "/trends#recovery");
-
-    render(<App />);
-
-    // The condition page renders in place of the retired trends dashboard.
-    // Its sections render before (and independently of) their queries, so a
-    // section heading is the landmark that survives a dead API (#1120).
-    expect(
-      await screen.findByRole("heading", { level: 2, name: "回復の推移" }),
-    ).toBeInTheDocument();
-    // ...at the new URL, with the deep-link hash carried across.
-    expect(window.location.pathname).toBe("/condition");
-    expect(window.location.hash).toBe("#recovery");
-  });
-
   it("test_page_titles_per_route", async () => {
     stubFailingApi();
-    window.history.pushState({}, "", "/activities");
-
-    const { unmount } = render(<App />);
-
     // An SPA never reloads the document, so each route has to name the tab
     // itself — otherwise every page shares one meaningless title (#912).
-    await waitFor(() => {
-      expect(document.title).toContain("ラン");
-    });
+    const { unmount } = open("/activities");
+    await waitFor(() => expect(document.title).toContain("ラン"));
     expect(document.title).toContain("Garmin Performance");
     unmount();
 
     // A second route proves the title tracks navigation, not just first paint.
-    window.history.pushState({}, "", "/condition");
-    render(<App />);
-
-    await waitFor(() => {
-      expect(document.title).toContain("体調");
-    });
+    open("/condition");
+    await waitFor(() => expect(document.title).toContain("体調"));
   });
 });

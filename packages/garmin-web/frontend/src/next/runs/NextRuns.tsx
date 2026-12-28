@@ -11,7 +11,6 @@ import {
 import { raceTime } from "../../utils/raceTime";
 import { runLabel, runNote } from "../../utils/runKind";
 import { longDate, shortDate, weekdayName } from "../dates";
-import { nextPath } from "../links";
 import {
   Choices,
   DateHeading,
@@ -73,7 +72,7 @@ function RunRow({
   return (
     <li className={endsWeek ? "nx-run-week" : undefined}>
       <Link
-        to={nextPath(`/activities/${run.activity_id}`)}
+        to={`/activities/${run.activity_id}`}
         className={
           run.race_name == null ? "nx-run-row" : "nx-run-row nx-run-long"
         }

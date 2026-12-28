@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { currentPath, nextPath } from "./links";
 
 /** `also`: pages reached from this one that have no name of their own here. */
 const PAGES = [
@@ -12,9 +11,9 @@ const PAGES = [
   { path: "/plan", label: "計画", also: "/weekly-reviews" },
 ];
 
-/** Frame of every /next page: the six names, the page, and the way back. */
+/** Frame of every page: the six names, the page, and the way to the old look. */
 export default function NextShell({ children }: { children: ReactNode }) {
-  const current = currentPath(useLocation().pathname);
+  const current = useLocation().pathname;
   const isAt = (path: string | undefined) =>
     path != null && (path === current || current.startsWith(`${path}/`));
   return (
@@ -27,7 +26,7 @@ export default function NextShell({ children }: { children: ReactNode }) {
           {PAGES.map(({ path, label, also }) => (
             <Link
               key={path}
-              to={nextPath(path)}
+              to={path}
               aria-current={
                 isAt(path) || isAt(also) ? "page" : undefined
               }
@@ -40,10 +39,10 @@ export default function NextShell({ children }: { children: ReactNode }) {
           {children}
         </main>
         <footer className="nx-foot">
-          新しい画面の試し見です。
-          <Link to={current} className="nx-link">
-            今の画面で見る
-          </Link>
+          {/* Another router serves the old look, so this is a full load. */}
+          <a href={`/old${current}`} className="nx-link">
+            このページを前の画面で見る
+          </a>
         </footer>
       </div>
     </div>

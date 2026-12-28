@@ -7,14 +7,6 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";
 import { handleQueryError } from "./lib/accessSession";
-// Morning Brief faces (Epic #1115) — only the weights the type scale uses:
-// BIZ UDPGothic 400/700 for prose and headings, IBM Plex Mono 400/500/600
-// for numerals, dates and labels.
-import "@fontsource/biz-udpgothic/400.css";
-import "@fontsource/biz-udpgothic/700.css";
-import "@fontsource/ibm-plex-mono/400.css";
-import "@fontsource/ibm-plex-mono/500.css";
-import "@fontsource/ibm-plex-mono/600.css";
 import "./index.css";
 
 const rootElement = document.getElementById("root");

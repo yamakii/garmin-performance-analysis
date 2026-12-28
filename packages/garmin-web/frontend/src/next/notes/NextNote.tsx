@@ -4,7 +4,6 @@ import { useNarratedWeeks, useTrendNarrationVersions } from "../../api/hooks";
 import type { NarratedWeek, TrendNarration } from "../../api/trends";
 import { usePageTitle } from "../../hooks/usePageTitle";
 import { toIsoDate } from "../../utils/format";
-import { nextPath } from "../links";
 import {
   DateHeading,
   Loaded,
@@ -51,7 +50,7 @@ function WeekNav({
           className="nx-select"
           value=""
           onChange={(event) =>
-            void navigate(nextPath(notePath(event.target.value)))
+            void navigate(notePath(event.target.value))
           }
         >
           <option value="" disabled>
@@ -181,7 +180,7 @@ export default function NextNote({
       {(weeks) => {
         if (weekStart == null && weeks.length > 0) {
           return (
-            <Navigate to={nextPath(notePath(weeks[0].period_start))} replace />
+            <Navigate to={notePath(weeks[0].period_start)} replace />
           );
         }
         if (index < 0) {

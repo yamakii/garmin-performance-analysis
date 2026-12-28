@@ -263,7 +263,7 @@ describe("NextPerformance", () => {
     // And the way to the coach's notes.
     expect(
       screen.getByRole("link", { name: "3月23日から3月29日の週のコーチの解説" }),
-    ).toHaveAttribute("href", "/next/weekly-notes/2026-03-23");
+    ).toHaveAttribute("href", "/weekly-notes/2026-03-23");
   });
 
   it("test_reference_runs_are_drawn_apart", async () => {
