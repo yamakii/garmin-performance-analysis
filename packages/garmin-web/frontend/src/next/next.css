@@ -580,6 +580,7 @@ html:has(.nx) body {
 .nx-weekdays {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
+  column-gap: 5px;
   margin-top: 10px;
   border-top: 1px solid var(--nx-ink);
   font-size: 12px;
@@ -664,6 +665,11 @@ html:has(.nx) body {
 
 /* Two lines at all times on a phone: a day's text must not push the figure. */
 @media (max-width: 599px) {
+  /* Four letters of a day fit its column with the gap beside them. */
+  .nx-weekdays {
+    font-size: 11px;
+  }
+
   .nx-home-figure .nx-readout {
     min-height: 66px;
     align-items: flex-end;

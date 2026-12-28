@@ -1,8 +1,8 @@
 import type { FormTrendPoint } from "../../api/trends";
-import { formatSigned } from "../../utils/formatNumber";
 import { daysBetween, weekdayName } from "../dates";
 import Figure from "../figure/Figure";
 import { linear, round, textWidth } from "../figure/scale";
+import { signed } from "../signed";
 import { addMonths, datedDay } from "./axis";
 import {
   FORM_METRICS,
@@ -13,7 +13,7 @@ import {
 } from "./form";
 import { Pick } from "./marks";
 
-const FIRST_TOP = 52;
+const FIRST_TOP = 68;
 const STEP = 92;
 const HEIGHT = 48;
 const AXIS_Y = FIRST_TOP + (FORM_METRICS.length - 1) * STEP + HEIGHT + 14;
@@ -149,11 +149,11 @@ export default function FormFigure({
           SENSOR_NAMES[panelAt(index).sensor],
           ...FORM_METRICS.map(({ field, name, unit, digits }) => {
             const value = runs[index][field];
-            return `${name} ${value == null ? "記録なし" : `${formatSigned(value, digits)}${unit}`}`;
+            return `${name} ${value == null ? "記録なし" : `${signed(value, digits)}${unit}`}`;
           }),
         ].join("、")
       }
-      hint="数字は直近のラン。押すとその1本の値が出ます"
+      hint="数字はそれぞれ直近の1本。押すとその日の値が出ます"
     >
       {({ width, picked }) => {
         const boxes = layout(panels, width);
@@ -172,6 +172,11 @@ export default function FormFigure({
               <text x={round(box.left)} y={12} className="nx-t-label">
                 {pod ? SENSOR_NAMES.pod : "手首で測ったラン"}
               </text>
+              {at != null && (
+                <text x={round(right)} y={28} textAnchor="end" className="nx-t-label">
+                  {datedDay(at.date, today)}
+                </text>
+              )}
               {pickedHere && (
                 <Pick
                   x={xOf(picked, width)}
@@ -204,7 +209,7 @@ export default function FormFigure({
                         className="nx-t-label"
                       >
                         <tspan className={pod ? "nx-t-value nx-t-run" : "nx-t-value"}>
-                          {value == null ? "–" : formatSigned(value, metric.digits)}
+                          {value == null ? "–" : signed(value, metric.digits)}
                         </tspan>
                         {value != null && <tspan dx={2}>{metric.unit}</tspan>}
                       </text>
