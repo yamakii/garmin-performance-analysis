@@ -115,6 +115,7 @@ inside `/next` to a page that is not built yet opens the current one
 |-------|----------|-------|
 | `/next` | `/` | built (#1897) |
 | `/next/condition` | `/condition` | built (#1895) |
+| `/next/activities/:id` | `/activities/:id` | built (#1898) |
 | `/next/performance` | `/performance` | built (#1899): five rows on one month axis (whole months, or years over the whole record), form per sensor, the rest under さらに詳しく |
 | `/next/goal` | `/goal` | built (#1900) |
 | `/next/plan` | `/plan` | built (#1902): days to the race, long runs planned and run on one week axis up to the race, this week's table, the month as bars (`?month=`) with a link to each week's review, every training block |
@@ -222,6 +223,7 @@ parameters are documented in each handler's docstring.
 | `/api/weekly-reviews/{week_start_date}` | Return a single weekly review by its week-start date. |
 | `/api/weekly-reviews/{week_start_date}/versions` | Return all saved versions for a single week (newest first). |
 | `/api/weight-economy-coupling` | Weight <-> easy-run economy (EF) coupling over the trailing ``weeks`` (#554). |
+| `/api/weight-goal` | The target weight the athlete set in Garmin; null when there is none (#1908). |
 | `/api/wellness-baseline-deviation` | Personal-baseline deviation for HRV / readiness / RHR on ``date`` (#555). |
 <!-- END GENERATED: web-api-table -->
 

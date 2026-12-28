@@ -14,7 +14,10 @@ const BUILT = new Set([
   "/weekly-reviews",
 ]);
 /** Pages with an id in their address. */
-const BUILT_DETAIL = [/^\/weekly-reviews\/\d{4}-\d{2}-\d{2}$/];
+const BUILT_DETAIL = [
+  /^\/activities\/\d+$/,
+  /^\/weekly-reviews\/\d{4}-\d{2}-\d{2}$/,
+];
 
 export function nextPath(path: string): string {
   const [pathname] = path.split(/[?#]/);

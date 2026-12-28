@@ -29,6 +29,7 @@ const RUNS = [
     activity_date: "2026-04-12",
     total_distance_km: 10,
     race_name: "川べり10K",
+    total_time_seconds: 3030,
   },
 ];
 
@@ -76,7 +77,7 @@ describe("NextReviews", () => {
     expect(latest).not.toHaveTextContent("途中");
     expect(latest).toHaveTextContent("距離を戻す週です。");
     expect(latest).not.toHaveTextContent("続きの文");
-    expect(before).toHaveTextContent("川べり10K");
+    expect(before).toHaveTextContent("川べり10K 50:30（時計）");
     expectNoPictographs(container);
   });
 

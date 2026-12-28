@@ -12,8 +12,14 @@ import type {
   PlanWeek,
   WeeklyReview,
 } from "../../types";
-import { formatDateTime, toIsoDate } from "../../utils/format";
+import {
+  formatDateTime,
+  formatDuration,
+  toIsoDate,
+} from "../../utils/format";
 import { distanceRun, isPrescribed, ladderStepOn } from "../../utils/planDay";
+import { earlierAtDistance } from "../../utils/raceDay";
+import { raceTime } from "../../utils/raceTime";
 import { addDays, longDate } from "../dates";
 import {
   Caption,
@@ -30,6 +36,7 @@ import {
   WIDE_SPACE,
   type LeadItem,
 } from "../parts";
+import { amongOwn } from "../run/raceWords";
 import { weekOfBlock } from "../week/block";
 import WeekTable, { WeekLines } from "../week/WeekTable";
 import Material from "./Material";
@@ -39,6 +46,7 @@ import {
   figureDays,
   hasEstimate,
   isDate,
+  markText,
   plain,
   runDays,
   weekName,
@@ -129,6 +137,40 @@ function leadsOf(
         week.week_start > todayIso
         ? []
         : [{ label: "走った距離", value: "0", unit: "km", notes }];
+}
+
+/** The race of the week: its time, and what that is among the runner's own. */
+function RaceOfWeek({
+  race,
+  runs,
+}: {
+  race: ActivitySummary;
+  runs: ActivitySummary[];
+}) {
+  const times = { official: race, watch: race.total_time_seconds };
+  const time = raceTime(times.official, times.watch);
+  const among =
+    race.total_distance_km == null
+      ? null
+      : amongOwn(
+          earlierAtDistance(
+            runs,
+            { distance_km: race.total_distance_km },
+            race,
+            Infinity,
+          ),
+          times,
+        );
+  return (
+    <Prose>
+      <NextLink to={`/activities/${race.activity_id}`}>
+        {race.race_name}
+      </NextLink>
+      {time != null &&
+        `は${formatDuration(time.seconds)}${markText(time.mark)}でした。`}
+      {among}
+    </Prose>
+  );
 }
 
 /** Which saved version is on screen; nothing to pick with only one. */
@@ -356,6 +398,7 @@ function WeekPage({ start, todayIso }: { start: string; todayIso: string }) {
         : figureDays(week.days, runs, todayIso, (date) =>
             ladderStepOn(week, date, todayIso),
           );
+  const { race } = weekRuns(runs, start);
   const leads =
     week == null ? [] : leadsOf(week, figure, activities.data, todayIso);
   const result = week == null
@@ -374,6 +417,7 @@ function WeekPage({ start, todayIso }: { start: string; todayIso: string }) {
         <>
           {leads.length > 0 && <Leads items={leads} />}
           {result != null && <Statement>{result.statement}</Statement>}
+          {race != null && <RaceOfWeek race={race} runs={runs} />}
           {result != null && result.detail !== "" && (
             <Prose>{result.detail}</Prose>
           )}

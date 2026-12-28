@@ -4,7 +4,7 @@ For each requested domain, resolve an independent ``[start, end]`` window and
 delegate to that domain's existing ingest primitive:
 
 - ``running``  -> :func:`ingest_running_activities`
-- ``weight``   -> :func:`ingest_weight_range`
+- ``weight``   -> :func:`ingest_weight_range`, then :func:`ingest_weight_goal`
 - ``strength`` -> :func:`ingest_strength_sessions`
 - ``hiking``   -> :func:`ingest_hiking_sessions`
 - ``wellness`` -> :func:`ingest_wellness_range`
@@ -192,7 +192,20 @@ def _run_running(window_start: str, window_end: str, db_path: str) -> dict[str, 
 def _run_weight(window_start: str, window_end: str, db_path: str) -> dict[str, Any]:
     from garmin_mcp.ingest.weight_ingest import ingest_weight_range
 
-    return ingest_weight_range(window_start, window_end, db_path=db_path)
+    result = ingest_weight_range(window_start, window_end, db_path=db_path)
+    return {**result, "goal": _read_weight_goal(window_end, db_path)}
+
+
+def _read_weight_goal(day: str, db_path: str) -> dict[str, Any]:
+    """Read the target weight beside the weigh-ins; a failure costs only itself."""
+    from garmin_mcp.ingest.weight_goal_ingest import ingest_weight_goal
+
+    try:
+        return ingest_weight_goal(day, db_path=db_path)
+    except Exception as exc:  # noqa: BLE001 - the weigh-ins are already stored
+        # The type only, never the text: this dict reaches sync_runs (#1007).
+        logger.exception("catch_up_ingest: reading the weight goal failed")
+        return {"error": type(exc).__name__}
 
 
 def _run_strength(window_start: str, window_end: str, db_path: str) -> dict[str, Any]:

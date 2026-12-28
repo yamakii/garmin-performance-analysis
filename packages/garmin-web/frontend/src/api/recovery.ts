@@ -6,6 +6,7 @@ import type {
   RecoveryStatus,
   RecoveryTrend,
   WeightEconomyCoupling,
+  WeightGoal,
   WellnessBaselineDeviation,
 } from "../types";
 
@@ -37,6 +38,11 @@ export function fetchBodyCompositionTrend(
   weeks = 12,
 ): Promise<BodyCompositionTrend> {
   return fetchJson(`/api/body-composition-trend?weeks=${weeks}`);
+}
+
+/** The target weight set in Garmin; null when there is none (#1908). */
+export function fetchWeightGoal(): Promise<WeightGoal | null> {
+  return fetchJson("/api/weight-goal");
 }
 
 /** Logged energy balance over the window ending yesterday (#1439). */

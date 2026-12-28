@@ -92,6 +92,7 @@ const EARLIER = {
 function show({
   versions = [REVIEW] as object[],
   weeks = [WEEK] as object[],
+  runs = [] as object[],
   planStatus = 200,
   reviewStatus = 200,
   at = MONDAY,
@@ -117,7 +118,7 @@ function show({
           ]
         : url.includes("/versions")
           ? [versions, reviewStatus]
-          : [[], 200];
+          : [runs, 200];
       return Promise.resolve(new Response(JSON.stringify(body), { status }));
     }),
   );
@@ -249,6 +250,30 @@ describe("NextReview", () => {
     expect(table).toHaveTextContent("走ったラン");
     expect(table).not.toHaveTextContent("イージー");
     expect(table.querySelector(".nx-out")).toBeNull();
+  });
+
+  it("says what the race of the week came to", async () => {
+    const race = (id: number, date: string, name: string, seconds: number) => ({
+      activity_id: id,
+      activity_date: date,
+      race_name: name,
+      total_distance_km: 10.02,
+      total_time_seconds: seconds,
+      official_net_seconds: seconds,
+      official_status: "final",
+    });
+    show({
+      runs: [
+        race(12, "2026-04-19", "みなと10K", 2900),
+        race(5, "2025-04-20", "川べり10K", 3030),
+      ],
+    });
+    const link = await screen.findByRole("link", { name: "みなと10K" });
+    expect(link).toHaveAttribute("href", "/next/activities/12");
+    expect(link.closest("p")).toHaveTextContent(
+      "みなと10Kは48:20でした。記録にある同じ距離の中でいちばん速く、" +
+        "前回のレース（2025年4月20日）より2分10秒速いです。",
+    );
   });
 
   it("shows the days of a week nobody reviewed", async () => {

@@ -357,7 +357,7 @@ export interface WeekRuns {
   km: number;
   count: number;
   longest: ActivitySummary | null;
-  race: string | null;
+  race: ActivitySummary | null;
 }
 
 /** The runs of the week from `start`, out of every run on record. */
@@ -375,8 +375,13 @@ export function weekRuns(runs: ActivitySummary[], start: string): WeekRuns {
       (best, run) => (best == null || km(run) > km(best) ? run : best),
       null,
     ),
-    race: week.find((run) => run.race_name != null)?.race_name ?? null,
+    race: week.find((run) => run.race_name != null) ?? null,
   };
+}
+
+/** "（速報）"; nothing for a final net time. */
+export function markText(mark: string | null): string {
+  return mark == null ? "" : `（${mark}）`;
 }
 
 /** "27日 日曜" */

@@ -2,7 +2,8 @@ import { Link } from "react-router-dom";
 import { useActivities, useWeeklyReviews } from "../../api/hooks";
 import { usePageTitle } from "../../hooks/usePageTitle";
 import type { ActivitySummary, WeeklyReview } from "../../types";
-import { toIsoDate } from "../../utils/format";
+import { formatDuration, toIsoDate } from "../../utils/format";
+import { raceTime } from "../../utils/raceTime";
 import { addDays } from "../dates";
 import { nextPath } from "../links";
 import {
@@ -17,7 +18,7 @@ import {
 } from "../parts";
 import { sentences } from "../text";
 import { careWord } from "../week/sessions";
-import { plain, weekName, weekRuns, type WeekRuns } from "./week";
+import { markText, plain, weekName, weekRuns, type WeekRuns } from "./week";
 
 /** Every review on record: one a week, for years. */
 const ALL = 500;
@@ -32,6 +33,17 @@ function careDays(review: WeeklyReview): number {
       .filter((row) => careWord(row.rating) !== "")
       .map((row) => row.date),
   ).size;
+}
+
+/** "みなと10K 48:20", with what the time is where it is not the final one. */
+function raceText(race: ActivitySummary | null): string {
+  const time = race == null ? null : raceTime(race, race.total_time_seconds);
+  return [
+    race?.race_name ?? "",
+    time == null ? "" : `${formatDuration(time.seconds)}${markText(time.mark)}`,
+  ]
+    .join(" ")
+    .trim();
 }
 
 function Row({
@@ -55,7 +67,7 @@ function Row({
     runs != null && runs.count > 0
       ? `${runs.count}本、いちばん長いラン${long.toFixed(1)}km`
       : "",
-    runs?.race ?? "",
+    raceText(runs?.race ?? null),
     care > 0 ? `注意して走る日が${care}日` : "",
   ].filter((part) => part !== "");
   const share = (km: number) => (km / tallest) * 100;

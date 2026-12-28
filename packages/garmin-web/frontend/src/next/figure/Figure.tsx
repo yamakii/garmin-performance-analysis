@@ -45,6 +45,8 @@ interface FigureProps {
   pressHolds?: boolean;
   /** Text above the figure while nothing is picked. */
   hint: ReactNode;
+  /** The button that lets go of the picked position. */
+  backLabel?: string;
   children: (frame: FigureFrame) => ReactNode;
 }
 
@@ -67,6 +69,7 @@ export default function Figure({
   detail,
   pressHolds = false,
   hint,
+  backLabel = "最新に戻す",
   children,
 }: FigureProps) {
   const box = useRef<HTMLDivElement>(null);
@@ -177,7 +180,7 @@ export default function Figure({
                 className="nx-button"
                 onClick={clear}
               >
-                最新に戻す
+                {backLabel}
               </button>
             </span>
           </>
