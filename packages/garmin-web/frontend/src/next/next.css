@@ -207,6 +207,8 @@
 }
 
 .nx-statement {
+  /* Large text breaks between phrases, not inside a word, where supported. */
+  word-break: auto-phrase;
   padding-top: 10px;
   font-size: 20px;
   font-weight: 500;
@@ -1641,6 +1643,7 @@
 
 /* The coach's own headline, in place of the large numbers of other pages. */
 .nx .nx-headline {
+  word-break: auto-phrase;
   max-width: 24em;
   padding-top: 10px;
   font-size: 26px;
@@ -1656,6 +1659,7 @@
 }
 
 .nx-quote blockquote {
+  word-break: auto-phrase;
   font-size: 20px;
   line-height: 1.6;
 }
