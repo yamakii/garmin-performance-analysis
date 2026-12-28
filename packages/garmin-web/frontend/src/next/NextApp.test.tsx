@@ -50,7 +50,7 @@ describe("NextApp", () => {
     );
     expect(
       await screen.findByRole("link", { name: "フォームの推移" }),
-    ).toHaveAttribute("href", "/performance#form");
+    ).toHaveAttribute("href", "/next/performance#form");
     expect(screen.getByRole("link", { name: "今の画面で見る" })).toHaveAttribute(
       "href",
       "/condition",
