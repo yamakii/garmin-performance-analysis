@@ -230,7 +230,7 @@ WEEKLY_NARRATION_TOOLS: list[ToolDef] = [
             "fusion_flags, all computed. page_materials holds what the blocks of a "
             "page can point at: runs of the week and earlier_runs of about the same "
             "distance (date, distance, pace, heart rate, temperature, wind, the "
-            "distance already run that week, lap paces), athlete_words with their "
+            "distance already run that week, load carried, lap paces), athlete_words with their "
             "context_id, and next_week's planned sessions. Call again after save_weekly_narration "
             "for the next missing week. Run catch_up_ingest first."
         ),

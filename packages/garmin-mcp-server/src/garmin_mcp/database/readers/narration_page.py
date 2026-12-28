@@ -22,6 +22,8 @@ from garmin_mcp.utils.week import get_week_start_day
 
 # How many earlier runs of about the same distance are offered per run.
 _SIMILAR_RUNS = 3
+# The other source, "inferred", is a reading of the conversation and not a quote.
+_SAID = "athlete_stated"
 
 Prose = Annotated[str, Field(pattern=r"\S")]
 
@@ -124,6 +126,7 @@ def page_problems(
         for row in AthleteReader(db_path=db_path).get_activity_context(
             end_date=str(period_end)
         )
+        if row["source"] == _SAID
     }
     plan = PlanReader(db_path)
 
@@ -275,6 +278,10 @@ def page_materials(
             conn, {*similar, *(other for ids in similar.values() for other in ids)}
         )
     words = AthleteReader(db_path=db_path).get_activity_context(sorted(records))
+    # A run with a pack is slower for a reason its other numbers do not show.
+    loads = {row["activity_id"]: row["load_kg"] for row in words if row["load_kg"]}
+    for activity_id, run in records.items():
+        run["load_kg"] = loads.get(activity_id)
     next_week = PlanReader(db_path).get_weekly_prescriptions(
         str(period_end + timedelta(days=1))
     )
@@ -295,7 +302,7 @@ def page_materials(
                 "text": row["note"],
             }
             for row in words
-            if row["note"]
+            if row["note"] and row["source"] == _SAID
         ],
         "next_week": [
             {

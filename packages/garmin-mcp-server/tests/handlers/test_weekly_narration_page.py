@@ -26,6 +26,8 @@ LONG = 202  # 12/27, 30 km, 4 °C
 AFTER_THE_WEEK = 301  # 12/28
 WORDS_ID = 1
 WORDS = "最後しんどかったです。歩かずに走りきれて自信になりました。"
+GUESS_ID = 2  # what an earlier conversation read between the lines
+GUESS = "疲れていた様子"
 NEXT_DAY = "2027-01-01"
 
 TEXT_FORM = {
@@ -89,9 +91,12 @@ def db(initialized_db_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
             [(run[0], run[1], *run[1:]) for run in runs],
         )
         conn.execute(
-            "INSERT INTO activity_context (context_id, activity_id, kind, note) "
-            "VALUES (?, ?, 'other', ?)",
-            [WORDS_ID, LONG, WORDS],
+            "INSERT INTO activity_context "
+            "(context_id, activity_id, kind, note, source, load_kg) VALUES "
+            "(?, ?, 'other', ?, 'athlete_stated', NULL), "
+            "(?, ?, 'other', ?, 'inferred', NULL), "
+            "(3, ?, 'load', NULL, 'athlete_stated', 5.0)",
+            [WORDS_ID, LONG, WORDS, GUESS_ID, LONG, GUESS, EARLIER_LONG],
         )
         conn.execute(
             "INSERT INTO weekly_prescriptions (prescription_id, batch_id, "
@@ -174,6 +179,7 @@ def test_save_needs_text_or_page_not_both(db: Path, args: dict[str, Any]) -> Non
         ("next_session", {"date": WEEK}, WEEK),
         ("quote", {"text": "楽勝でした"}, "楽勝でした"),
         ("quote", {"context_id": 77}, "77"),
+        ("quote", {"context_id": GUESS_ID, "text": GUESS}, str(GUESS_ID)),
         ("text", {"type": "video"}, "video"),
         ("week_distance", {"km": 61.0}, "km"),
         ("mornings", {"comment": " "}, "comment"),
@@ -186,6 +192,7 @@ def test_save_needs_text_or_page_not_both(db: Path, args: dict[str, Any]) -> Non
         "day-in-the-week",
         "words-not-said",
         "unknown-words",
+        "words-inferred-not-said",
         "unknown-block",
         "number-sent-along",
         "empty-comment",
@@ -234,6 +241,10 @@ def test_inputs_carry_the_conditions_of_both_runs(db: Path) -> None:
     conditions = ("temp_c", "wind_mps", "week_km_before")
     assert [week_runs[LONG][key] for key in conditions] == [4.0, 0.8, 10.0]
     assert [earlier[EARLIER_LONG][key] for key in conditions] == [12.0, 1.4, 20.0]
+
+    # A pack explains a pace as well as the weather does.
+    assert earlier[EARLIER_LONG]["load_kg"] == 5.0
+    assert week_runs[LONG]["load_kg"] is None
 
     assert materials["athlete_words"] == [
         {
