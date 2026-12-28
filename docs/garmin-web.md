@@ -221,6 +221,7 @@ parameters are documented in each handler's docstring.
 | `/api/weekly-reviews/{week_start_date}` | Return a single weekly review by its week-start date. |
 | `/api/weekly-reviews/{week_start_date}/versions` | Return all saved versions for a single week (newest first). |
 | `/api/weight-economy-coupling` | Weight <-> easy-run economy (EF) coupling over the trailing ``weeks`` (#554). |
+| `/api/weight-goal` | The target weight the athlete set in Garmin; null when there is none (#1908). |
 | `/api/wellness-baseline-deviation` | Personal-baseline deviation for HRV / readiness / RHR on ``date`` (#555). |
 <!-- END GENERATED: web-api-table -->
 
