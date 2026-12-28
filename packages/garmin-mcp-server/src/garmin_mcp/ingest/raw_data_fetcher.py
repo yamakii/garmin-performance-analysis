@@ -748,11 +748,14 @@ def collect_wellness_data(
     try:
         client = get_garmin_client()
 
+        failures: list[Exception] = []
+
         def _safe(call: Any) -> Any:
             try:
                 return call()
             except Exception as exc:  # noqa: BLE001
                 logger.warning(f"Wellness sub-fetch failed for {date}: {exc}")
+                failures.append(exc)
                 return None
 
         merged: dict[str, Any] = {
@@ -769,6 +772,10 @@ def collect_wellness_data(
                 f"Current day {date} wellness incomplete (no sleep yet); "
                 "skipping save/marker for later re-fetch"
             )
+            return None
+
+        if failures and not any(merged.values()):
+            # Not known to be empty: leave no marker, so the next run retries.
             return None
 
         if not any(merged.values()):

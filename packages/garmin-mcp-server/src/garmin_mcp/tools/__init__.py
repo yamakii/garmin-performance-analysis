@@ -36,6 +36,7 @@ from garmin_mcp.tools.strength import STRENGTH_TOOLS
 from garmin_mcp.tools.time_series import TIME_SERIES_TOOLS
 from garmin_mcp.tools.training_load import LOAD_TOOLS
 from garmin_mcp.tools.training_plan import TRAINING_PLAN_TOOLS
+from garmin_mcp.tools.weekly_narration import WEEKLY_NARRATION_TOOLS
 from garmin_mcp.tools.workout_scheduling import WORKOUT_SCHEDULING_TOOLS
 
 # Order mirrors the legacy get_tool_definitions() concatenation, with later
@@ -65,6 +66,7 @@ ALL_DEFS: list[ToolDef] = (
     + RUN_REPORT_TOOLS
     + QUERY_TOOLS
     + NUTRITION_TOOLS
+    + WEEKLY_NARRATION_TOOLS
 )
 
 ALL_DEFS_BY_NAME: dict[str, ToolDef] = {d.name: d for d in ALL_DEFS}

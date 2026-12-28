@@ -56,6 +56,8 @@ function loadNarrationPrompt() {
   return new Function(`${m[1]}\nreturn narrationPrompt`)();
 }
 const narrationPrompt = loadNarrationPrompt();
+// The prompt points at this file; the numbers it states count as grounded.
+const WRITING_RULES = readFileSync(resolve(HERE, '../../skills/weekly-narration/writing-rules.md'), 'utf8');
 
 async function loadCases(args) {
   const cases = JSON.parse(readFileSync(join(HERE, 'cases.json'), 'utf8'));
@@ -167,7 +169,7 @@ async function runCase(input, ctx) {
 
 async function gradeCase(input, run, ref, ctx) {
   const j = ctx.noJudge ? null : await judge(input, run.contextJson, run.trend);
-  const { grade, explanation } = combine(input, run.contextJson, run.trend, j, run.prompt);
+  const { grade, explanation } = combine(input, run.contextJson, run.trend, j, `${run.prompt}\n${WRITING_RULES}`);
   return { grade, explanation, judge_model: j?.judge_model, judge_usage: j?.judge_usage, judge_cost_usd: j?.judge_cost_usd ?? null };
 }
 

@@ -174,6 +174,7 @@ parameters are documented in each handler's docstring.
 | `/api/trends/heat-adjusted` | Climate-neutral HR-at-pace trend with per-run heat_cost. |
 | `/api/trends/intensity` | Seconds spent in each heart-rate zone per calendar month. |
 | `/api/trends/narration` | Latest-version narration for the most recent period of a granularity. |
+| `/api/trends/narration/notice` | Last week, when its weekly narration should exist by now and does not. |
 | `/api/trends/narration/versions` | All saved narration versions for a single period, newest first. |
 | `/api/trends/objective-fitness` | Objective (real-run derived) fitness curve vs Garmin VO2max + optimism gap. |
 | `/api/trends/physiology` | VO2max and lactate threshold time series. |

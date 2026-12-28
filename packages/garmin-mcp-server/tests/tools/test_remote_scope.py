@@ -33,8 +33,8 @@ from garmin_mcp.tools.workout_scheduling import ScheduleWeeklyPrescriptionsParam
 _SNAPSHOT = Path(__file__).resolve().parents[1] / "snapshots" / "remote_tools.json"
 
 # Only these writes are allowed remotely: the athlete's own notes (run context,
-# symptoms, food-log confirmation), the append-only weekly review and
-# prescription batches (a re-save supersedes, history is kept), the gated,
+# symptoms, food-log confirmation), the append-only weekly review, weekly
+# narration and prescription batches (a re-save supersedes, history is kept), the gated,
 # append-only run_note insert, the plan and profile saves (each appends a
 # snapshot / version), coaching rules (deactivation keeps the row) and the
 # prescription status / structure update (DB only, no Garmin write), and the
@@ -51,6 +51,7 @@ _ALLOWED_REMOTE_WRITES = {
     "save_symptom",
     "save_intake_confirmation",
     "save_weekly_review",
+    "save_weekly_narration",
     "save_weekly_prescriptions",
     "log_meal",
     "update_food_item",

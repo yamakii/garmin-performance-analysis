@@ -13,6 +13,7 @@ import {
 } from "../api/hooks";
 import CoachNote from "../components/CoachNote";
 import EmptyState, { CliCommand } from "../components/EmptyState";
+import NarrationNotice from "../components/NarrationNotice";
 import QueryBoundary, { type QueryLike } from "../components/QueryBoundary";
 import SectionHeading from "../components/SectionHeading";
 import VerdictLine from "../components/VerdictLine";
@@ -466,6 +467,9 @@ export default function Dashboard() {
           />
         )}
       </QueryBoundary>
+
+      {/* 週の解説が作れていないときだけの1行 */}
+      <NarrationNotice />
 
       {/* ③ 今週: 7日のかたちとコーチのひとこと */}
       <QueryBoundary label="今週" query={weekQuery}>

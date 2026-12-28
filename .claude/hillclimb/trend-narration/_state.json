@@ -87,7 +87,8 @@
   "harness_paths": [
     ".claude/hillclimb/trend-narration/grade.mjs",
     ".claude/hillclimb/trend-narration/cases.json",
-    ".claude/workflows/trend-narration.js"
+    ".claude/workflows/trend-narration.js",
+    ".claude/skills/weekly-narration/writing-rules.md"
   ],
   "harness_sha": "a1a891cabdf405b890d2fbd98036f32c1f19514f0fe7cc94f574164f45cf6cb0"
 }

@@ -30,6 +30,8 @@ const src = readFileSync(join(HERE, '../../workflows/trend-narration.js'), 'utf8
 const m = src.match(/\/\/ >>> testable\n([\s\S]*?)\n\s*\/\/ <<< testable/)
 // eslint-disable-next-line no-new-func
 const narrationPrompt = new Function(`${m[1]}\nreturn narrationPrompt`)()
+// The prompt points at this file; the numbers it states count as grounded.
+const writingRules = readFileSync(join(HERE, '../../skills/weekly-narration/writing-rules.md'), 'utf8')
 
 const cases = new Map(JSON.parse(readFileSync(join(HERE, 'cases.json'), 'utf8')).map((c) => [c.id, c]))
 const vdir = join(HERE, variant)
@@ -60,7 +62,7 @@ for (const r of rows) {
     explains_why: { score: g.explains_why, reason: '' },
     actionable: { pass: g.actionable === 1, reason: '' },
   }
-  const prompt = narrationPrompt({ tempDir: '/tmp/x', periodStart: kase.period_start, periodEnd: kase.period_end, granularity: kase.granularity })
+  const prompt = `${narrationPrompt({ tempDir: '/tmp/x', periodStart: kase.period_start, periodEnd: kase.period_end, granularity: kase.granularity })}\n${writingRules}`
   if (rejudge) {
     const j = await judge(kase, ctx, trend)
     const re = combine(kase, ctx, trend, j, prompt)

@@ -153,3 +153,34 @@ def test_wellness_past_day_empty_writes_marker(tmp_path: Path) -> None:
     assert cache_file.exists()
     with open(cache_file, encoding="utf-8") as f:
         assert json.load(f) == {}
+
+
+@pytest.mark.unit
+def test_wellness_past_day_all_calls_failed_leaves_no_marker(tmp_path: Path) -> None:
+    """Every endpoint failing is not "no data": no marker, so it is retried (#1880)."""
+    wellness_dir = tmp_path / "wellness"
+    client = MagicMock()
+    for name in (
+        "get_sleep_data",
+        "get_hrv_data",
+        "get_stats",
+        "get_training_readiness",
+    ):
+        getattr(client, name).side_effect = RuntimeError("down")
+
+    with (
+        patch(
+            "garmin_mcp.ingest.raw_data_fetcher.get_garmin_client",
+            return_value=client,
+        ),
+        patch(
+            "garmin_mcp.ingest.raw_data_fetcher.call_with_retry",
+            side_effect=lambda call, *args: call(*args),
+        ),
+    ):
+        result = collect_wellness_data(
+            wellness_dir, "2026-06-25", today=date(2026, 6, 26)
+        )
+
+    assert result is None
+    assert not (wellness_dir / "2026-06-25.json").exists()
