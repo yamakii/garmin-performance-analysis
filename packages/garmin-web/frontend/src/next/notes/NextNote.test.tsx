@@ -74,6 +74,7 @@ const PAGE = {
     { type: "week_distance", comment: "積み上げに戻しました。" },
     { type: "text", title: "シューズのこと", text: "替えどきです。" },
     { type: "next_session", date: "2025-10-25", comment: "下げてもかまいません。" },
+    { type: "next_session", date: "2025-10-28", comment: "軽めに。" },
   ],
 };
 
@@ -194,6 +195,7 @@ describe("NextNote", () => {
       "週の距離",
       "シューズのこと",
       "次は10月25日のロング18km",
+      "10月28日",
       "この週をほかの画面で見る",
     ]);
     expect(screen.getByText("「自信になりました」")).toBeInTheDocument();

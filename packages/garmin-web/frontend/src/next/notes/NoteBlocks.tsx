@@ -111,10 +111,13 @@ function Comparison({ run, other }: { run: RunRecord; other: RunRecord }) {
 
 function Block({
   block,
+  isNext,
   records,
   week,
 }: {
   block: NoteBlock;
+  /** The first session to come of the note; one after it is not "next". */
+  isNext: boolean;
   records: NoteRecords;
   week: NarratedWeek;
 }) {
@@ -158,9 +161,10 @@ function Block({
     case "next_session": {
       const day = longDate(block.date);
       const session = records.sessions[block.date];
+      const name = session != null ? `${day}の${session.title}` : day;
       return (
         <Section
-          title={session != null ? `次は${day}の${session.title}` : `次は${day}`}
+          title={isNext ? `次は${name}` : name}
           link={<NextLink to="/plan">計画</NextLink>}
         >
           <Paragraphs text={block.comment} />
@@ -192,14 +196,21 @@ export default function NoteBlocks({
   /** The picker of saved versions, under the coach's first words. */
   versions: ReactNode;
 }) {
+  const nextAt = page.blocks.findIndex(({ type }) => type === "next_session");
   return (
     <>
       <h2 className="nx-headline">{page.headline}</h2>
       <Paragraphs text={page.lead} />
       {versions}
       {page.blocks.map((block, index) => (
-        // eslint-disable-next-line react-x/no-array-index-key -- the blocks of a saved version never move
-        <Block key={index} block={block} records={records} week={week} />
+        <Block
+          // eslint-disable-next-line react-x/no-array-index-key -- the blocks of a saved version never move
+          key={index}
+          block={block}
+          isNext={index === nextAt}
+          records={records}
+          week={week}
+        />
       ))}
     </>
   );

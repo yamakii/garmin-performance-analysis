@@ -1676,8 +1676,9 @@
   border-bottom-color: var(--nx-ink);
 }
 
-.nx-compare thead th + th {
+.nx .nx-compare thead th {
   padding-left: 12px;
+  text-align: right;
 }
 
 .nx-compare thead svg {
