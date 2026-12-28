@@ -1,5 +1,6 @@
 import type {
   BodyCompositionTrend,
+  DailyWellness,
   EnergyBalance,
   FormAnomalyFlagsResponse,
   RecoveryStatus,
@@ -19,6 +20,11 @@ async function fetchJson<T>(url: string): Promise<T> {
 /** RHR / HRV recovery trend over the trailing N weeks (#499). */
 export function fetchRecoveryTrend(weeks = 8): Promise<RecoveryTrend> {
   return fetchJson(`/api/recovery-trend?weeks=${weeks}`);
+}
+
+/** Every day of the last N full weeks plus the week in progress (#1895). */
+export function fetchDailyWellness(weeks = 8): Promise<DailyWellness[]> {
+  return fetchJson(`/api/daily-wellness?weeks=${weeks}`);
 }
 
 /** Latest-day go/no-go recovery status (#500). */

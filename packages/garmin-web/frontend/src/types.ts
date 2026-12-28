@@ -228,6 +228,17 @@ export interface RecoverySeriesPoint {
   hrv_overnight_ms: number | null;
 }
 
+/** One day of `/api/daily-wellness`; every reading is null on a day without a record. */
+export interface DailyWellness {
+  date: string;
+  resting_hr: number | null;
+  hrv_overnight_ms: number | null;
+  sleep_seconds: number | null;
+  sleep_score: number | null;
+  training_readiness: number | null;
+  body_battery_high: number | null;
+}
+
 export interface RecoveryTrend {
   weeks: number;
   rhr: {

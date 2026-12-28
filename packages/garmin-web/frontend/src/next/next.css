@@ -1,0 +1,407 @@
+/*
+ * The "read it from the figure" look (#1894), used under /next only.
+ *
+ * One face (Zen Kaku Gothic New) in three weights, a white ground, ink, one
+ * blue for what was run and for links, and one red that means a reading left
+ * its usual range on the bad side. Every colour and every type size of the new
+ * pages is written in this file: next.css.test.ts fails on one anywhere else.
+ * Everything is scoped under `.nx`, so the current pages are untouched.
+ */
+.nx {
+  --nx-ground: #ffffff;
+  --nx-ink: #1b1c1e;
+  --nx-muted: #676b70;
+  --nx-run: #24508f;
+  --nx-run-soft: #b9c8de;
+  --nx-out: #c5221f;
+  --nx-usual: #e9ecef;
+  --nx-rule: #e1e4e7;
+  --nx-past: #aeb6bf;
+  --nx-dot: #8b939b;
+
+  min-height: 100vh;
+  background: var(--nx-ground);
+  color: var(--nx-ink);
+  font-family: "Zen Kaku Gothic New", "Hiragino Sans", "Noto Sans JP", sans-serif;
+  font-size: 15px;
+  line-height: 1.75;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "palt";
+}
+
+html:has(.nx),
+html:has(.nx) body {
+  background: #ffffff;
+}
+
+.nx-column {
+  max-width: 800px;
+  margin: 0 auto;
+  padding: 0 20px 56px;
+}
+
+/* --- shell ------------------------------------------------------------- */
+
+.nx-skip {
+  position: absolute;
+  left: 20px;
+  top: -60px;
+  padding: 8px 12px;
+  background: var(--nx-ground);
+  border: 1px solid var(--nx-ink);
+}
+
+.nx-skip:focus {
+  top: 8px;
+}
+
+.nx-nav {
+  display: flex;
+  justify-content: space-between;
+  max-width: 480px;
+  padding-top: 6px;
+  margin: 0 -6px;
+}
+
+.nx-nav a {
+  padding: 10px 6px;
+  color: var(--nx-muted);
+}
+
+.nx-nav a[aria-current="page"] {
+  color: var(--nx-ink);
+  font-weight: 700;
+}
+
+.nx main:focus {
+  outline: none;
+}
+
+.nx-foot {
+  margin-top: 56px;
+  padding-top: 12px;
+  border-top: 1px solid var(--nx-rule);
+  color: var(--nx-muted);
+  font-size: 13px;
+}
+
+/* --- text -------------------------------------------------------------- */
+
+.nx-date {
+  padding-top: 26px;
+  color: var(--nx-muted);
+}
+
+.nx h1 {
+  font-size: inherit;
+  font-weight: 400;
+}
+
+.nx-leads {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 30px;
+  padding-top: 8px;
+}
+
+.nx-lead dt {
+  font-weight: 500;
+  line-height: 1.5;
+}
+
+.nx-lead dd {
+  font-size: 54px;
+  font-weight: 500;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+
+.nx-lead small {
+  margin-left: 3px;
+  font-size: 24px;
+  letter-spacing: 0;
+}
+
+.nx-lead .nx-lead-note {
+  color: var(--nx-muted);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.6;
+  letter-spacing: 0;
+}
+
+.nx-out {
+  color: var(--nx-out);
+}
+
+.nx-prose {
+  max-width: 38em;
+  padding-top: 12px;
+}
+
+.nx-caption {
+  max-width: 46em;
+  padding-top: 12px;
+  color: var(--nx-muted);
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.nx-section {
+  padding-top: 34px;
+  scroll-margin-top: 8px;
+}
+
+.nx-section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.nx h2 {
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.nx-section .nx-prose {
+  padding-top: 4px;
+}
+
+.nx a.nx-link,
+.nx-button {
+  color: var(--nx-run);
+  font-size: 14px;
+}
+
+.nx a.nx-link:hover,
+.nx-button:hover {
+  text-decoration: underline;
+}
+
+.nx-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.nx a:focus-visible,
+.nx-button:focus-visible,
+.nx-figure:focus-visible {
+  outline: 2px solid var(--nx-run);
+  outline-offset: 3px;
+}
+
+.nx-table {
+  width: 100%;
+  margin-top: 12px;
+  border-collapse: collapse;
+}
+
+.nx-table th,
+.nx-table td {
+  padding: 6px 0;
+  border-bottom: 1px solid var(--nx-rule);
+  text-align: right;
+  font-weight: 400;
+}
+
+.nx-table th {
+  text-align: left;
+}
+
+.nx-table td {
+  color: var(--nx-muted);
+  font-size: 13px;
+}
+
+.nx-table td:last-child {
+  color: var(--nx-ink);
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.nx-list li {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--nx-rule);
+}
+
+.nx-wait {
+  padding-top: 12px;
+  color: var(--nx-muted);
+}
+
+/* --- figures ----------------------------------------------------------- */
+
+.nx-figure {
+  margin-top: 10px;
+  touch-action: pan-y;
+  cursor: crosshair;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.nx-figure svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+
+.nx-readout {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 20px;
+  color: var(--nx-muted);
+  font-size: 13px;
+}
+
+.nx-readout .nx-button {
+  font-size: 13px;
+}
+
+/* The name of the picked day stays in view while its values are read. */
+.nx-readout-picked {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--nx-ground);
+}
+
+.nx-steps {
+  display: flex;
+  gap: 16px;
+}
+
+.nx-readout .nx-readout-value {
+  margin-left: 6px;
+  font-size: 17px;
+  line-height: 1;
+}
+
+.nx-readout strong {
+  color: var(--nx-ink);
+  font-weight: 500;
+}
+
+/* Text inside a figure: title, value, label, and the smallest one for ticks. */
+.nx svg text {
+  font-family: inherit;
+}
+
+.nx-t-title {
+  fill: var(--nx-ink);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.nx-t-value {
+  fill: var(--nx-ink);
+  font-size: 17px;
+  font-weight: 500;
+}
+
+.nx-t-label {
+  fill: var(--nx-muted);
+  font-size: 12px;
+}
+
+.nx-t-number {
+  fill: var(--nx-ink);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.nx-t-tick {
+  fill: var(--nx-muted);
+  font-size: 11px;
+}
+
+.nx-t-today {
+  fill: var(--nx-ink);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.nx-t-run {
+  fill: var(--nx-run);
+}
+
+.nx-t-out {
+  fill: var(--nx-out);
+}
+
+/* Keeps a label readable where it crosses a line. */
+.nx-halo {
+  paint-order: stroke;
+  stroke: var(--nx-ground);
+  stroke-width: 5px;
+  stroke-linejoin: round;
+}
+
+.nx-f-ink {
+  fill: var(--nx-ink);
+}
+
+.nx-f-run {
+  fill: var(--nx-run);
+}
+
+.nx-f-run-soft {
+  fill: var(--nx-run-soft);
+}
+
+.nx-f-out {
+  fill: var(--nx-out);
+}
+
+.nx-f-usual {
+  fill: var(--nx-usual);
+}
+
+.nx-f-past {
+  fill: var(--nx-past);
+}
+
+.nx-f-dot {
+  fill: var(--nx-dot);
+}
+
+.nx-s-base,
+.nx-s-line,
+.nx-s-rule,
+.nx-s-guide,
+.nx-s-pick,
+.nx-s-cross {
+  fill: none;
+  stroke: var(--nx-ink);
+  stroke-width: 0.8px;
+}
+
+.nx-s-line {
+  stroke-width: 1.5px;
+  stroke-linejoin: round;
+}
+
+.nx-s-rule {
+  stroke: var(--nx-rule);
+  stroke-width: 1px;
+}
+
+.nx-s-guide {
+  stroke-width: 0.6px;
+  stroke-dasharray: 1 3;
+}
+
+.nx-s-pick {
+  stroke: var(--nx-run);
+  stroke-width: 1px;
+}
+
+.nx-s-cross {
+  stroke: var(--nx-muted);
+  stroke-width: 1.2px;
+}

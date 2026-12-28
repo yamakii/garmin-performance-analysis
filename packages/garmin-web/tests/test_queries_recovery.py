@@ -15,7 +15,11 @@ from fastapi.testclient import TestClient
 
 import garmin_web.queries.recovery as recovery_queries
 from garmin_web.app import create_app
-from garmin_web.queries.recovery import get_recovery_status, get_recovery_trend
+from garmin_web.queries.recovery import (
+    get_daily_wellness,
+    get_recovery_status,
+    get_recovery_trend,
+)
 
 _CREATE_DAILY_WELLNESS = """
     CREATE TABLE daily_wellness (
@@ -214,3 +218,29 @@ def test_get_energy_balance_query_delegates(monkeypatch):
 
     assert result is sentinel
     assert calls == {"end_date": "2026-09-25", "window_days": 7}
+
+
+@pytest.mark.unit
+def test_daily_wellness_fills_missing_days_with_nulls(wellness_conn):
+    """The window starts on a Monday and a day without a record is a null row."""
+    wellness_conn.execute("DELETE FROM daily_wellness WHERE date = '2025-10-04'")
+
+    days = get_daily_wellness(wellness_conn, weeks=1)
+
+    # 2025-10-07 is a Tuesday: one full week before it, then two days.
+    assert [d["date"] for d in days] == [
+        f"2025-{m:02d}-{d:02d}" for m, d in [(9, 29), (9, 30)]
+    ] + [f"2025-10-{d:02d}" for d in range(1, 8)]
+    by_date = {d["date"]: d for d in days}
+    assert by_date["2025-10-07"]["training_readiness"] == 72
+    assert by_date["2025-10-07"]["resting_hr"] == 51
+    missing = by_date["2025-10-04"]
+    assert all(missing[key] is None for key in missing if key != "date")
+
+
+@pytest.mark.unit
+def test_daily_wellness_empty_table_is_empty():
+    conn = duckdb.connect(":memory:")
+    conn.execute(_CREATE_DAILY_WELLNESS)
+    assert get_daily_wellness(conn) == []
+    conn.close()

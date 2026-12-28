@@ -86,6 +86,30 @@ server, `frontend/src/utils/emoji.ts` in the browser. Three layers keep it out:
   emoji in a non-test source file (comments included), and component tests
   assert rendered output with `expectNoPictographs` from `src/test/utils.tsx`.
 
+### The next look (`/next`)
+
+A new look, "read it from the figure", is being built page by page under
+`/next` (Epic #1894) and replaces Morning Brief in one switch once every page is
+there. Until then the current pages neither change nor link to it, and a link
+inside `/next` to a page that is not built yet opens the current one
+(`frontend/src/next/links.ts`).
+
+- One face (Zen Kaku Gothic New), loaded only under `/next`. Every colour, type
+  size and class lives in `frontend/src/next/next.css`, scoped under `.nx`;
+  `next.css.test.ts` fails on a colour or an inline style anywhere else.
+- `parts.tsx` holds the text parts (heading, large numbers, sections, loading
+  and failure), `figure/` the SVG figures. `Figure` measures its column and lets
+  a press, a slide or the arrow keys read one position; the values change in
+  place instead of in a tooltip.
+- Red means out of range on the bad side: a morning reading outside the
+  athlete's own range, this morning or for three days in a row
+  (`condition/reading.ts`), and a weekly load above its 1.3 limit.
+- Sentences are made from the numbers and name no cause.
+
+| Route | Replaces | State |
+|-------|----------|-------|
+| `/next/condition` (`/next` leads here) | `/condition` | built (#1895) |
+
 ## Pages
 
 The SPA follows one information-architecture rule: **one page answers one
@@ -158,6 +182,7 @@ parameters are documented in each handler's docstring.
 | `/api/activities/{activity_id}/time-series` | Return downsampled time series for the requested metrics. |
 | `/api/activities/{activity_id}/track` | Return the GPS track for an activity. |
 | `/api/body-composition-trend` | Body-composition trend over the trailing ``weeks`` weeks (#501). |
+| `/api/daily-wellness` | Resting HR, HRV, sleep and readiness of every day of the last ``weeks``. |
 | `/api/durability-trend` | Return the long-run decoupling trend over a date window. |
 | `/api/energy-balance` | Logged energy balance (intake - expenditure) over a window (#1439). |
 | `/api/form-anomaly-flags` | "今週の注意点": form-anomaly flags across the trailing ``weeks`` runs (#636). |
