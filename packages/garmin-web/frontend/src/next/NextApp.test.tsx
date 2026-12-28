@@ -68,6 +68,15 @@ describe("NextApp", () => {
     );
   });
 
+  it("test_next_opens_a_run_under_its_own_address", async () => {
+    const { container } = open("/next/activities/7");
+    await screen.findByText(/ランを読み込めませんでした/, {}, { timeout: 5000 });
+    expect(container.querySelector(".nx")).not.toBeNull();
+    expect(
+      screen.getByRole("link", { name: "今の画面で見る" }),
+    ).toHaveAttribute("href", "/activities/7");
+  }, 10000);
+
   it("test_current_pages_keep_their_frame", async () => {
     const { container } = open("/condition");
     await screen.findByText("Garmin Performance");

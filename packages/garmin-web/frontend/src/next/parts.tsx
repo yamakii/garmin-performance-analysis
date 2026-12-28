@@ -65,14 +65,24 @@ export function Statement({ children }: { children: ReactNode }) {
 export function Fold({
   title,
   note,
+  onOpen,
   children,
 }: {
   title: string;
   note?: string;
+  /** For content that should not load before it is wanted. */
+  onOpen?: () => void;
   children: ReactNode;
 }) {
   return (
-    <details className="nx-fold">
+    <details
+      className="nx-fold"
+      onToggle={(event) => {
+        if (event.currentTarget.open) {
+          onOpen?.();
+        }
+      }}
+    >
       <summary>
         <span className="nx-fold-title">{title}</span>
         {note != null && <span className="nx-fold-note">{note}</span>}
@@ -137,7 +147,13 @@ export function Caption({ children }: { children: ReactNode }) {
 }
 
 /** A link that opens the /next page once there is one (see `links.ts`). */
-export function NextLink({ to, children }: { to: string; children: ReactNode }) {
+export function NextLink({
+  to,
+  children,
+}: {
+  to: string;
+  children: ReactNode;
+}) {
   return (
     <Link to={nextPath(to)} className="nx-link">
       {children}

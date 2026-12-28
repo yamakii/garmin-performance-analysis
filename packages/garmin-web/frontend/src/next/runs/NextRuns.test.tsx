@@ -103,7 +103,7 @@ describe("NextRuns", () => {
     ]);
     expect(within(june).getAllByRole("link")[0]).toHaveAttribute(
       "href",
-      "/activities/5",
+      "/next/activities/5",
     );
   });
 
@@ -232,7 +232,7 @@ describe("NextRuns", () => {
     expect(screen.getByText("5月12日 日曜")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "見本ハーフ" })).toHaveAttribute(
       "href",
-      "/activities/2",
+      "/next/activities/2",
     );
     expect(figure).toHaveAttribute(
       "aria-valuetext",

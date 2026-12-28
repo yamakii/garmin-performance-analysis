@@ -25,6 +25,14 @@ def get_recovery_trend(
     )
 
 
+def get_weight_goal(conn: duckdb.DuckDBPyConnection) -> dict[str, Any] | None:
+    """The target weight set in Garmin, or None when there is none (#1908)."""
+    return cast(
+        "dict[str, Any] | None",
+        GarminDBReader.from_connection(conn).get_weight_goal(),
+    )
+
+
 # What a morning is read by, as columns of ``daily_wellness``.
 _DAILY_WELLNESS_FIELDS = (
     "resting_hr",

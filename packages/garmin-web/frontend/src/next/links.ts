@@ -13,10 +13,15 @@ const BUILT = new Set([
   "/performance",
   "/plan",
 ]);
+/** Pages with an id in their address. */
+const BUILT_DETAIL = [/^\/activities\/\d+$/];
 
 export function nextPath(path: string): string {
   const [pathname] = path.split(/[?#]/);
-  return BUILT.has(pathname) ? `/next${path.replace(/^\/(?=$|[?#])/, "")}` : path;
+  return BUILT.has(pathname) ||
+    BUILT_DETAIL.some((pattern) => pattern.test(pathname))
+    ? `/next${path.replace(/^\/(?=$|[?#])/, "")}`
+    : path;
 }
 
 /** The current page behind a /next address, for the way back. */

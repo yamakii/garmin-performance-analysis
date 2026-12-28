@@ -89,7 +89,7 @@ describe("WeekTable", () => {
     const done = within(rowOf("27 月"));
     expect(done.getByRole("link", { name: "イージー" })).toHaveAttribute(
       "href",
-      "/activities/11",
+      "/next/activities/11",
     );
     expect(done.getByText("8.0km")).toBeInTheDocument();
     expect(done.getByText("平均139")).not.toHaveClass("nx-out");

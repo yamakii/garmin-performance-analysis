@@ -327,6 +327,13 @@ export interface BodyCompositionTrend {
   lean_pwr: number | null;
 }
 
+/** The target weight set in Garmin (#1908). */
+export interface WeightGoal {
+  target_weight_kg: number;
+  target_date: string | null;
+  weekly_change_kg: number | null;
+}
+
 // --- Energy balance (Issue #1439, reader #1434) ---
 
 /** One day of logged intake against Garmin expenditure. */

@@ -31,6 +31,11 @@ export function longDate(iso: string): string {
   return `${Number(iso.slice(5, 7))}月${Number(iso.slice(8, 10))}日`;
 }
 
+/** "2026年4月5日" */
+export function fullDate(iso: string): string {
+  return `${Number(iso.slice(0, 4))}年${longDate(iso)}`;
+}
+
 /** "11/26" */
 export function shortDate(iso: string): string {
   return `${Number(iso.slice(5, 7))}/${Number(iso.slice(8, 10))}`;

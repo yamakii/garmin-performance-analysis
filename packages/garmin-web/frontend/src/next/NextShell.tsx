@@ -25,7 +25,11 @@ export default function NextShell({ children }: { children: ReactNode }) {
             <Link
               key={path}
               to={nextPath(path)}
-              aria-current={path === current ? "page" : undefined}
+              aria-current={
+                path === current || current.startsWith(`${path}/`)
+                  ? "page"
+                  : undefined
+              }
             >
               {label}
             </Link>

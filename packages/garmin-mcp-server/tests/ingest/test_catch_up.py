@@ -218,7 +218,12 @@ def test_catch_up_domain_error_isolated(temp_db_path: Path) -> None:
     # persisted into sync_runs.results by scheduled_sync (#1007).
     assert result["running"] == {"error": "RuntimeError"}
     assert "garmin boom" not in json.dumps(result, default=str)
-    assert result["weight"] == {"ingested_days": 1, "with_data": 1}
+    # The goal read beside the weigh-ins fails alone (no Garmin in tests).
+    assert result["weight"] == {
+        "ingested_days": 1,
+        "with_data": 1,
+        "goal": {"error": "RuntimeError"},
+    }
     assert result["strength"] == {
         "discovered": 2,
         "ingested": 2,

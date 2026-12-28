@@ -1163,6 +1163,18 @@ html:has(.nx) body {
   stroke-width: 1px;
 }
 
+.nx-s-goal {
+  fill: none;
+  stroke: var(--nx-run);
+  stroke-width: 1.5px;
+}
+
+.nx-t-goal {
+  fill: var(--nx-run);
+  font-size: 13px;
+  font-weight: 500;
+}
+
 .nx-s-guide {
   stroke-width: 0.6px;
   stroke-dasharray: 1 3;
@@ -1186,4 +1198,338 @@ html:has(.nx) body {
 .nx-s-race {
   stroke: var(--nx-run);
   stroke-width: 3px;
+}
+
+/* --- run --------------------------------------------------------------- */
+
+.nx .nx-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 14px;
+  padding-top: 2px;
+  font-size: 26px;
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+.nx-title-number {
+  font-size: 54px;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+
+.nx-title-number small {
+  margin-left: 4px;
+  font-size: 26px;
+  letter-spacing: 0;
+}
+
+.nx-strong {
+  font-weight: 700;
+}
+
+.nx-muted {
+  color: var(--nx-muted);
+  font-size: 13px;
+}
+
+.nx-mark {
+  margin-left: 8px;
+  color: var(--nx-muted);
+  font-size: 15px;
+  letter-spacing: 0;
+}
+
+/* Every lap is one row of the same height, so that the pace line, one drawing
+   down the whole table, meets each row where it belongs. */
+.nx-laps {
+  width: 100%;
+  margin-top: 10px;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 14px;
+}
+
+.nx-laps th {
+  padding: 0 0 4px 7px;
+  border-bottom: 1px solid var(--nx-ink);
+  color: var(--nx-muted);
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 1.4;
+  text-align: right;
+  vertical-align: bottom;
+  white-space: nowrap;
+}
+
+.nx-laps td {
+  height: 22px;
+  padding: 0 0 0 7px;
+  border-bottom: 1px solid transparent;
+  line-height: 21px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.nx-laps .nx-laps-rule td {
+  border-bottom-color: var(--nx-rule);
+}
+
+.nx-laps tr:last-child td,
+.nx-laps td.nx-laps-line {
+  border-bottom-color: var(--nx-ink);
+}
+
+.nx-laps tr > :first-child {
+  padding-left: 0;
+}
+
+.nx-laps .nx-laps-name {
+  color: var(--nx-muted);
+}
+
+.nx-laps .nx-laps-pace {
+  font-weight: 500;
+}
+
+.nx-laps td.nx-laps-line {
+  width: 24%;
+  padding: 0 0 0 12px;
+  vertical-align: top;
+}
+
+.nx-laps-line svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+
+.nx-laps .nx-laps-soft {
+  color: var(--nx-muted);
+}
+
+.nx-laps td.nx-laps-over {
+  color: var(--nx-out);
+  font-weight: 500;
+}
+
+.nx-select {
+  field-sizing: content;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--nx-run);
+  font: inherit;
+  text-align: right;
+  cursor: pointer;
+}
+
+.nx-select:focus-visible {
+  outline: 2px solid var(--nx-run);
+  outline-offset: 3px;
+}
+
+.nx-sets {
+  width: 100%;
+  margin-top: 10px;
+  border-collapse: collapse;
+}
+
+.nx-sets th,
+.nx-sets td {
+  padding: 5px 0;
+  border-bottom: 1px solid var(--nx-rule);
+  font-weight: 400;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.nx-sets thead th {
+  border-bottom-color: var(--nx-ink);
+  color: var(--nx-muted);
+  font-size: 11px;
+}
+
+.nx-sets tr > :first-child {
+  text-align: left;
+}
+
+.nx-sets .nx-sets-between {
+  color: var(--nx-muted);
+  font-size: 13px;
+}
+
+.nx-sets .nx-sets-rep {
+  font-weight: 500;
+}
+
+.nx-sets .nx-sets-pace {
+  color: var(--nx-run);
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.nx-scenes {
+  display: grid;
+  grid-template-columns: minmax(64px, max-content) minmax(0, 38em);
+  gap: 9px 14px;
+  padding-top: 6px;
+}
+
+.nx-scenes dt {
+  color: var(--nx-muted);
+}
+
+.nx-usual {
+  padding-top: 8px;
+}
+
+.nx-usual li {
+  display: grid;
+  grid-template-columns: 7em 110px minmax(0, 1fr) 62px;
+  align-items: center;
+  max-width: 560px;
+  min-height: 36px;
+  gap: 0 4px;
+}
+
+@media (max-width: 359px) {
+  .nx-usual li {
+    grid-template-columns: 7em 110px minmax(0, 1fr);
+  }
+
+  .nx-usual small {
+    grid-column: 1 / -1;
+  }
+}
+
+.nx-usual svg {
+  display: block;
+}
+
+.nx-usual b,
+.nx-usual small {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.nx-usual b {
+  font-size: 16px;
+  font-weight: 500;
+}
+
+.nx-usual small {
+  color: var(--nx-muted);
+  font-size: 11px;
+}
+
+.nx-usual .nx-usual-note {
+  grid-column: 1 / -1;
+  padding-bottom: 8px;
+}
+
+.nx-fold h3 {
+  padding-top: 16px;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.nx-map {
+  margin-top: 12px;
+}
+
+.nx-s-lap,
+.nx-s-before,
+.nx-s-over,
+.nx-s-goal,
+.nx-s-mean {
+  fill: none;
+  stroke: var(--nx-run);
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
+}
+
+.nx-s-before {
+  stroke: var(--nx-past);
+  stroke-width: 1.3px;
+}
+
+.nx-s-over {
+  stroke: var(--nx-out);
+  stroke-width: 2.2px;
+}
+
+.nx-s-goal {
+  stroke: var(--nx-ink);
+  stroke-width: 1.2px;
+}
+
+.nx-s-mean {
+  stroke: var(--nx-past);
+  stroke-width: 1px;
+}
+
+.nx-s-rep {
+  fill: none;
+  stroke: var(--nx-run);
+  stroke-width: 4px;
+}
+
+.nx-versions {
+  display: block;
+  padding-top: 8px;
+}
+
+.nx-scene {
+  display: contents;
+}
+
+.nx-earlier {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 12px;
+}
+
+.nx-earlier-time {
+  font-size: 17px;
+  font-weight: 500;
+}
+
+.nx-earlier > .nx-muted {
+  grid-column: 1 / -1;
+}
+
+.nx-whole {
+  display: inline-block;
+}
+
+.nx-scenes .nx-whole {
+  display: block;
+}
+
+.nx-plan th {
+  white-space: nowrap;
+}
+
+.nx-plan td {
+  white-space: normal;
+  padding-left: 12px;
+}
+
+.nx-plan td:not(:last-child) {
+  width: 30%;
+}
+
+.nx-old {
+  max-width: 38em;
+  padding-top: 8px;
+}
+
+.nx .nx-old-text {
+  color: inherit;
+  font-size: inherit;
+  line-height: inherit;
 }
