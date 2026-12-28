@@ -31,7 +31,7 @@ function addMonths(iso: string, months: number): string {
   return toIsoDate(date);
 }
 
-function addDays(iso: string, days: number): string {
+export function addDays(iso: string, days: number): string {
   const date = new Date(dayTime(iso));
   date.setDate(date.getDate() + days);
   return toIsoDate(date);

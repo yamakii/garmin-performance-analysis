@@ -111,6 +111,23 @@ def get_trend_narration_versions_endpoint(
         )
 
 
+@router.get("/narration/weeks")
+def get_trend_narration_weeks(request: Request) -> list[dict]:
+    """The weeks that have a saved narration, newest first."""
+    with get_connection(_db_path(request)) as conn:
+        return trends_queries.list_narrated_weeks(conn)
+
+
+@router.get("/mornings")
+def get_mornings(request: Request, start_date: date, end_date: date) -> list[dict]:
+    """Resting HR and overnight HRV of each morning in a date range.
+
+    Both ends are included; mornings without a record are left out.
+    """
+    with get_connection(_db_path(request)) as conn:
+        return trends_queries.get_mornings(conn, start_date, end_date)
+
+
 @router.get("/narration/notice")
 def get_trend_narration_notice(request: Request) -> dict | None:
     """Last week, when its weekly narration should exist by now and does not.

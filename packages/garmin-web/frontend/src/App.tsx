@@ -18,6 +18,7 @@ const Goal = lazy(() => import("./pages/Goal"));
 const Plan = lazy(() => import("./pages/Plan"));
 const WeeklyReviews = lazy(() => import("./pages/WeeklyReviews"));
 const WeeklyReviewDetail = lazy(() => import("./pages/WeeklyReviewDetail"));
+const WeeklyNote = lazy(() => import("./pages/WeeklyNote"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 
 /**
@@ -75,6 +76,10 @@ export default function App() {
               path="/weekly-reviews/:weekStart"
               element={<WeeklyReviewDetail />}
             />
+            {/* The coach's note on a week (#1888), reached from /performance;
+                without a week it opens the latest. */}
+            <Route path="/weekly-notes" element={<WeeklyNote />} />
+            <Route path="/weekly-notes/:weekStart" element={<WeeklyNote />} />
             {/* Catch-all: unknown URLs land on 404 instead of a blank page. */}
             <Route path="*" element={<NotFound />} />
           </Routes>

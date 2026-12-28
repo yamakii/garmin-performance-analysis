@@ -99,6 +99,57 @@ def list_trend_narration_versions(
     return [_narration_row_to_dict(columns, row) for row in result.fetchall()]
 
 
+def list_narrated_weeks(
+    conn: duckdb.DuckDBPyConnection, user_id: str = "default"
+) -> list[dict]:
+    """The weeks that have a saved narration, newest first.
+
+    Returns:
+        List of dicts with keys period_start (str) and period_end (str), one per
+        week however many versions it has.
+    """
+    result = conn.execute(
+        """
+        SELECT
+            CAST(period_start AS VARCHAR) AS period_start,
+            CAST(MAX(period_end) AS VARCHAR) AS period_end
+        FROM trend_analyses
+        WHERE user_id = ? AND granularity = 'week'
+        GROUP BY trend_analyses.period_start
+        ORDER BY trend_analyses.period_start DESC
+    """,
+        [user_id],
+    )
+    return _rows_to_dicts(result)
+
+
+def get_mornings(
+    conn: duckdb.DuckDBPyConnection, start_date: _dt.date, end_date: _dt.date
+) -> list[dict]:
+    """Resting HR and overnight HRV per morning, with the HRV band of that day.
+
+    Returns:
+        List of dicts sorted by date ascending, each with keys: date (str),
+        resting_hr (int), hrv_overnight_ms (float), hrv_baseline_low (float),
+        hrv_baseline_high (float). A value that was not recorded is None.
+    """
+    result = conn.execute(
+        """
+        SELECT
+            CAST(date AS VARCHAR) AS date,
+            resting_hr,
+            hrv_overnight_ms,
+            hrv_baseline_low,
+            hrv_baseline_high
+        FROM daily_wellness
+        WHERE date BETWEEN ? AND ?
+        ORDER BY daily_wellness.date
+    """,
+        [start_date, end_date],
+    )
+    return _rows_to_dicts(result)
+
+
 # Calendar month bucket, e.g. "2025-10".
 _MONTH_BUCKET = "strftime(activity_date, '%Y-%m')"
 

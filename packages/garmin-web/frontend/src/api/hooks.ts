@@ -34,6 +34,8 @@ import {
   fetchFormTrend,
   fetchHeatAdjustedTrend,
   fetchIntensityTrend,
+  fetchMornings,
+  fetchNarratedWeeks,
   fetchNarrationNotice,
   fetchObjectiveFitnessTrend,
   fetchPhysiologyTrend,
@@ -46,6 +48,8 @@ import {
   type Granularity,
   type HeatAdjustedTrend,
   type IntensityMonth,
+  type Morning,
+  type NarratedWeek,
   type NarrationNotice,
   type ObjectiveFitnessTrend,
   type PhysiologyTrend,
@@ -321,6 +325,23 @@ export function useTrendNarrationVersions(
     queryKey: ["trendNarrationVersions", granularity, periodStart],
     queryFn: () => fetchTrendNarrationVersions(granularity, periodStart as string),
     enabled: periodStart != null,
+  });
+}
+
+export function useNarratedWeeks(): UseQueryResult<NarratedWeek[], Error> {
+  return useQuery({
+    queryKey: ["narratedWeeks"],
+    queryFn: () => fetchNarratedWeeks(),
+  });
+}
+
+export function useMornings(
+  from: string,
+  to: string,
+): UseQueryResult<Morning[], Error> {
+  return useQuery({
+    queryKey: ["mornings", from, to],
+    queryFn: () => fetchMornings(from, to),
   });
 }
 
