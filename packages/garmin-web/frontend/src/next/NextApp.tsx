@@ -10,6 +10,7 @@ import NextShell from "./NextShell";
 import { Waiting } from "./parts";
 
 const NextCondition = lazy(() => import("./condition/NextCondition"));
+const NextRun = lazy(() => import("./run/NextRun"));
 const NextGoal = lazy(() => import("./goal/NextGoal"));
 const NotFound = lazy(() => import("../pages/NotFound"));
 
@@ -27,6 +28,7 @@ export default function NextApp() {
             element={<Navigate to="/next/condition" replace />}
           />
           <Route path="/next/condition" element={<NextCondition />} />
+          <Route path="/next/activities/:id" element={<NextRun />} />
           <Route path="/next/goal" element={<NextGoal />} />
           <Route path="*" element={<NotFound />} />
         </Routes>

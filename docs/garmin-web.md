@@ -109,6 +109,7 @@ inside `/next` to a page that is not built yet opens the current one
 | Route | Replaces | State |
 |-------|----------|-------|
 | `/next/condition` (`/next` leads here) | `/condition` | built (#1895) |
+| `/next/activities/:id` | `/activities/:id` | built (#1898) |
 | `/next/goal` | `/goal` | built (#1900) |
 
 ## Pages
