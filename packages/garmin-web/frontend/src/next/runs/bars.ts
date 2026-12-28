@@ -94,7 +94,7 @@ export interface BarLabel {
 
 const LABEL_SIZE = 12;
 
-/** "戸田マラソン" of "戸田マラソン（ハーフ）". */
+/** "見本ハーフ" of "見本ハーフ（春）". */
 export function shortName(name: string): string {
   return name.replace(/（.*$/, "");
 }

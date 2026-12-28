@@ -72,7 +72,7 @@ export function periodText(
     : `${from.slice(0, 4)}年${start}–${end}`;
 }
 
-/** "10月11日", with the year when it is not this one. */
+/** "4月5日", with the year when it is not this one. */
 export function dayText(iso: string, today: string): string {
   return `${iso.slice(0, 4) === today.slice(0, 4) ? "" : `${iso.slice(0, 4)}年`}${longDate(iso)}`;
 }
@@ -97,7 +97,7 @@ export function sumKm(runs: ActivitySummary[]): number {
   return runs.reduce((sum, run) => sum + (run.total_distance_km ?? 0), 0);
 }
 
-/** "184.1", and "1,512" once the decimals no longer matter. */
+/** "12.3", and "1,234" once the decimals no longer matter. */
 export function kmText(km: number): string {
   return km >= 1000 ? Math.round(km).toLocaleString("en-US") : km.toFixed(1);
 }
