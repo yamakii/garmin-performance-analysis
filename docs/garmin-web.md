@@ -110,6 +110,7 @@ inside `/next` to a page that is not built yet opens the current one
 |-------|----------|-------|
 | `/next/condition` (`/next` leads here) | `/condition` | built (#1895) |
 | `/next/goal` | `/goal` | built (#1900) |
+| `/next/activities` | `/activities` | built (#1901) |
 
 ## Pages
 

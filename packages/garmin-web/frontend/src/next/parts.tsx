@@ -90,6 +90,37 @@ export function LongText({ text }: { text: string }) {
   );
 }
 
+/** A row of words, one of them chosen: a period, a kind. */
+export function Choices<T extends string>({
+  label,
+  options,
+  value,
+  onChange,
+}: {
+  label: string;
+  /** `note` follows the word, small: how many there are. */
+  options: { value: T; label: string; note?: string }[];
+  value: T;
+  onChange: (value: T) => void;
+}) {
+  return (
+    <div role="group" aria-label={label} className="nx-periods">
+      {options.map((option) => (
+        <button
+          key={option.value}
+          type="button"
+          className="nx-button"
+          aria-pressed={option.value === value}
+          onClick={() => onChange(option.value)}
+        >
+          {option.label}
+          {option.note != null && <small>{option.note}</small>}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 /** How to read the figure above it. */
 export function Caption({ children }: { children: ReactNode }) {
   return <p className="nx-caption">{children}</p>;

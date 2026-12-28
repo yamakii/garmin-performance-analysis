@@ -11,6 +11,7 @@ import { Waiting } from "./parts";
 
 const NextCondition = lazy(() => import("./condition/NextCondition"));
 const NextGoal = lazy(() => import("./goal/NextGoal"));
+const NextRuns = lazy(() => import("./runs/NextRuns"));
 const NotFound = lazy(() => import("../pages/NotFound"));
 
 /**
@@ -28,6 +29,7 @@ export default function NextApp() {
           />
           <Route path="/next/condition" element={<NextCondition />} />
           <Route path="/next/goal" element={<NextGoal />} />
+          <Route path="/next/activities" element={<NextRuns />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </Suspense>
