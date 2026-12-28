@@ -76,7 +76,9 @@ function WeekNav({ weeks, index }: { weeks: NarratedWeek[]; index: number }) {
   );
 }
 
-const PROSE_CLASS = "max-w-[720px] text-[15px] leading-[1.8] text-ink-soft";
+// Older notes hold long internal names, which no phone line can fit unbroken.
+const PROSE_CLASS =
+  "max-w-[720px] wrap-anywhere text-[15px] leading-[1.8] text-ink-soft";
 
 /** A titled list of the note, or nothing when it has no such items. */
 function NoteList({ title, items }: { title: string; items: unknown }) {
