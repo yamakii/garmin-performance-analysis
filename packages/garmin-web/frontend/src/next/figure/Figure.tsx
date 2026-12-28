@@ -23,6 +23,8 @@ interface FigureProps {
   height: number | ((width: number) => number);
   /** How many positions can be read (days, runs, weigh-ins). */
   count: number;
+  /** The position shown while none is picked; the last one if left out. */
+  latest?: number;
   /** Centre of a position, in px from the left. */
   xOf: (index: number, width: number) => number;
   /** "4月5日 木曜" */
@@ -47,6 +49,7 @@ export default function Figure({
   label,
   height,
   count,
+  latest = count - 1,
   xOf,
   nameOf,
   describe,
@@ -86,9 +89,13 @@ export default function Figure({
     setPicked(nearest);
   };
 
-  const at = current ?? count - 1;
-  const moveTo = (index: number) =>
-    setPicked(Math.min(count - 1, Math.max(0, index)));
+  const at = current ?? latest;
+  const moveTo = (index: number) => {
+    // A figure still waiting for its records has nothing to pick.
+    if (count > 0) {
+      setPicked(Math.min(count - 1, Math.max(0, index)));
+    }
+  };
   const step = (by: number) => moveTo(at + by);
 
   const onKeyDown = (event: KeyboardEvent) => {
