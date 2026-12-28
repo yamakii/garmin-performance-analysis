@@ -19,6 +19,7 @@ import {
 } from "./client";
 import {
   fetchBodyCompositionTrend,
+  fetchDailyWellness,
   fetchEnergyBalance,
   fetchFormAnomalyFlags,
   fetchRecoveryStatus,
@@ -62,6 +63,7 @@ import type {
   ActivitySummary,
   BodyCompositionTrend,
   DurabilityTrend,
+  DailyWellness,
   EnergyBalance,
   FormAnomalyFlagsResponse,
   GoalResponse,
@@ -430,6 +432,15 @@ export function useRecoveryTrend(
   return useQuery({
     queryKey: ["recoveryTrend", weeks],
     queryFn: () => fetchRecoveryTrend(weeks),
+  });
+}
+
+export function useDailyWellness(
+  weeks = 8,
+): UseQueryResult<DailyWellness[], Error> {
+  return useQuery({
+    queryKey: ["dailyWellness", weeks],
+    queryFn: () => fetchDailyWellness(weeks),
   });
 }
 

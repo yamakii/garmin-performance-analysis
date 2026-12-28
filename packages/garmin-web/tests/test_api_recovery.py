@@ -106,3 +106,24 @@ def test_energy_balance_endpoint_passes_through(energy_balance_db_path):
     # Only the 7 window days are in the window; 09-26 is still open.
     in_window = [d["date"] for d in payload["days"] if d["in_window"]]
     assert in_window == [f"2026-09-{day}" for day in range(19, 26)]
+
+
+@pytest.mark.integration
+def test_daily_wellness_endpoint_returns_sleep_and_readiness(recovery_db_path):
+    client = TestClient(create_app(db_path=recovery_db_path))
+    response = client.get("/api/daily-wellness?weeks=2")
+
+    assert response.status_code == 200
+    days = response.json()
+    assert 15 <= len(days) <= 21
+    assert days[-1]["sleep_seconds"] == 25920
+    assert days[-1]["sleep_score"] == 72
+    assert days[-1]["training_readiness"] == 72
+    assert days[-1]["body_battery_high"] == 78
+    assert days[0]["resting_hr"] is None
+
+
+@pytest.mark.integration
+def test_daily_wellness_endpoint_empty(empty_recovery_db_path):
+    client = TestClient(create_app(db_path=empty_recovery_db_path))
+    assert client.get("/api/daily-wellness").json() == []

@@ -1,0 +1,185 @@
+import {
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type PointerEvent,
+  type ReactNode,
+} from "react";
+
+/** Width drawn until the real one is measured: a phone's column. */
+const FALLBACK_WIDTH = 350;
+
+export interface FigureFrame {
+  width: number;
+  /** The position being read; null while the figure shows its latest state. */
+  picked: number | null;
+}
+
+interface FigureProps {
+  /** What the figure shows, for a screen reader. */
+  label: string;
+  /** A figure whose labels wrap needs more room on a phone. */
+  height: number | ((width: number) => number);
+  /** How many positions can be read (days, runs, weigh-ins). */
+  count: number;
+  /** Centre of a position, in px from the left. */
+  xOf: (index: number, width: number) => number;
+  /** "4月5日 木曜" */
+  nameOf: (index: number) => string;
+  /** All values of a position, read out by a screen reader. */
+  describe: (index: number) => string;
+  /** Shown beside the name of the picked position, above the figure. */
+  detail?: (index: number) => ReactNode;
+  /** Text above the figure while nothing is picked. */
+  hint: ReactNode;
+  children: (frame: FigureFrame) => ReactNode;
+}
+
+/**
+ * An SVG as wide as its column that can be read position by position.
+ *
+ * Pressing or sliding picks the nearest position and the figure shows that
+ * position's values in place of the latest ones, so nothing pops up over the
+ * drawing. The arrow keys do the same.
+ */
+export default function Figure({
+  label,
+  height,
+  count,
+  xOf,
+  nameOf,
+  describe,
+  detail,
+  hint,
+  children,
+}: FigureProps) {
+  const box = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(FALLBACK_WIDTH);
+  const [picked, setPicked] = useState<number | null>(null);
+
+  useEffect(() => {
+    const element = box.current;
+    if (element == null || typeof ResizeObserver === "undefined") {
+      return;
+    }
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry.contentRect.width > 0) {
+        setWidth(entry.contentRect.width);
+      }
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+
+  // A refetch can return fewer positions than the one that was picked.
+  const current = picked != null && picked < count ? picked : null;
+
+  const pickAt = (event: PointerEvent<HTMLDivElement>) => {
+    const x = event.clientX - event.currentTarget.getBoundingClientRect().left;
+    let nearest = 0;
+    for (let i = 1; i < count; i++) {
+      if (Math.abs(xOf(i, width) - x) < Math.abs(xOf(nearest, width) - x)) {
+        nearest = i;
+      }
+    }
+    setPicked(nearest);
+  };
+
+  const at = current ?? count - 1;
+  const moveTo = (index: number) =>
+    setPicked(Math.min(count - 1, Math.max(0, index)));
+  const step = (by: number) => moveTo(at + by);
+
+  const onKeyDown = (event: KeyboardEvent) => {
+    const target = {
+      ArrowLeft: at - 1,
+      ArrowDown: at - 1,
+      ArrowRight: at + 1,
+      ArrowUp: at + 1,
+      Home: 0,
+      End: count - 1,
+    }[event.key];
+    if (event.key === "Escape") {
+      setPicked(null);
+    } else if (target != null) {
+      event.preventDefault();
+      moveTo(target);
+    }
+  };
+
+  const tall = typeof height === "number" ? height : height(width);
+  return (
+    <div>
+      <div
+        className={
+          current == null ? "nx-readout" : "nx-readout nx-readout-picked"
+        }
+      >
+        {current == null ? (
+          <span>{hint}</span>
+        ) : (
+          <>
+            <span>
+              <strong>{nameOf(current)}</strong>
+              {detail != null && <> {detail(current)}</>}
+            </span>
+            <span className="nx-steps">
+              <button
+                type="button"
+                className="nx-button"
+                aria-label="1つ前"
+                onClick={() => step(-1)}
+              >
+                前
+              </button>
+              <button
+                type="button"
+                className="nx-button"
+                aria-label="1つ次"
+                onClick={() => step(1)}
+              >
+                次
+              </button>
+              <button
+                type="button"
+                className="nx-button"
+                onClick={() => setPicked(null)}
+              >
+                最新に戻す
+              </button>
+            </span>
+          </>
+        )}
+      </div>
+      <div
+        ref={box}
+        className="nx-figure"
+        role="slider"
+        tabIndex={0}
+        aria-label={label}
+        aria-valuemin={0}
+        aria-valuemax={Math.max(0, count - 1)}
+        aria-valuenow={at}
+        aria-valuetext={count > 0 ? `${nameOf(at)} ${describe(at)}` : undefined}
+        onPointerDown={pickAt}
+        onPointerMove={(event) => {
+          // A mouse reads by hovering; a finger has to be down.
+          if (event.pointerType === "mouse" || event.buttons > 0) {
+            pickAt(event);
+          }
+        }}
+        onPointerLeave={(event) => {
+          if (event.pointerType === "mouse") {
+            setPicked(null);
+          }
+        }}
+        onKeyDown={onKeyDown}
+      >
+        <svg height={tall} viewBox={`0 0 ${width} ${tall}`} aria-hidden="true">
+          {children({ width, picked: current })}
+        </svg>
+      </div>
+    </div>
+  );
+}
