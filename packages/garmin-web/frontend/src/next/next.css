@@ -158,6 +158,13 @@ html:has(.nx) body {
   letter-spacing: 0;
 }
 
+.nx-statement {
+  padding-top: 10px;
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 1.5;
+}
+
 .nx-out {
   color: var(--nx-out);
 }
@@ -303,6 +310,112 @@ html:has(.nx) body {
   vertical-align: -1px;
 }
 
+.nx-table th small {
+  display: block;
+  color: var(--nx-muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.nx-table td {
+  white-space: nowrap;
+}
+
+.nx-table th + td {
+  padding-left: 12px;
+}
+
+/* A row that opens in place. */
+.nx-fold {
+  border-bottom: 1px solid var(--nx-rule);
+}
+
+.nx-fold[open] {
+  padding-bottom: 12px;
+}
+
+.nx-fold summary {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 8px 0;
+  list-style: none;
+  cursor: pointer;
+}
+
+.nx-fold summary::-webkit-details-marker {
+  display: none;
+}
+
+.nx-fold summary:focus-visible {
+  outline: 2px solid var(--nx-run);
+  outline-offset: 3px;
+}
+
+.nx-fold-title {
+  flex: none;
+  color: var(--nx-run);
+}
+
+.nx-fold-note {
+  overflow: hidden;
+  color: var(--nx-muted);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nx-fold[open] > summary .nx-fold-note {
+  visibility: hidden;
+}
+
+.nx-rules {
+  max-width: 38em;
+  padding: 2px 0 0 22px;
+  list-style: decimal;
+}
+
+.nx-rules li {
+  padding: 5px 0 5px 2px;
+}
+
+.nx-rules li::marker {
+  color: var(--nx-muted);
+  font-size: 14px;
+}
+
+.nx-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  margin-top: 10px;
+  border-top: 1px solid var(--nx-ink);
+  font-size: 12px;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.nx-weekdays li {
+  padding-top: 6px;
+}
+
+.nx-weekdays li > span {
+  display: block;
+}
+
+.nx-weekdays li > span > span {
+  display: inline-block;
+}
+
+.nx-weekdays li > span:first-child {
+  color: var(--nx-muted);
+}
+
+.nx-weekdays .nx-hard {
+  color: var(--nx-run);
+  font-weight: 500;
+}
+
 .nx-list li {
   padding: 8px 0;
   border-bottom: 1px solid var(--nx-rule);
@@ -352,6 +465,7 @@ html:has(.nx) body {
 
 .nx-steps {
   display: flex;
+  flex: none;
   gap: 16px;
 }
 
@@ -508,7 +622,9 @@ html:has(.nx) body {
 .nx-s-rule,
 .nx-s-guide,
 .nx-s-pick,
-.nx-s-cross {
+.nx-s-cross,
+.nx-s-target,
+.nx-s-race {
   fill: none;
   stroke: var(--nx-ink);
   stroke-width: 0.8px;
@@ -537,4 +653,14 @@ html:has(.nx) body {
 .nx-s-cross {
   stroke: var(--nx-muted);
   stroke-width: 1.2px;
+}
+
+.nx-s-target {
+  stroke: var(--nx-run);
+  stroke-width: 1.6px;
+}
+
+.nx-s-race {
+  stroke: var(--nx-run);
+  stroke-width: 3px;
 }

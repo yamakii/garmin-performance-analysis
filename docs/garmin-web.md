@@ -111,6 +111,7 @@ inside `/next` to a page that is not built yet opens the current one
 |-------|----------|-------|
 | `/next/condition` (`/next` leads here) | `/condition` | built (#1895) |
 | `/next/performance` | `/performance` | built (#1899): five rows on one month axis (whole months, or years over the whole record), form per sensor, the rest under さらに詳しく |
+| `/next/goal` | `/goal` | built (#1900) |
 
 ## Pages
 
