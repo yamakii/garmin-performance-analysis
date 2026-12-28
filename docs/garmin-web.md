@@ -105,14 +105,16 @@ inside `/next` to a page that is not built yet opens the current one
   place instead of in a tooltip.
 - Red means out of range on the bad side: a morning reading outside the
   athlete's own range, this morning or for three days in a row
-  (`condition/reading.ts`), a load above its 1.3 limit, and a run whose average
-  heart rate went over the cap it was given.
+  (`condition/reading.ts`), a load above its 1.3 limit, a run whose average
+  heart rate went over the cap it was given, and a long run that faded by more
+  than 5% (`performance/series.ts`).
 - Sentences are made from the numbers and name no cause.
 
 | Route | Replaces | State |
 |-------|----------|-------|
 | `/next` | `/` | built (#1897) |
 | `/next/condition` | `/condition` | built (#1895) |
+| `/next/performance` | `/performance` | built (#1899): five rows on one month axis (whole months, or years over the whole record), form per sensor, the rest under さらに詳しく |
 | `/next/goal` | `/goal` | built (#1900) |
 
 ## Pages

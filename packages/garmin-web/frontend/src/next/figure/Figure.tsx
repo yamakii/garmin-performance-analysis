@@ -90,8 +90,12 @@ export default function Figure({
   };
 
   const at = current ?? latest;
-  const moveTo = (index: number) =>
-    setPicked(Math.min(count - 1, Math.max(0, index)));
+  const moveTo = (index: number) => {
+    // A figure still waiting for its records has nothing to pick.
+    if (count > 0) {
+      setPicked(Math.min(count - 1, Math.max(0, index)));
+    }
+  };
   const step = (by: number) => moveTo(at + by);
 
   const onKeyDown = (event: KeyboardEvent) => {
