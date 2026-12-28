@@ -31,9 +31,9 @@ describe("ruleLabels", () => {
   ];
 
   it("test_labels_keep_off_each_other", () => {
-    // The line drives 140 under its rule, where 120 would touch it.
+    // The line drives 140 under its rule, so 120 stands at the right end.
     const labels = ruleLabels(RULES, 300, [{ x: 0, y: 92 }, { x: 300, y: 92 }]);
-    expect(labels.map(({ y }) => y)).toEqual([113, 141]);
+    expect(labels.map(({ y }) => y)).toEqual([113, 124]);
   });
 
   it("test_label_does_not_go_below_the_floor", () => {

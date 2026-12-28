@@ -90,8 +90,9 @@ export interface RuleLabel {
 
 /**
  * Where the values of the rules stand clear of `line` and of each other: over
- * or under the rule at the left, then the same at the right end. None goes
- * below `floor`, where the next plot begins.
+ * the rule, at the left or the right end. Under it only when both are taken:
+ * between two rules, a value under one reads as the value of the other. None
+ * goes below `floor`, where the next plot begins.
  */
 export function ruleLabels(
   rules: { y: number; label: string }[],
@@ -102,8 +103,8 @@ export function ruleLabels(
   const taken: Spots = [...line];
   return rules.map(({ y, label }) => {
     const room = textWidth(label, 11) + 3;
-    const places = [0, width - room].flatMap((left) =>
-      [y - 4, y + 13].map((baseline) => ({ left, baseline })),
+    const places = [y - 4, y + 13].flatMap((baseline) =>
+      [0, width - room].map((left) => ({ left, baseline })),
     );
     const free = places.find(
       ({ left, baseline }) =>

@@ -7,11 +7,12 @@ import { blockRules, currentBlock, isDated, type Dated } from "./blockInfo";
 
 /**
  * What a step does to the long run. Unknown kinds show as they are saved. A
- * held one is not 維持, the word the plan has for the body weight.
+ * held one has no word: its distance beside it already says so, and 維持 is the
+ * word the plan has for the body weight.
  */
 const STEP_KIND: Record<string, string> = {
   build: "伸ばす",
-  hold: "据え置き",
+  hold: "",
   cutback: "減らす",
   taper: "テーパー",
   race: "レース",
