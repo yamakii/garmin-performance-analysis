@@ -7,7 +7,7 @@ Web layer stays a thin pass-through.
 
 from typing import Any
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Query, Request
 from garmin_mcp.database.connection import get_connection
 
 from garmin_web.queries import recovery as recovery_queries
@@ -28,6 +28,20 @@ def get_recovery_trend_endpoint(request: Request, weeks: int = 8) -> dict[str, A
     """
     with get_connection(_db_path(request)) as conn:
         return recovery_queries.get_recovery_trend(conn, weeks)
+
+
+@router.get("/daily-wellness")
+def get_daily_wellness_endpoint(
+    request: Request, weeks: int = Query(default=8, ge=1, le=52)
+) -> list[dict[str, Any]]:
+    """Resting HR, HRV, sleep and readiness of every day of the last ``weeks``.
+
+    Read-only and without a verdict (#1895). The window starts on the first day
+    of a week and ends on the latest recorded day; a day nobody recorded carries
+    nulls.
+    """
+    with get_connection(_db_path(request)) as conn:
+        return recovery_queries.get_daily_wellness(conn, weeks)
 
 
 @router.get("/recovery-status")
@@ -58,6 +72,13 @@ def get_body_composition_trend_endpoint(
     """
     with get_connection(_db_path(request)) as conn:
         return recovery_queries.get_body_composition_trend(conn, weeks)
+
+
+@router.get("/weight-goal")
+def get_weight_goal_endpoint(request: Request) -> dict[str, Any] | None:
+    """The target weight the athlete set in Garmin; null when there is none (#1908)."""
+    with get_connection(_db_path(request)) as conn:
+        return recovery_queries.get_weight_goal(conn)
 
 
 @router.get("/energy-balance")

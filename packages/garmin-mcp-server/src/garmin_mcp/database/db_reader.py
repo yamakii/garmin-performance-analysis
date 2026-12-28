@@ -319,6 +319,28 @@ class GarminDBReader:
 
     # ========== Body Composition Methods ==========
 
+    def get_weight_goal(self) -> dict[str, Any] | None:
+        """The target weight in force in Garmin at the last sync, or None.
+
+        Returns:
+            ``{"target_weight_kg", "target_date", "weekly_change_kg"}`` with the
+            date as ``YYYY-MM-DD``; None when no goal is set.
+        """
+        rows = self.execute_read_query("""
+            SELECT target_weight_kg, target_date, weekly_change_kg
+            FROM weight_goals
+            ORDER BY last_seen DESC, first_seen DESC
+            LIMIT 1
+            """)
+        if not rows or rows[0][0] is None:
+            return None
+        target, until, pace = rows[0]
+        return {
+            "target_weight_kg": target,
+            "target_date": str(until) if until is not None else None,
+            "weekly_change_kg": pace,
+        }
+
     def get_body_composition_trend(self, weeks: int = 12) -> dict[str, Any]:
         """Body-composition trend over the last ``weeks`` weeks (#501).
 

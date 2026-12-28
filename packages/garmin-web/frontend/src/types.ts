@@ -228,6 +228,17 @@ export interface RecoverySeriesPoint {
   hrv_overnight_ms: number | null;
 }
 
+/** One day of `/api/daily-wellness`; every reading is null on a day without a record. */
+export interface DailyWellness {
+  date: string;
+  resting_hr: number | null;
+  hrv_overnight_ms: number | null;
+  sleep_seconds: number | null;
+  sleep_score: number | null;
+  training_readiness: number | null;
+  body_battery_high: number | null;
+}
+
 export interface RecoveryTrend {
   weeks: number;
   rhr: {
@@ -314,6 +325,13 @@ export interface BodyCompositionTrend {
   series: BodyCompositionSeriesPoint[];
   change: BodyCompositionChange;
   lean_pwr: number | null;
+}
+
+/** The target weight set in Garmin (#1908). */
+export interface WeightGoal {
+  target_weight_kg: number;
+  target_date: string | null;
+  weekly_change_kg: number | null;
 }
 
 // --- Energy balance (Issue #1439, reader #1434) ---

@@ -19,6 +19,8 @@ import {
 } from "./client";
 import {
   fetchBodyCompositionTrend,
+  fetchWeightGoal,
+  fetchDailyWellness,
   fetchEnergyBalance,
   fetchFormAnomalyFlags,
   fetchRecoveryStatus,
@@ -27,7 +29,11 @@ import {
   fetchWellnessBaselineDeviation,
 } from "./recovery";
 import { fetchDurabilityTrend } from "./durability";
-import { fetchTrainingLoad } from "./training_load";
+import {
+  fetchDailyLoad,
+  fetchTrainingLoad,
+  type DailyLoad,
+} from "./training_load";
 import {
   fetchCriticalSpeed,
   fetchEasyPaceTrend,
@@ -61,7 +67,9 @@ import type {
   ActivityDetailResponse,
   ActivitySummary,
   BodyCompositionTrend,
+  WeightGoal,
   DurabilityTrend,
+  DailyWellness,
   EnergyBalance,
   FormAnomalyFlagsResponse,
   GoalResponse,
@@ -411,6 +419,17 @@ export function useTrainingLoad(
   });
 }
 
+/** The load of each of the last `days` days up to `endDate` (#1897). */
+export function useDailyLoad(
+  endDate: string,
+  days: number,
+): UseQueryResult<DailyLoad[], Error> {
+  return useQuery({
+    queryKey: ["dailyLoad", endDate, days],
+    queryFn: () => fetchDailyLoad(endDate, days),
+  });
+}
+
 export function useDurabilityTrend(
   lookbackDays = 180,
 ): UseQueryResult<DurabilityTrend, Error> {
@@ -433,6 +452,15 @@ export function useRecoveryTrend(
   });
 }
 
+export function useDailyWellness(
+  weeks = 8,
+): UseQueryResult<DailyWellness[], Error> {
+  return useQuery({
+    queryKey: ["dailyWellness", weeks],
+    queryFn: () => fetchDailyWellness(weeks),
+  });
+}
+
 export function useRecoveryStatus(): UseQueryResult<RecoveryStatus, Error> {
   return useQuery({
     queryKey: ["recoveryStatus"],
@@ -446,6 +474,14 @@ export function useBodyCompositionTrend(
   return useQuery({
     queryKey: ["bodyCompositionTrend", weeks],
     queryFn: () => fetchBodyCompositionTrend(weeks),
+  });
+}
+
+/** The target weight set in Garmin; null when there is none (#1908). */
+export function useWeightGoal(): UseQueryResult<WeightGoal | null, Error> {
+  return useQuery({
+    queryKey: ["weightGoal"],
+    queryFn: () => fetchWeightGoal(),
   });
 }
 

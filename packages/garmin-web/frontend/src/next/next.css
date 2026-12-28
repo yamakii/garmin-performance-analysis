@@ -1,0 +1,1630 @@
+/*
+ * The "read it from the figure" look (#1894), used under /next only.
+ *
+ * One face (Zen Kaku Gothic New) in three weights, a white ground, ink, one
+ * blue for what was run and for links, and one red that means a reading left
+ * its usual range on the bad side. Every colour and every type size of the new
+ * pages is written in this file: next.css.test.ts fails on one anywhere else.
+ * Everything is scoped under `.nx`, so the current pages are untouched.
+ */
+.nx {
+  --nx-ground: #ffffff;
+  --nx-ink: #1b1c1e;
+  --nx-muted: #676b70;
+  --nx-run: #24508f;
+  --nx-run-soft: #b9c8de;
+  --nx-out: #c5221f;
+  --nx-usual: #e9ecef;
+  --nx-rule: #e1e4e7;
+  --nx-past: #aeb6bf;
+  --nx-dot: #8b939b;
+  /* Five zones, easy to hard: the two easy ones light, as in the month bars. */
+  --nx-zone-a: #dfe7f2;
+  --nx-zone-b: #b9c8de;
+  --nx-zone-c: #7490bf;
+  --nx-zone-d: #24508f;
+  --nx-zone-e: #122a4d;
+
+  min-height: 100vh;
+  background: var(--nx-ground);
+  color: var(--nx-ink);
+  font-family: "Zen Kaku Gothic New", "Hiragino Sans", "Noto Sans JP", sans-serif;
+  font-size: 15px;
+  line-height: 1.75;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "palt";
+}
+
+html:has(.nx),
+html:has(.nx) body {
+  background: #ffffff;
+}
+
+.nx-column {
+  max-width: 800px;
+  margin: 0 auto;
+  padding: 0 20px 56px;
+}
+
+/* --- shell ------------------------------------------------------------- */
+
+.nx-skip {
+  position: absolute;
+  left: 20px;
+  top: -60px;
+  padding: 8px 12px;
+  background: var(--nx-ground);
+  border: 1px solid var(--nx-ink);
+}
+
+.nx-skip:focus {
+  top: 8px;
+}
+
+.nx-nav {
+  display: flex;
+  justify-content: space-between;
+  max-width: 480px;
+  padding-top: 6px;
+  margin: 0 -6px;
+}
+
+.nx-nav a {
+  padding: 10px 6px;
+  color: var(--nx-muted);
+}
+
+.nx-nav a[aria-current="page"] {
+  color: var(--nx-ink);
+  font-weight: 700;
+}
+
+.nx main:focus {
+  outline: none;
+}
+
+.nx-foot {
+  margin-top: 56px;
+  padding-top: 12px;
+  border-top: 1px solid var(--nx-rule);
+  color: var(--nx-muted);
+  font-size: 13px;
+}
+
+/* --- text -------------------------------------------------------------- */
+
+.nx-date {
+  padding-top: 26px;
+  color: var(--nx-muted);
+}
+
+/* The heading with the page's one switch at its right end. */
+.nx-topline {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.nx-periods {
+  display: flex;
+  gap: 4px;
+  margin-right: -8px;
+}
+
+.nx-periods .nx-button {
+  padding: 8px;
+}
+
+.nx-periods .nx-button[aria-pressed="true"] {
+  color: var(--nx-ink);
+  font-weight: 700;
+}
+
+.nx-periods small {
+  margin-left: 3px;
+  color: var(--nx-muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+/* On a line of its own the row starts at the column's edge. */
+.nx-kinds {
+  margin: 4px 0 0 -8px;
+}
+
+.nx h1 {
+  font-size: inherit;
+  font-weight: 400;
+}
+
+.nx-leads {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 30px;
+  padding-top: 8px;
+}
+
+.nx-lead dt {
+  font-weight: 500;
+  line-height: 1.5;
+}
+
+.nx-lead dd {
+  font-size: 54px;
+  font-weight: 500;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+
+.nx-lead small {
+  margin-left: 3px;
+  font-size: 24px;
+  letter-spacing: 0;
+}
+
+.nx-lead .nx-lead-note {
+  color: var(--nx-muted);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.6;
+  letter-spacing: 0;
+}
+
+/* The numbers of one run inside a section. */
+.nx-leads-small {
+  gap: 0 26px;
+  padding-top: 6px;
+}
+
+.nx-leads-small .nx-lead dt {
+  color: var(--nx-muted);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.nx-leads-small .nx-lead dd {
+  font-size: 25px;
+  line-height: 1.3;
+}
+
+.nx-leads-small .nx-lead .nx-lead-note {
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.nx-leads-small .nx-lead small {
+  font-size: 13px;
+}
+
+/* The one thing to do, where it is not a number. */
+.nx-call {
+  padding-top: 10px;
+  font-size: 34px;
+  font-weight: 500;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+}
+
+.nx-command {
+  font-family: inherit;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.nx-statement {
+  padding-top: 10px;
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 1.5;
+  text-wrap: balance;
+}
+
+.nx-out {
+  color: var(--nx-out);
+}
+
+.nx-prose {
+  max-width: 38em;
+  padding-top: 12px;
+}
+
+.nx-caption {
+  max-width: 46em;
+  padding-top: 12px;
+  color: var(--nx-muted);
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.nx-caption:empty {
+  display: none;
+}
+
+.nx-caption + .nx-caption {
+  padding-top: 4px;
+}
+
+.nx-section {
+  padding-top: 34px;
+  scroll-margin-top: 8px;
+}
+
+.nx-section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.nx h2 {
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.nx-section .nx-prose {
+  padding-top: 4px;
+}
+
+.nx a.nx-link,
+.nx-button {
+  color: var(--nx-run);
+  font-size: 14px;
+}
+
+.nx a.nx-link:hover,
+.nx-button:hover {
+  text-decoration: underline;
+}
+
+.nx-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.nx a:focus-visible,
+.nx-button:focus-visible,
+.nx-figure:focus-visible {
+  outline: 2px solid var(--nx-run);
+  outline-offset: 3px;
+}
+
+.nx-table {
+  width: 100%;
+  margin-top: 12px;
+  border-collapse: collapse;
+}
+
+.nx-table th,
+.nx-table td {
+  padding: 6px 0;
+  border-bottom: 1px solid var(--nx-rule);
+  text-align: right;
+  font-weight: 400;
+}
+
+.nx-table th {
+  text-align: left;
+}
+
+.nx-table thead th {
+  color: var(--nx-muted);
+  font-size: 13px;
+}
+
+.nx-table thead th + th {
+  text-align: right;
+}
+
+.nx-table td {
+  color: var(--nx-muted);
+  font-size: 13px;
+}
+
+.nx-table td:last-child {
+  color: var(--nx-ink);
+  font-size: 15px;
+  font-weight: 500;
+}
+
+/* --- the week ---------------------------------------------------------- */
+
+.nx-week {
+  width: 100%;
+  margin-top: 4px;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.nx-week th,
+.nx-week td {
+  padding: 9px 0 0;
+  vertical-align: baseline;
+  text-align: right;
+  font-weight: 400;
+}
+
+.nx-week th:first-child,
+.nx-week th:nth-child(2),
+.nx-week td:nth-child(2) {
+  text-align: left;
+}
+
+.nx-week thead th {
+  padding: 0 0 3px;
+  border-bottom: 1px solid var(--nx-ink);
+  color: var(--nx-muted);
+  font-size: 12px;
+}
+
+.nx-week thead th:first-child {
+  width: 58px;
+}
+
+.nx-week thead th:nth-child(3),
+.nx-week thead th:nth-child(4) {
+  width: 78px;
+}
+
+.nx-week tbody {
+  border-bottom: 1px solid var(--nx-rule);
+}
+
+.nx-week tbody tr:last-child > * {
+  padding-bottom: 9px;
+}
+
+.nx-week tbody td {
+  font-size: 17px;
+  font-weight: 500;
+}
+
+.nx-week td a.nx-link {
+  font-size: 17px;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+  text-decoration-color: var(--nx-run-soft);
+}
+
+.nx-week-today th {
+  font-weight: 700;
+}
+
+.nx-week td.nx-week-ran {
+  color: var(--nx-run);
+}
+
+.nx-week-none {
+  color: var(--nx-muted);
+  font-weight: 400;
+}
+
+.nx-week s {
+  color: var(--nx-muted);
+}
+
+.nx-week .nx-week-more td {
+  padding-top: 2px;
+  text-align: left;
+  color: var(--nx-muted);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.65;
+}
+
+/* The coach's own words, apart from what the records say above them. */
+.nx-week .nx-week-comment {
+  color: var(--nx-ink);
+}
+
+.nx-week td small {
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.nx-week-care {
+  margin-left: 10px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+/* A session's steps: the bar to scale, then a line each. */
+.nx-session {
+  max-width: 560px;
+  padding: 4px 0;
+  color: var(--nx-ink);
+  font-size: 13px;
+}
+
+.nx-session-bar {
+  display: block;
+  width: 100%;
+  height: 10px;
+  margin-bottom: 4px;
+}
+
+.nx-session li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 8px;
+}
+
+.nx-session strong {
+  font-weight: 500;
+}
+
+.nx-session-name {
+  min-width: 3em;
+}
+
+.nx-swatch {
+  width: 9px;
+  height: 9px;
+}
+
+.nx-today > .nx-session {
+  padding: 14px 0 0;
+  font-size: 15px;
+}
+
+.nx-details {
+  margin-top: 4px;
+}
+
+.nx-detail {
+  border-bottom: 1px solid var(--nx-rule);
+}
+
+.nx-detail h3 .nx-button {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 0;
+  font-size: 15px;
+  text-align: left;
+}
+
+.nx-detail h3 span {
+  color: var(--nx-muted);
+  font-size: 13px;
+}
+
+.nx-detail > div {
+  padding-bottom: 20px;
+}
+
+.nx-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  padding-top: 10px;
+  color: var(--nx-muted);
+  font-size: 13px;
+}
+
+.nx-key svg {
+  display: inline-block;
+  margin-right: 5px;
+  vertical-align: -1px;
+}
+
+.nx-table th small {
+  display: block;
+  color: var(--nx-muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.nx-table td {
+  white-space: nowrap;
+}
+
+.nx-table th + td {
+  padding-left: 12px;
+}
+
+/* A row that opens in place. */
+.nx-fold {
+  border-bottom: 1px solid var(--nx-rule);
+}
+
+.nx-fold[open] {
+  padding-bottom: 12px;
+}
+
+.nx-fold summary {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 8px 0;
+  list-style: none;
+  cursor: pointer;
+}
+
+.nx-fold summary::-webkit-details-marker {
+  display: none;
+}
+
+.nx-fold summary:focus-visible {
+  outline: 2px solid var(--nx-run);
+  outline-offset: 3px;
+}
+
+.nx-fold-title {
+  flex: none;
+  color: var(--nx-run);
+}
+
+.nx-fold-note {
+  overflow: hidden;
+  color: var(--nx-muted);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nx-fold[open] > summary .nx-fold-note {
+  visibility: hidden;
+}
+
+.nx-rules {
+  max-width: 38em;
+  padding: 2px 0 0 22px;
+  list-style: decimal;
+}
+
+.nx-rules li {
+  padding: 5px 0 5px 2px;
+}
+
+.nx-rules li::marker {
+  color: var(--nx-muted);
+  font-size: 14px;
+}
+
+.nx-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  column-gap: 5px;
+  margin-top: 10px;
+  border-top: 1px solid var(--nx-ink);
+  font-size: 12px;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.nx-weekdays li {
+  padding-top: 6px;
+}
+
+.nx-weekdays li > span {
+  display: block;
+}
+
+.nx-weekdays li > span > span {
+  display: inline-block;
+}
+
+.nx-weekdays li > span:first-child {
+  color: var(--nx-muted);
+}
+
+.nx-weekdays .nx-hard {
+  color: var(--nx-run);
+  font-weight: 500;
+}
+
+.nx-list li {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--nx-rule);
+}
+
+/* --- run list ----------------------------------------------------------- */
+
+.nx-search {
+  display: block;
+  width: 100%;
+  margin: 2px 0 14px;
+  padding: 6px 0;
+  border: 0;
+  border-bottom: 1px solid var(--nx-past);
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 16px;
+}
+
+.nx-search::placeholder {
+  color: var(--nx-muted);
+  opacity: 1;
+}
+
+.nx-search:focus {
+  outline: none;
+  border-bottom-color: var(--nx-run);
+  box-shadow: 0 1px 0 var(--nx-run);
+}
+
+.nx-month {
+  padding-top: 28px;
+}
+
+/* Months that open in place stand close, as one table. */
+.nx-month-fold {
+  border-bottom: 1px solid var(--nx-rule);
+}
+
+.nx-month-fold[open] {
+  padding-bottom: 20px;
+  border-bottom: 0;
+}
+
+.nx-month-fold summary {
+  padding: 9px 0;
+  list-style: none;
+  cursor: pointer;
+}
+
+.nx-month-fold summary::-webkit-details-marker {
+  display: none;
+}
+
+.nx-month-fold summary:focus-visible {
+  outline: 2px solid var(--nx-run);
+  outline-offset: 3px;
+}
+
+.nx-month-fold h3 {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.nx-month-fold:not([open]) :is(h2, h3) {
+  color: var(--nx-run);
+  font-size: 15px;
+  font-weight: 400;
+}
+
+.nx-month-head {
+  display: grid;
+  grid-template-columns: 1fr auto 76px;
+  gap: 0 8px;
+  align-items: baseline;
+}
+
+.nx-month-head span {
+  color: var(--nx-muted);
+  font-size: 13px;
+}
+
+.nx-month-head strong {
+  font-size: 17px;
+  font-weight: 500;
+  text-align: right;
+}
+
+.nx-month-head small {
+  margin-left: 2px;
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.nx-run-head,
+.nx-run-row {
+  display: grid;
+  grid-template-columns: 48px 1fr 44px 34px 46px;
+  gap: 0 8px;
+  align-items: baseline;
+}
+
+.nx-run-head {
+  padding-bottom: 3px;
+  border-bottom: 1px solid var(--nx-ink);
+  color: var(--nx-muted);
+  font-size: 12px;
+}
+
+/* Dates outside a month carry it: "12/28 月". */
+.nx-run-dated .nx-run-head,
+.nx-run-dated .nx-run-row {
+  grid-template-columns: 60px 1fr 44px 34px 46px;
+}
+
+.nx-run-head span,
+.nx-run-row > span:nth-child(n + 3) {
+  text-align: right;
+}
+
+/* On a phone the name and what stands under it are cells of the row. */
+.nx-run-what {
+  display: contents;
+}
+
+.nx-run-row > span:nth-child(1) {
+  grid-area: 1 / 1;
+}
+
+.nx-run-row > span:nth-child(3) {
+  grid-area: 1 / 3;
+}
+
+.nx-run-row > span:nth-child(4) {
+  grid-area: 1 / 4;
+}
+
+.nx-run-row > span:nth-child(5) {
+  grid-area: 1 / 5;
+}
+
+.nx-run-name,
+.nx-run-row small {
+  grid-column: 2;
+}
+
+/* A race has a long name: it takes the first line, the numbers the second. */
+.nx-run-long > span:nth-child(n + 3) {
+  grid-row-start: 2;
+}
+
+.nx-run-long .nx-run-name {
+  grid-column: 2 / -1;
+}
+
+/* A list link is an entry here, not a word in a sentence: it keeps the ink. */
+.nx a.nx-run-row {
+  padding: 9px 0;
+  color: inherit;
+  border-bottom: 1px solid var(--nx-rule);
+}
+
+/* Weeks are told apart by the line under their first run. */
+.nx .nx-run-week a.nx-run-row {
+  border-bottom-color: var(--nx-past);
+}
+
+@media (hover: hover) {
+  .nx-run-row:hover .nx-run-name {
+    text-decoration: underline;
+  }
+}
+
+.nx-run-row > span:first-child {
+  white-space: nowrap;
+}
+
+.nx-run-name {
+  font-size: 17px;
+  line-height: 1.5;
+}
+
+.nx-run-hard {
+  color: var(--nx-run);
+  font-weight: 500;
+}
+
+.nx-run-race {
+  font-weight: 700;
+}
+
+.nx-run-row small {
+  display: block;
+  color: var(--nx-muted);
+  font-size: 13px;
+  line-height: 1.65;
+}
+
+.nx-run-row small strong {
+  display: block;
+  color: var(--nx-ink);
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.nx-run-row .nx-run-km {
+  font-size: 17px;
+  font-weight: 500;
+}
+
+@media (min-width: 640px) {
+  .nx-run-head,
+  .nx-run-row {
+    grid-template-columns: 64px 1fr 60px 48px 64px;
+  }
+
+  .nx-run-dated .nx-run-head,
+  .nx-run-dated .nx-run-row {
+    grid-template-columns: 76px 1fr 60px 48px 64px;
+  }
+
+  .nx-run-what {
+    display: block;
+    grid-area: 1 / 2;
+  }
+
+  .nx-run-long > span:nth-child(n + 3) {
+    grid-row-start: 1;
+  }
+
+  .nx-run-row small strong {
+    display: inline;
+    margin-right: 14px;
+  }
+
+  .nx-run-row small {
+    display: inline;
+    margin-left: 14px;
+  }
+}
+
+.nx-wait {
+  padding-top: 12px;
+  color: var(--nx-muted);
+}
+
+/* --- figures ----------------------------------------------------------- */
+
+.nx-figure {
+  margin-top: 10px;
+  touch-action: pan-y;
+  cursor: crosshair;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.nx-figure svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+
+.nx-scale {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  overflow: visible;
+}
+
+.nx-readout {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 20px;
+  color: var(--nx-muted);
+  font-size: 13px;
+}
+
+.nx-readout .nx-button {
+  font-size: 13px;
+}
+
+/* The name of the picked day stays in view while its values are read. */
+.nx-readout-picked {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--nx-ground);
+}
+
+/* Two lines at all times on a phone: a day's text must not push the figure. */
+@media (max-width: 599px) {
+  /* Four letters of a day fit its column with the gap beside them. */
+  .nx-weekdays {
+    font-size: 11px;
+  }
+
+  .nx-home-figure .nx-readout {
+    min-height: 66px;
+    align-items: flex-end;
+  }
+}
+
+/* The day's text gets the whole width, the buttons the line under it. */
+@media (max-width: 599px) {
+  .nx-plan-figure .nx-readout {
+    min-height: 88px;
+    flex-wrap: wrap;
+    align-content: flex-end;
+    justify-content: flex-end;
+    gap: 0 12px;
+  }
+
+  .nx-plan-figure .nx-readout > :first-child {
+    flex: 1 1 100%;
+  }
+}
+
+.nx-phrase {
+  display: inline-block;
+}
+
+.nx-steps {
+  display: flex;
+  flex: none;
+  white-space: nowrap;
+  gap: 16px;
+}
+
+.nx-readout .nx-readout-value {
+  margin-left: 6px;
+  font-size: 17px;
+  line-height: 1;
+}
+
+.nx-readout strong {
+  color: var(--nx-ink);
+  font-weight: 500;
+}
+
+/* Text inside a figure: title, value, label, and the smallest one for ticks. */
+.nx svg text {
+  font-family: inherit;
+}
+
+.nx-t-title {
+  fill: var(--nx-ink);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.nx-t-value {
+  fill: var(--nx-ink);
+  font-size: 17px;
+  font-weight: 500;
+}
+
+.nx-t-lead {
+  fill: var(--nx-ink);
+  font-size: 25px;
+  font-weight: 500;
+}
+
+.nx-t-unit {
+  font-size: 13px;
+}
+
+.nx-t-label {
+  fill: var(--nx-muted);
+  font-size: 12px;
+}
+
+.nx-t-number {
+  fill: var(--nx-ink);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.nx-t-tick {
+  fill: var(--nx-muted);
+  font-size: 11px;
+}
+
+.nx-t-today {
+  fill: var(--nx-ink);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.nx-t-run {
+  fill: var(--nx-run);
+}
+
+.nx-t-out {
+  fill: var(--nx-out);
+}
+
+/* Keeps a label readable where it crosses a line. */
+.nx-halo {
+  paint-order: stroke;
+  stroke: var(--nx-ground);
+  stroke-width: 5px;
+  stroke-linejoin: round;
+}
+
+.nx-f-ink {
+  fill: var(--nx-ink);
+}
+
+.nx-f-run {
+  fill: var(--nx-run);
+}
+
+.nx-f-run-soft {
+  fill: var(--nx-run-soft);
+}
+
+.nx-f-out {
+  fill: var(--nx-out);
+}
+
+.nx-f-usual {
+  fill: var(--nx-usual);
+}
+
+.nx-f-past {
+  fill: var(--nx-past);
+}
+
+.nx-f-dot {
+  fill: var(--nx-dot);
+}
+
+.nx-bar-main {
+  fill: var(--nx-run);
+  stroke: var(--nx-run);
+  stroke-width: 1.3px;
+  vector-effect: non-scaling-stroke;
+}
+
+/* Still to be run: outlined, where what was run is filled. */
+.nx-bar-ahead {
+  fill: var(--nx-ground);
+  stroke: var(--nx-run);
+  stroke-width: 1.3px;
+  vector-effect: non-scaling-stroke;
+}
+
+/* Run, but not as asked. */
+.nx-bar-changed {
+  fill: var(--nx-run-soft);
+  stroke: var(--nx-run);
+  stroke-width: 1.3px;
+}
+
+/* Asked for and not run. */
+.nx-bar-missed {
+  fill: var(--nx-ground);
+  stroke: var(--nx-muted);
+  stroke-width: 1px;
+  stroke-dasharray: 2 2;
+}
+
+/* A race still to be run. */
+.nx-bar-race {
+  fill: var(--nx-ground);
+  stroke: var(--nx-ink);
+  stroke-width: 1.3px;
+}
+
+.nx-t-inside {
+  fill: var(--nx-ground);
+}
+
+.nx-s-planned {
+  fill: none;
+  stroke: var(--nx-ink);
+  stroke-width: 2px;
+}
+
+.nx-s-target {
+  stroke: var(--nx-run);
+  stroke-width: 2px;
+}
+
+.nx-f-zone-a {
+  fill: var(--nx-zone-a);
+}
+
+.nx-f-zone-b {
+  fill: var(--nx-zone-b);
+}
+
+.nx-f-zone-c {
+  fill: var(--nx-zone-c);
+}
+
+.nx-f-zone-d {
+  fill: var(--nx-zone-d);
+}
+
+.nx-f-zone-e {
+  fill: var(--nx-zone-e);
+}
+
+/* What was run, as a line; the watch's own estimate stands behind it. */
+.nx-s-run,
+.nx-s-past {
+  fill: none;
+  stroke: var(--nx-run);
+  stroke-width: 2.2px;
+  stroke-linejoin: round;
+}
+
+.nx-s-past {
+  stroke: var(--nx-dot);
+  stroke-width: 1.3px;
+}
+
+.nx-s-limit,
+.nx-s-zero {
+  fill: none;
+  stroke: var(--nx-ink);
+  stroke-width: 0.9px;
+  stroke-dasharray: 2 3;
+}
+
+.nx-s-zero {
+  stroke: var(--nx-dot);
+  stroke-dasharray: none;
+}
+
+/* A reading that is only a reference: drawn, but empty. */
+.nx-s-ring {
+  fill: var(--nx-ground);
+  stroke: var(--nx-muted);
+  stroke-width: 1.2px;
+}
+
+.nx-s-base,
+.nx-s-line,
+.nx-s-rule,
+.nx-s-guide,
+.nx-s-pick,
+.nx-s-cross,
+.nx-s-target,
+.nx-s-race {
+  fill: none;
+  stroke: var(--nx-ink);
+  stroke-width: 0.8px;
+}
+
+.nx-s-line {
+  stroke-width: 1.5px;
+  stroke-linejoin: round;
+}
+
+.nx-s-rule {
+  stroke: var(--nx-rule);
+  stroke-width: 1px;
+}
+
+.nx-s-goal {
+  fill: none;
+  stroke: var(--nx-run);
+  stroke-width: 1.5px;
+}
+
+.nx-t-goal {
+  fill: var(--nx-run);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.nx-s-guide {
+  stroke-width: 0.6px;
+  stroke-dasharray: 1 3;
+}
+
+.nx-s-pick {
+  stroke: var(--nx-run);
+  stroke-width: 1px;
+}
+
+.nx-s-cross {
+  stroke: var(--nx-muted);
+  stroke-width: 1.2px;
+}
+
+.nx-s-target {
+  stroke: var(--nx-run);
+  stroke-width: 1.6px;
+}
+
+.nx-s-race {
+  stroke: var(--nx-run);
+  stroke-width: 3px;
+}
+
+/* --- run --------------------------------------------------------------- */
+
+.nx .nx-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 14px;
+  padding-top: 2px;
+  font-size: 26px;
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+.nx-title-number {
+  font-size: 54px;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+
+.nx-title-number small {
+  margin-left: 4px;
+  font-size: 26px;
+  letter-spacing: 0;
+}
+
+.nx-strong {
+  font-weight: 700;
+}
+
+.nx-muted {
+  color: var(--nx-muted);
+  font-size: 13px;
+}
+
+.nx-mark {
+  margin-left: 8px;
+  color: var(--nx-muted);
+  font-size: 15px;
+  letter-spacing: 0;
+}
+
+/* Every lap is one row of the same height, so that the pace line, one drawing
+   down the whole table, meets each row where it belongs. */
+.nx-laps {
+  width: 100%;
+  margin-top: 10px;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 14px;
+}
+
+.nx-laps th {
+  padding: 0 0 4px 7px;
+  border-bottom: 1px solid var(--nx-ink);
+  color: var(--nx-muted);
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 1.4;
+  text-align: right;
+  vertical-align: bottom;
+  white-space: nowrap;
+}
+
+.nx-laps td {
+  height: 22px;
+  padding: 0 0 0 7px;
+  border-bottom: 1px solid transparent;
+  line-height: 21px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.nx-laps .nx-laps-rule td {
+  border-bottom-color: var(--nx-rule);
+}
+
+.nx-laps tr:last-child td,
+.nx-laps td.nx-laps-line {
+  border-bottom-color: var(--nx-ink);
+}
+
+.nx-laps tr > :first-child {
+  padding-left: 0;
+}
+
+.nx-laps .nx-laps-name {
+  color: var(--nx-muted);
+}
+
+.nx-laps .nx-laps-pace {
+  font-weight: 500;
+}
+
+.nx-laps td.nx-laps-line {
+  width: 24%;
+  padding: 0 0 0 12px;
+  vertical-align: top;
+}
+
+.nx-laps-line svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+
+.nx-laps .nx-laps-soft {
+  color: var(--nx-muted);
+}
+
+.nx-laps td.nx-laps-over {
+  color: var(--nx-out);
+  font-weight: 500;
+}
+
+.nx-select {
+  field-sizing: content;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--nx-run);
+  font: inherit;
+  text-align: right;
+  cursor: pointer;
+}
+
+.nx-select:focus-visible {
+  outline: 2px solid var(--nx-run);
+  outline-offset: 3px;
+}
+
+.nx-sets {
+  width: 100%;
+  margin-top: 10px;
+  border-collapse: collapse;
+}
+
+.nx-sets th,
+.nx-sets td {
+  padding: 5px 0;
+  border-bottom: 1px solid var(--nx-rule);
+  font-weight: 400;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.nx-sets thead th {
+  border-bottom-color: var(--nx-ink);
+  color: var(--nx-muted);
+  font-size: 11px;
+}
+
+.nx-sets tr > :first-child {
+  text-align: left;
+}
+
+.nx-sets .nx-sets-between {
+  color: var(--nx-muted);
+  font-size: 13px;
+}
+
+.nx-sets .nx-sets-rep {
+  font-weight: 500;
+}
+
+.nx-sets .nx-sets-pace {
+  color: var(--nx-run);
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.nx-scenes {
+  display: grid;
+  grid-template-columns: minmax(64px, max-content) minmax(0, 38em);
+  gap: 9px 14px;
+  padding-top: 6px;
+}
+
+.nx-scenes dt {
+  color: var(--nx-muted);
+}
+
+.nx-usual {
+  padding-top: 8px;
+}
+
+.nx-usual li {
+  display: grid;
+  grid-template-columns: 7em 110px minmax(0, 1fr) 62px;
+  align-items: center;
+  max-width: 560px;
+  min-height: 36px;
+  gap: 0 4px;
+}
+
+@media (max-width: 359px) {
+  .nx-usual li {
+    grid-template-columns: 7em 110px minmax(0, 1fr);
+  }
+
+  .nx-usual small {
+    grid-column: 1 / -1;
+  }
+}
+
+.nx-usual svg {
+  display: block;
+}
+
+.nx-usual b,
+.nx-usual small {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.nx-usual b {
+  font-size: 16px;
+  font-weight: 500;
+}
+
+.nx-usual small {
+  color: var(--nx-muted);
+  font-size: 11px;
+}
+
+.nx-usual .nx-usual-note {
+  grid-column: 1 / -1;
+  padding-bottom: 8px;
+}
+
+.nx-fold h3 {
+  padding-top: 16px;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.nx-map {
+  margin-top: 12px;
+}
+
+.nx-s-lap,
+.nx-s-before,
+.nx-s-over,
+.nx-s-goal,
+.nx-s-mean {
+  fill: none;
+  stroke: var(--nx-run);
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
+}
+
+.nx-s-before {
+  stroke: var(--nx-past);
+  stroke-width: 1.3px;
+}
+
+.nx-s-over {
+  stroke: var(--nx-out);
+  stroke-width: 2.2px;
+}
+
+.nx-s-goal {
+  stroke: var(--nx-ink);
+  stroke-width: 1.2px;
+}
+
+.nx-s-mean {
+  stroke: var(--nx-past);
+  stroke-width: 1px;
+}
+
+.nx-s-rep {
+  fill: none;
+  stroke: var(--nx-run);
+  stroke-width: 4px;
+}
+
+.nx-versions {
+  display: block;
+  padding-top: 8px;
+}
+
+.nx-scene {
+  display: contents;
+}
+
+.nx-earlier {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 12px;
+}
+
+.nx-earlier-time {
+  font-size: 17px;
+  font-weight: 500;
+}
+
+.nx-earlier > .nx-muted {
+  grid-column: 1 / -1;
+}
+
+.nx-whole {
+  display: inline-block;
+}
+
+.nx-scenes .nx-whole {
+  display: block;
+}
+
+.nx-plan th {
+  white-space: nowrap;
+}
+
+.nx-plan td {
+  white-space: normal;
+  padding-left: 12px;
+}
+
+.nx-plan td:not(:last-child) {
+  width: 30%;
+}
+
+.nx-old {
+  max-width: 38em;
+  padding-top: 8px;
+}
+
+.nx .nx-old-text {
+  color: inherit;
+  font-size: inherit;
+  line-height: inherit;
+}
+
+/* Planned and not run: the outline of a bar that never was. */
+.nx-bar-dropped {
+  fill: none;
+  stroke: var(--nx-dot);
+  stroke-width: 1.2px;
+  stroke-dasharray: 3 3;
+}
+
+/* A value and its label break onto the next line together. */
+.nx-readout-part {
+  display: inline-block;
+  margin-right: 8px;
+}
+
+/* --- weekly review ------------------------------------------------------ */
+
+/* One reviewed week: the whole row opens it, so it keeps the ink. */
+.nx a.nx-review-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  gap: 0 12px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--nx-rule);
+  color: inherit;
+}
+
+.nx-review-row > :nth-child(n + 3) {
+  grid-column: 1 / -1;
+}
+
+.nx-review-dates,
+.nx-review-km {
+  font-size: 17px;
+  font-weight: 500;
+}
+
+.nx-review-km {
+  color: var(--nx-run);
+}
+
+.nx-review-km small {
+  margin-left: 2px;
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.nx-review-dates small {
+  margin-left: 8px;
+  color: var(--nx-muted);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.nx-review-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 14px;
+}
+
+.nx-review-bar {
+  display: block;
+  width: 100%;
+  height: 8px;
+  margin: 5px 0 4px;
+}
+
+@media (hover: hover) {
+  .nx-review-row:hover .nx-review-dates {
+    text-decoration: underline;
+  }
+}

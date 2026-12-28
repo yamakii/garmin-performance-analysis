@@ -86,6 +86,42 @@ server, `frontend/src/utils/emoji.ts` in the browser. Three layers keep it out:
   emoji in a non-test source file (comments included), and component tests
   assert rendered output with `expectNoPictographs` from `src/test/utils.tsx`.
 
+### The next look (`/next`)
+
+A new look, "read it from the figure", is being built page by page under
+`/next` (Epic #1894) and replaces Morning Brief in one switch once every page is
+there. Until then the current pages neither change nor link to it, and a link
+inside `/next` to a page that is not built yet opens the current one
+(`frontend/src/next/links.ts`).
+
+- One face (Zen Kaku Gothic New), loaded only under `/next`. Every colour, type
+  size and class lives in `frontend/src/next/next.css`, scoped under `.nx`;
+  `next.css.test.ts` fails on a colour or an inline style anywhere else.
+- `week/WeekTable.tsx` draws days of the plan with what was run (home, plan and
+  weekly review share it); `week/sessions.ts` puts a day into words.
+- `parts.tsx` holds the text parts (heading, large numbers, sections, loading
+  and failure), `figure/` the SVG figures. `Figure` measures its column and lets
+  a press, a slide or the arrow keys read one position; the values change in
+  place instead of in a tooltip. Positions laid out in rows, like a month's
+  days, pass `rows`.
+- Red means out of range on the bad side: a morning reading outside the
+  athlete's own range, this morning or for three days in a row
+  (`condition/reading.ts`), a load above its 1.3 limit, a run whose average
+  heart rate went over the cap it was given, and a long run that faded by more
+  than 5% (`performance/series.ts`).
+- Sentences are made from the numbers and name no cause.
+
+| Route | Replaces | State |
+|-------|----------|-------|
+| `/next` | `/` | built (#1897) |
+| `/next/condition` | `/condition` | built (#1895) |
+| `/next/activities/:id` | `/activities/:id` | built (#1898) |
+| `/next/performance` | `/performance` | built (#1899): five rows on one month axis (whole months, or years over the whole record), form per sensor, the rest under さらに詳しく |
+| `/next/goal` | `/goal` | built (#1900) |
+| `/next/activities` | `/activities` | built (#1901) |
+| `/next/plan` | `/plan` | built (#1902): days to the race, long runs planned and run on one week axis up to the race, this week's table, the month as bars (`?month=`) with a link to each week's review, every training block |
+| `/next/weekly-reviews[/:weekStart]` | `/weekly-reviews[/:weekStart]` | built (#1903): distance and heart rate of the seven days over the week table with the coach's comments; an earlier version shows its own plan beside the runs |
+
 ## Pages
 
 The SPA follows one information-architecture rule: **one page answers one
@@ -121,7 +157,9 @@ Cross-cutting behaviour worth knowing before editing a page:
   their card.
 - **Filters live in the URL.** `/activities` keeps its range preset, kind and
   search text in `?range=` / `?kind=` / `?q=`, so a filtered view survives reload, back
-  navigation and bookmarking (#893).
+  navigation and bookmarking (#893). Garmin writes one place as 「戸田市」 or
+  "Toda City", so the text search looks for a place in both spellings; the
+  cities and wards it knows are in `utils/placeNames.ts` (#1922).
 - **Failures are per card, not per page.** Each card owns its query behind a
   `QueryBoundary`, which shows a skeleton while pending and a retryable in-card
   alert on error, so one broken endpoint no longer blanks a whole page.
@@ -158,6 +196,7 @@ parameters are documented in each handler's docstring.
 | `/api/activities/{activity_id}/time-series` | Return downsampled time series for the requested metrics. |
 | `/api/activities/{activity_id}/track` | Return the GPS track for an activity. |
 | `/api/body-composition-trend` | Body-composition trend over the trailing ``weeks`` weeks (#501). |
+| `/api/daily-wellness` | Resting HR, HRV, sleep and readiness of every day of the last ``weeks``. |
 | `/api/durability-trend` | Return the long-run decoupling trend over a date window. |
 | `/api/energy-balance` | Logged energy balance (intake - expenditure) over a window (#1439). |
 | `/api/form-anomaly-flags` | "今週の注意点": form-anomaly flags across the trailing ``weeks`` runs (#636). |
@@ -169,6 +208,7 @@ parameters are documented in each handler's docstring.
 | `/api/recovery-status` | Morning go/no-go recovery status for ``date`` (#500). |
 | `/api/recovery-trend` | RHR / HRV recovery trend over the trailing ``weeks`` weeks (#499). |
 | `/api/training-load` | Return the current ACWR snapshot plus the weekly load/ACWR trend. |
+| `/api/training-load/daily` | Return the ACWR each of the last ``days`` days was left with. |
 | `/api/trends/critical-speed` | Quarterly threshold-anchored Critical Speed fit (CS pace + R^2). |
 | `/api/trends/easy-pace` | Pace of every easy run, scaled to a heart rate of 140 bpm. |
 | `/api/trends/form` | Form deviation trend, with the sensor behind each run. |
@@ -186,6 +226,7 @@ parameters are documented in each handler's docstring.
 | `/api/weekly-reviews/{week_start_date}` | Return a single weekly review by its week-start date. |
 | `/api/weekly-reviews/{week_start_date}/versions` | Return all saved versions for a single week (newest first). |
 | `/api/weight-economy-coupling` | Weight <-> easy-run economy (EF) coupling over the trailing ``weeks`` (#554). |
+| `/api/weight-goal` | The target weight the athlete set in Garmin; null when there is none (#1908). |
 | `/api/wellness-baseline-deviation` | Personal-baseline deviation for HRV / readiness / RHR on ``date`` (#555). |
 <!-- END GENERATED: web-api-table -->
 

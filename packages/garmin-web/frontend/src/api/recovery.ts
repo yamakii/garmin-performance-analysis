@@ -1,10 +1,12 @@
 import type {
   BodyCompositionTrend,
+  DailyWellness,
   EnergyBalance,
   FormAnomalyFlagsResponse,
   RecoveryStatus,
   RecoveryTrend,
   WeightEconomyCoupling,
+  WeightGoal,
   WellnessBaselineDeviation,
 } from "../types";
 
@@ -21,6 +23,11 @@ export function fetchRecoveryTrend(weeks = 8): Promise<RecoveryTrend> {
   return fetchJson(`/api/recovery-trend?weeks=${weeks}`);
 }
 
+/** Every day of the last N full weeks plus the week in progress (#1895). */
+export function fetchDailyWellness(weeks = 8): Promise<DailyWellness[]> {
+  return fetchJson(`/api/daily-wellness?weeks=${weeks}`);
+}
+
 /** Latest-day go/no-go recovery status (#500). */
 export function fetchRecoveryStatus(): Promise<RecoveryStatus> {
   return fetchJson("/api/recovery-status");
@@ -31,6 +38,11 @@ export function fetchBodyCompositionTrend(
   weeks = 12,
 ): Promise<BodyCompositionTrend> {
   return fetchJson(`/api/body-composition-trend?weeks=${weeks}`);
+}
+
+/** The target weight set in Garmin; null when there is none (#1908). */
+export function fetchWeightGoal(): Promise<WeightGoal | null> {
+  return fetchJson("/api/weight-goal");
 }
 
 /** Logged energy balance over the window ending yesterday (#1439). */

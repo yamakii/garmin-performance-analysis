@@ -5,10 +5,14 @@ recovery-status and body-composition decomposition logic all live in the reader,
 so the Web layer never re-implements RHR/HRV/body-composition computation.
 """
 
+from datetime import date, timedelta
 from typing import Any, cast
 
 import duckdb
 from garmin_mcp.database.db_reader import GarminDBReader
+from garmin_mcp.utils.week import week_start
+
+from garmin_web.queries.settings import get_week_start_day
 
 
 def get_recovery_trend(
@@ -19,6 +23,60 @@ def get_recovery_trend(
         "dict[str, Any]",
         GarminDBReader.from_connection(conn).get_recovery_trend(weeks),
     )
+
+
+def get_weight_goal(conn: duckdb.DuckDBPyConnection) -> dict[str, Any] | None:
+    """The target weight set in Garmin, or None when there is none (#1908)."""
+    return cast(
+        "dict[str, Any] | None",
+        GarminDBReader.from_connection(conn).get_weight_goal(),
+    )
+
+
+# What a morning is read by, as columns of ``daily_wellness``.
+_DAILY_WELLNESS_FIELDS = (
+    "resting_hr",
+    "hrv_overnight_ms",
+    "sleep_seconds",
+    "sleep_score",
+    "training_readiness",
+    "body_battery_high",
+)
+
+
+def get_daily_wellness(
+    conn: duckdb.DuckDBPyConnection, weeks: int = 8
+) -> list[dict[str, Any]]:
+    """Every day of the last ``weeks`` full weeks plus the week in progress.
+
+    The window ends on the latest recorded day and starts on the athlete's own
+    week-start day, so it lines up with the weekly distance. A day without a record is a row of
+    nulls: the reader of a chart has to see the gap (#1895).
+    """
+    latest: date | None = conn.execute(
+        "SELECT CAST(MAX(date) AS DATE) FROM daily_wellness"
+    ).fetchall()[0][0]
+    if latest is None:
+        return []
+    this_week = week_start(latest, get_week_start_day(conn))
+    start = this_week - timedelta(days=7 * weeks)
+    rows = conn.execute(
+        f"SELECT CAST(date AS DATE), {', '.join(_DAILY_WELLNESS_FIELDS)} "
+        "FROM daily_wellness WHERE date BETWEEN ? AND ?",
+        [start, latest],
+    ).fetchall()
+    recorded = {row[0]: row[1:] for row in rows}
+    blank = (None,) * len(_DAILY_WELLNESS_FIELDS)
+    days = [start + timedelta(days=i) for i in range((latest - start).days + 1)]
+    return [
+        {
+            "date": day.isoformat(),
+            **dict(
+                zip(_DAILY_WELLNESS_FIELDS, recorded.get(day, blank), strict=True)
+            ),
+        }
+        for day in days
+    ]
 
 
 def get_recovery_status(

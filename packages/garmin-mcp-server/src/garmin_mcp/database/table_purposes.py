@@ -109,5 +109,9 @@ TABLE_PURPOSES: dict[str, str] = {
         "Per prescribed session: date, session_type, target km/minutes, HR "
         "band/ceiling, pace band, status, the activity that fulfilled it."
     ),
+    "weight_goals": (
+        "The target weight set in Garmin (kg, target date, weekly change), one "
+        "row per goal; the row with the latest last_seen is in force."
+    ),
     "weekly_reviews": "Stored weekly reviews per week (review_data JSON).",
 }

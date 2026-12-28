@@ -1,9 +1,9 @@
 # DuckDB Schema Mapping Specification
 
-**Version**: 2.20
-**Last Updated**: 2026-12-22
+**Version**: 2.21
+**Last Updated**: 2026-12-28
 **Database**: `garmin_performance.duckdb`
-**Total Tables**: 35 domain tables (+ `schema_version` migration bookkeeping)
+**Total Tables**: 36 domain tables (+ `schema_version` migration bookkeeping)
 
 This document provides comprehensive schema documentation for all DuckDB tables in the Garmin performance analysis system. Every column name, type, and primary key below is verified against the live schema (`PRAGMA table_info`). Where prose describes derived/calculated logic, that logic lives in the inserters / form-baseline modules and is documented here because it is not otherwise discoverable from the column definitions.
 
@@ -23,6 +23,9 @@ This document provides comprehensive schema documentation for all DuckDB tables 
 > **Schema bookkeeping**: a 33rd table, `schema_version` (`version INTEGER PK`, `name`, `applied_at`), tracks applied migrations and is **not** a domain table. The migration runner (`database/migrations/registry.py`) applies numbered migrations after `_ensure_tables()` and records them there.
 
 ## Change History
+
+### Version 2.21 (2026-12-28)
+- **`weight_goals` table added** (migration `add_weight_goals_table`, version 43). The target weight the athlete set in Garmin, read once in the weight part of each sync (issue #1908).
 
 ### Version 2.20 (2026-12-22)
 - **`food_log_garmin_links` table added** (migration `add_food_log_garmin_links`, version 41; also created in `_ensure_tables()`). Which food-log items were sent to the Garmin nutrition log, so edits and deletes can follow (issue #1825, Epic #1824).
@@ -137,6 +140,7 @@ This document provides comprehensive schema documentation for all DuckDB tables 
 | 35 | [food_log_items](#35-food_log_items) | Athlete | `item_id` | per food eaten (+ edits) |
 | 36 | [my_foods](#36-my_foods) | Athlete | `my_food_id` | per registered food |
 | 37 | [food_log_garmin_links](#37-food_log_garmin_links) | Athlete | `item_id` | per food sent to Garmin |
+| 38 | [weight_goals](#38-weight_goals) | Athlete | `first_seen` | per target weight set in Garmin |
 
 ---
 
@@ -1333,6 +1337,28 @@ Rows of the five section types written before the run note — `split`, `phase`,
 <!-- END GENERATED: schema:food_log_garmin_links -->
 
 **Units & notes**: `garmin_log_id` is Garmin's `logId`; `removed_at` is set once the record of a deleted item is gone from Garmin. `last_error` is an exception type name only. What is unsent is derived, not stored: a live item with energy and no `garmin_log_id`, or a deleted item whose link has no `removed_at`. Losing this table does not duplicate records on the next send: equal records are adopted (issue #1825).
+
+---
+
+## 38. weight_goals
+
+**Purpose**: The target weight the athlete set in Garmin
+**Primary Key**: `first_seen`
+**Source**: Garmin's nutrition settings, read by `ingest/weight_goal_ingest.py`
+
+### Schema
+
+<!-- BEGIN GENERATED: schema:weight_goals -->
+| Column | Type |
+|--------|------|
+| first_seen (PK) | DATE |
+| last_seen | DATE |
+| target_weight_kg | DOUBLE |
+| target_date | DATE |
+| weekly_change_kg | DOUBLE |
+<!-- END GENERATED: schema:weight_goals -->
+
+**Units & notes**: `target_weight_kg` is in kg and `weekly_change_kg` is the size of the planned change per week. `first_seen` / `last_seen` are the first and latest sync day the goal was read; the row with the latest `last_seen` is in force, and a null `target_weight_kg` there means no goal is set. Garmin is the only place the goal is edited; nothing writes back.
 
 ---
 

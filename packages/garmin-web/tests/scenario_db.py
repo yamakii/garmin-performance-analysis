@@ -416,6 +416,15 @@ def build_full(
                 weight_kg=62.0 + index / 100,
                 body_fat_percentage=None if thin else 14.0,
             )
+    insert(
+        conn,
+        "weight_goals",
+        first_seen=today - ago(30),
+        last_seen=today,
+        target_weight_kg=58.0,
+        target_date=today + ago(120),
+        weekly_change_kg=0.25,
+    )
     monday = today - ago(today.weekday())
     for review_id, weeks in enumerate((3, 2, 0), start=1):
         week = monday - ago(7 * weeks)

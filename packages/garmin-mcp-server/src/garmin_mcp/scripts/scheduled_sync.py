@@ -59,7 +59,9 @@ def _classify_status(results: dict[str, Any]) -> str:
     """
     domain_results = {k: v for k, v in results.items() if k != "window"}
     has_error = any(
-        isinstance(value, dict) and "error" in value
+        isinstance(value, dict)
+        # The weight goal is read beside the weigh-ins and fails alone (#1908).
+        and ("error" in value or "error" in (value.get("goal") or {}))
         for value in domain_results.values()
     )
     return "partial" if has_error else "success"
