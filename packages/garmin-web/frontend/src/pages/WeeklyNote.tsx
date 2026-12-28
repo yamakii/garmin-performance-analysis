@@ -142,7 +142,10 @@ function Note({ weeks, index }: { weeks: NarratedWeek[]; index: number }) {
         <QueryBoundary label="解説" query={versionsQuery}>
           {(versions) => (
             <p className={`${PROSE_CLASS} whitespace-pre-line`}>
-              {String(versions[selectedIndex].analysis_data.narrative)}
+              {String(
+                versions[selectedIndex].analysis_data.narrative ??
+                  "この版に解説の文章はありません",
+              )}
             </p>
           )}
         </QueryBoundary>

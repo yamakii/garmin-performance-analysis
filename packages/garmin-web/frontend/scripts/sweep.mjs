@@ -26,6 +26,7 @@ const pages = [
   ["goal", "/goal"],
   ["plan", "/plan"],
   ["weekly-reviews", "/weekly-reviews"],
+  ["weekly-notes", "/weekly-notes"],
 ];
 if (runsFile && existsSync(runsFile)) {
   for (const line of readFileSync(runsFile, "utf8").trim().split("\n")) {

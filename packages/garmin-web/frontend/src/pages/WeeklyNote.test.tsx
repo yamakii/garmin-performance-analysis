@@ -88,7 +88,12 @@ const VOLUME = [
 function stubFetch({
   weeks = WEEKS,
   failPrefix,
-}: { weeks?: typeof WEEKS; failPrefix?: string } = {}) {
+  volumes = VOLUME,
+}: {
+  weeks?: typeof WEEKS;
+  failPrefix?: string;
+  volumes?: typeof VOLUME;
+} = {}) {
   const ok = (body: unknown) =>
     Promise.resolve(new Response(JSON.stringify(body)));
   vi.stubGlobal(
@@ -111,7 +116,7 @@ function stubFetch({
         return ok([]);
       }
       if (url.startsWith("/api/trends/volume")) {
-        return ok(VOLUME);
+        return ok(volumes);
       }
       throw new Error(`unexpected request: ${url}`);
     }),
@@ -230,6 +235,16 @@ describe("WeeklyNote", () => {
     const chart = charts.get(DISTANCE_CHART)!;
     expect(chart.xAxis.data).toEqual(["9/29", "10/6", "10/13"]);
     expect(chart.series[0].data.map((d) => d.value)).toEqual([30, 0, 42.5]);
+  });
+
+  it("shows the week and the eight before it, however far back the runs go", async () => {
+    stubFetch({ volumes: [volume("2025-07-07", 20), ...VOLUME] });
+    renderAt("/weekly-notes/2025-10-13");
+
+    await screen.findByRole("img", { name: DISTANCE_CHART });
+    const weeks = charts.get(DISTANCE_CHART)!.xAxis.data;
+    expect(weeks).toHaveLength(9);
+    expect([weeks[0], weeks[8]]).toEqual(["8/18", "10/13"]);
   });
 
   it("points a week without a note to the latest one", async () => {

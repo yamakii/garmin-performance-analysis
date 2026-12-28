@@ -210,7 +210,7 @@ Layout: `flex flex-col gap-12`。
 
 ### 5. Performance `/performance` — `Performance Redesign`
 
-1. VerdictLine: `速くなっている。` / `停滞。` / `落ちている。` + rest に動いた指標（実走の VDOT と、同じ心拍でのペース）。lead は 4 週で VDOT と心拍140のペースがどう動いたか（#1842）。週次 narration は「M/D〜M/D のコーチ解説」の Disclosure。
+1. VerdictLine: `速くなっている。` / `停滞。` / `落ちている。` + rest に動いた指標（実走の VDOT と、同じ心拍でのペース）。lead は 4 週で VDOT と心拍140のペースがどう動いたか（#1842）。週次 narration は「M/D〜M/D のコーチ解説 →」のリンクで `/weekly-notes/:weekStart` へ（#1888）。
 2. VitalsRow 4: 実走からのVDOT / 心拍140のペース / 低い強度の割合 / 後半の落ち（5% 超は warn）。
 3. 期間セグメント（半年 / 1年 / 全期間、既定 1年）。下の全グラフの期間が一緒に切り替わる。
 4. SectionNav（6 項目）と、`SectionBlock stacked` の 6 節（2026-12-19 に 9 節から組み直し）: 走力 / 同じ心拍でのペース / 走行量 / 強度の配分 / 後半の落ち / フォーム。各節は「グラフが言っていることの 1 文 → 凡例 → グラフ → 読み方の注」の順で、補助の指標は節の下に畳む。
