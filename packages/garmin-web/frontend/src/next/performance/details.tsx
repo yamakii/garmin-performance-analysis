@@ -14,10 +14,11 @@ import type {
 import { volumeWeeks } from "../../pages/trends/performanceSeries";
 import type { DurabilityActivity } from "../../types";
 import { formatPaceValue } from "../../utils/format";
-import { formatNumber, formatSigned } from "../../utils/formatNumber";
+import { formatNumber } from "../../utils/formatNumber";
 import { addDays, daysBetween, longDate, shortDate } from "../dates";
 import { brokenPath, round } from "../figure/scale";
 import { Caption, Loaded, Prose } from "../parts";
+import { signed } from "../signed";
 import {
   barBox,
   columnName,
@@ -441,7 +442,7 @@ export function ContactFade({
             from: day,
             to: day,
             value: run.gct_fade_pct,
-            words: `${formatSigned(run.gct_fade_pct)}%（${run.distance_km.toFixed(1)}km）`,
+            words: `${signed(run.gct_fade_pct)}%（${run.distance_km.toFixed(1)}km）`,
           },
         ];
   });
@@ -459,7 +460,7 @@ export function ContactFade({
         format={(value) => 
           value === 0
             ? "0%"
-            : `${formatSigned(value, Number.isInteger(value) ? 0 : 1)}%`
+            : `${signed(value, Number.isInteger(value) ? 0 : 1)}%`
         }
       >
         {({ width, y, x, picked }) => (
