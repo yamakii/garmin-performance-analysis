@@ -10,13 +10,13 @@ import {
 } from "../../pages/trends/performanceSeries";
 import type { DurabilityActivity } from "../../types";
 import { formatPaceValue } from "../../utils/format";
-import { formatSigned } from "../../utils/formatNumber";
 import { robustAxisBounds } from "../../utils/robustBounds";
 import { shortDate, weekdayName } from "../dates";
 import Figure from "../figure/Figure";
 import { BaseLine, RowHead } from "../figure/marks";
 import { brokenPath, linear, round, textWidth } from "../figure/scale";
 import { Failed } from "../parts";
+import { signed } from "../signed";
 import {
   datedDay,
   barBox,
@@ -184,7 +184,7 @@ export default function PerformanceFigure({
         : []),
       ...(at.long != null
         ? [
-            `後半の落ち ${formatSigned(at.long.decoupling_pct)}%${isReference(at.long) ? "（参考）" : ""}`,
+            `後半の落ち ${signed(at.long.decoupling_pct)}%${isReference(at.long) ? "（参考）" : ""}`,
           ]
         : []),
     ].join("、");
@@ -288,6 +288,17 @@ export default function PerformanceFigure({
           const monthX = (month: string) =>
             middle(axis, `${month}-01`, `${month}-28`, width);
           const last = medians[medians.length - 1];
+          const paceLine = medians.flatMap((median, index) => {
+            const point = {
+              x: monthX(median.month),
+              y: paceY(median.pace),
+            };
+            // A month with too few runs breaks the line.
+            const follows =
+              index > 0 &&
+              paceMonthsBefore(medians, median.month, 1) != null;
+            return follows ? [point] : [null, point];
+          });
           const halfYear =
             last == null || axis.byYear
               ? null
@@ -340,22 +351,11 @@ export default function PerformanceFigure({
                     y: paceY(value),
                     label: formatPaceValue(value),
                   }))}
+                  line={paceLine}
                   over={
 <>
                   <path
-                    d={brokenPath(
-                      medians.flatMap((median, index) => {
-                        const point = {
-                          x: monthX(median.month),
-                          y: paceY(median.pace),
-                        };
-                        // A month with too few runs breaks the line.
-                        const follows =
-                          index > 0 &&
-                          paceMonthsBefore(medians, median.month, 1) != null;
-                        return follows ? [point] : [null, point];
-                      }),
-                    )}
+                    d={brokenPath(paceLine)}
                     className="nx-s-run"
                   />
                   {medians
@@ -625,7 +625,7 @@ export default function PerformanceFigure({
                     ? null
                     : at.long == null
                       ? "–"
-                      : formatSigned(at.long.decoupling_pct)
+                      : signed(at.long.decoupling_pct)
                 }
                 unit={at?.long == null ? undefined : "%"}
                 out={at?.long != null && hasFaded(at.long)}

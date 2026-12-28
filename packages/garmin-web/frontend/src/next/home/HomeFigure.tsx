@@ -16,8 +16,6 @@ const KM = { head: 12, top: 38, height: 72 };
 const KM_BASE = KM.top + KM.height;
 const FIRST_ROW = 172;
 const ROW_STEP = 74;
-/** Room for a value and its notes, which stay side by side on a wide screen. */
-const NOTES_WIDTH = 200;
 const ROW_PLOT = { below: 10, height: 40 };
 
 interface Row {
@@ -303,7 +301,7 @@ export default function HomeFigure({
                       note !== "" && (
                         <text
                           key={note}
-                          x={round(Math.min(width, edge + NOTES_WIDTH))}
+                          x={width}
                           y={top + 13 + line * 16}
                           textAnchor="end"
                           className="nx-t-label"

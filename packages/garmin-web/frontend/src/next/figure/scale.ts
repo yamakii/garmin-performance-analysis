@@ -54,6 +54,30 @@ export function brokenPath(
     .join("");
 }
 
+/** Whether a line passes through a box; a null point breaks the line. */
+export function lineCrosses(
+  points: ({ x: number; y: number } | null)[],
+  box: { left: number; right: number; top: number; bottom: number },
+): boolean {
+  return points.some((to, index) => {
+    if (to == null) {
+      return false;
+    }
+    const from = points[index - 1] ?? to;
+    const left = Math.max(box.left, from.x);
+    const right = Math.min(box.right, to.x);
+    if (left > right) {
+      return false;
+    }
+    const yAt = (x: number) =>
+      to.x === from.x
+        ? to.y
+        : from.y + ((x - from.x) / (to.x - from.x)) * (to.y - from.y);
+    const ends = [yAt(left), yAt(right)];
+    return Math.min(...ends) <= box.bottom && Math.max(...ends) >= box.top;
+  });
+}
+
 export function round(value: number): number {
   return Math.round(value * 10) / 10;
 }

@@ -10,9 +10,9 @@ import type {
   WeightEconomyCoupling,
 } from "../../types";
 import { formatDuration, formatPaceValue } from "../../utils/format";
-import { formatSigned } from "../../utils/formatNumber";
 import { compareRaceTimes, raceTime } from "../../utils/raceTime";
 import { EASY_PACE_MOVE_PCT, VDOT_MOVE } from "../../utils/verdict";
+import { signed } from "../signed";
 import { columnName, datedDay, type MonthAxis } from "./axis";
 import { FADE_LINE_PCT, hasFaded, isReference } from "./series";
 
@@ -204,10 +204,10 @@ export function fadeSentence(
     `${datedDay(run.activity_date, today)}の${names.get(run.activity_date.slice(0, 10)) ?? ""}${run.distance_km.toFixed(1)}km`;
   return [
     `10km以上走った${judged.length}本のうち、後半の落ちが${FADE_LINE_PCT}%を超えたのは${faded}本です。`,
-    `いちばん長い${name(longest)}は${formatSigned(longest.decoupling_pct)}%`,
+    `いちばん長い${name(longest)}は${signed(longest.decoupling_pct)}%`,
     latest === longest
       ? "でした。"
-      : `、直近の${name(latest)}は${formatSigned(latest.decoupling_pct)}%でした。`,
+      : `、直近の${name(latest)}は${signed(latest.decoupling_pct)}%でした。`,
   ].join("");
 }
 
