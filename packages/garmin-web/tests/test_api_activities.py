@@ -14,6 +14,7 @@ _CREATE_ACTIVITIES = """
     CREATE TABLE activities (
         activity_id BIGINT PRIMARY KEY,
         activity_date DATE NOT NULL,
+        start_time_local TIMESTAMP,
         activity_name VARCHAR,
         location_name VARCHAR,
         total_distance_km DOUBLE,

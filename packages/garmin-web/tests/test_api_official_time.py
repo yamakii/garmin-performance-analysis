@@ -18,7 +18,8 @@ def test_goal_and_run_list_carry_the_official_time(goal_db_path) -> None:
             "CREATE TABLE activities (activity_id BIGINT, activity_date DATE, "
             "activity_name VARCHAR, location_name VARCHAR, "
             "total_distance_km DOUBLE, total_time_seconds INTEGER, "
-            "avg_pace_seconds_per_km DOUBLE, avg_heart_rate INTEGER)"
+            "avg_pace_seconds_per_km DOUBLE, avg_heart_rate INTEGER, "
+            "start_time_local TIMESTAMP)"
         )
         conn.execute(
             "CREATE TABLE section_analyses (activity_id BIGINT, run_id INTEGER, "
@@ -26,8 +27,8 @@ def test_goal_and_run_list_carry_the_official_time(goal_db_path) -> None:
         )
         conn.execute(
             "INSERT INTO activities VALUES "
-            "(901, '2026-11-22', 'ラン', NULL, 2.0, 800, 400, 120), "
-            "(902, '2026-11-22', 'ラン', NULL, 42.6, ?, 376, 150)",
+            "(901, '2026-11-22', 'ラン', NULL, 2.0, 800, 400, 120, NULL), "
+            "(902, '2026-11-22', 'ラン', NULL, 42.6, ?, 376, 150, NULL)",
             [_WATCH],
         )
         conn.execute(
