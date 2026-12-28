@@ -123,6 +123,7 @@ export function earlierAtDistance<
   activities: T[],
   race: GoalRace,
   activity: ActivityCore,
+  limit = 3,
 ): T[] {
   const target = race.distance_km;
   if (target == null) {
@@ -138,5 +139,5 @@ export function earlierAtDistance<
         Math.abs(run.total_distance_km - target) <= target * SAME_DISTANCE,
     )
     .sort((a, b) => b.activity_date.localeCompare(a.activity_date))
-    .slice(0, 3);
+    .slice(0, limit);
 }

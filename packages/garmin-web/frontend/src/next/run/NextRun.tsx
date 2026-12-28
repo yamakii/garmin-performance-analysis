@@ -56,6 +56,7 @@ import OldAnalysis from "./OldAnalysis";
 import { ungraded } from "./oldPassages";
 import Plan from "./Plan";
 import { EarlierRaces, RaceName, RaceTop } from "./Race";
+import { amongOwn } from "./raceWords";
 import RunFigure, { type Earlier } from "./RunFigure";
 import {
   againstSimilar,
@@ -105,7 +106,12 @@ function kindText(activity: Activity, report: RunReport | null): string {
   if (purpose == null || purpose.id === "unknown" || purpose.label_ja === "") {
     return ownName(activity);
   }
-  return purpose.label_ja.replace(/（.*）$/, "");
+  // Reps go by the plan's own name for them, which the coach uses too; the
+  // category would be a second name for the same session.
+  const title = report?.plan?.title.replace(/（[^）]*）$/, "").trim() ?? "";
+  return purpose.id === "intervals" && title !== ""
+    ? title
+    : purpose.label_ja.replace(/（.*）$/, "");
 }
 
 function extrasOf(lap: Lap): string[] {
@@ -196,7 +202,11 @@ function Run({
   const oldSummary = sections?.summary?.data?.summary;
   const story =
     note?.story ?? (typeof oldSummary === "string" ? ungraded(oldSummary) : "");
-  const lead = splitLead(story).lead;
+  // A race is read as its result first, so the coach's account of it is not
+  // cut after a sentence that may only say what the race was for.
+  const storyTold = race != null && note != null;
+  const lead = storyTold ? story : splitLead(story).lead;
+  const more = note != null && hasMore(note, storyTold);
   const moments = note?.report_moments ?? report?.moments ?? [];
   const textOf = new Map(
     (note?.timeline ?? []).map((item) => [item.moment_id, item.text]),
@@ -282,7 +292,8 @@ function Run({
   const earlierRaces =
     race == null
       ? []
-      : earlierAtDistance(activities.data ?? [], race, activity);
+      : earlierAtDistance(activities.data ?? [], race, activity, Infinity);
+  const among = race == null ? null : amongOwn(earlierRaces, times);
   const hasLong = spans.some(isLong);
   const next =
     report?.next_session != null && report.next_session.source !== "same_type"
@@ -391,11 +402,12 @@ function Run({
           </Statement>
         )
       )}
+      {among != null && <Prose>{among}</Prose>}
       {failures}
       {lead !== "" ? (
         <Prose>
           <MarkdownText inline>{lead}</MarkdownText>
-          {note != null && hasMore(note) && (
+          {more && (
             <>
               {" "}
               <a href="#section-review" className="nx-link">
@@ -489,7 +501,7 @@ function Run({
 
       {earlierRaces.length > 0 && (
         <Section title="同じ距離のこれまで">
-          <EarlierRaces runs={earlierRaces} times={times} />
+          <EarlierRaces runs={earlierRaces.slice(0, 3)} times={times} />
         </Section>
       )}
 
@@ -499,9 +511,9 @@ function Run({
         </Section>
       )}
 
-      {note != null && hasMore(note) ? (
+      {note != null && more ? (
         <Section id="section-review" title="コーチから">
-          <CoachNote note={note} />
+          <CoachNote note={note} storyTold={storyTold} />
           {coachTools}
         </Section>
       ) : (

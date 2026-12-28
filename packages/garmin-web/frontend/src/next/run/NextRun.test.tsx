@@ -310,10 +310,15 @@ describe("NextRun", () => {
     open({
       "/api/activities/7": { activity, splits: rows },
       "/api/activities/7/report": reportOf(rows, {
+        purpose: {
+          id: "intervals",
+          label_ja: "インターバル",
+          source: "prescription",
+        } as RunReport["purpose"],
         flow: flowOf(rows, steps),
         plan: {
           verdict: "",
-          title: "見本の2本",
+          title: "見本の2本（4:15-4:20/km）",
           hr_ceiling: null,
           checks: [
             {
@@ -332,6 +337,10 @@ describe("NextRun", () => {
     const table = await screen.findByRole("table", {
       name: "区間ごとの時間・距離・ペース・心拍",
     });
+    // The plan's own name for the session, not the category beside it.
+    const heading = screen.getByRole("heading", { level: 1 });
+    expect(heading).toHaveTextContent("見本の2本");
+    expect(heading).not.toHaveTextContent(/インターバル|4:15/);
     const shown = within(table).getAllByRole("row").slice(1);
     expect(shown).toHaveLength(5);
     expect(shown[1]).toHaveTextContent("1本目3:200.804:105秒速い150160");
@@ -346,6 +355,29 @@ describe("NextRun", () => {
 
   it("test_race_day_shows_official_time", async () => {
     open({
+      "/api/activities": [
+        {
+          ...activity,
+          activity_id: 3,
+          activity_date: "2025-03-30",
+          total_time_seconds: 4930,
+          race_name: "見本12km（一般）",
+          official_net_seconds: 4920,
+        },
+      ],
+      "/api/activities/7/sections": {
+        run_note: {
+          data: {
+            story: "力を試す日でした。最後まで同じペースで走れました。",
+            good_points: [],
+            growth_points: [],
+            next_challenge: "この入りを続けましょう。",
+            timeline: [],
+          },
+          parse_error: false,
+          raw: null,
+        },
+      },
       "/api/goal": {
         profile: { current_focus: null, focus_notes: null, updated_at: null },
         goals: [
@@ -377,6 +409,12 @@ describe("NextRun", () => {
       screen.getByText("目標1:21:00より1分10秒速い"),
     ).toBeInTheDocument();
     expect(screen.getByText(/グロス 1:20:05/)).toHaveTextContent("時計 1:20:00");
+    // The result among the athlete's own, then the coach's whole account, once.
+    expect(
+      screen.getByText(/いちばん速く、前回のレース（2025年3月30日）より2分10秒速い/),
+    ).toBeInTheDocument();
+    expect(screen.getAllByText(/最後まで同じペースで走れました/)).toHaveLength(1);
+    expect(screen.getByRole("link", { name: "総評の続き" })).toBeInTheDocument();
     expect(await lapRows()).toHaveLength(12);
   });
 

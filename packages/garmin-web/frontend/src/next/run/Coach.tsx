@@ -19,9 +19,16 @@ function Words({ points }: { points: GroundedPoint[] }) {
   );
 }
 
-/** The coach's note after its first sentence, which opens the page. */
-export function CoachNote({ note }: { note: RunNote }) {
-  const { body } = splitLead(note.story);
+/** The coach's note after the part that opens the page. */
+export function CoachNote({
+  note,
+  storyTold,
+}: {
+  note: RunNote;
+  /** The whole story opened the page, not its first sentence alone. */
+  storyTold: boolean;
+}) {
+  const body = storyTold ? "" : splitLead(note.story).body;
   return (
     <>
       {body !== "" && (

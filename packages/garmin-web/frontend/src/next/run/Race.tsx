@@ -7,13 +7,7 @@ import {
   type RaceTimes,
 } from "../../utils/raceTime";
 import { NextLink, Statement } from "../parts";
-
-function gapWords(seconds: number): string {
-  const gap = Math.round(seconds);
-  return gap === 0
-    ? "と同じ"
-    : `より${timeDifference(gap)}${gap < 0 ? "速い" : "遅い"}`;
-}
+import { gapWords } from "./raceWords";
 
 /** The bracket at the end of a name moves to the next line whole. */
 export function RaceName({ name }: { name: string }) {

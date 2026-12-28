@@ -110,10 +110,10 @@ export function nextText(next: NextSession): string {
   return `${day}${next.session_label_ja}${amount}。${cap}`;
 }
 
-/** Whether the coach wrote more than the sentence at the top of the page. */
-export function hasMore(note: RunNote): boolean {
+/** Whether the coach wrote more than what opens the page. */
+export function hasMore(note: RunNote, storyTold: boolean): boolean {
   return (
-    splitLead(note.story).body !== "" ||
+    (!storyTold && splitLead(note.story).body !== "") ||
     note.good_points.length > 0 ||
     note.growth_points.length > 0 ||
     note.next_challenge !== "" ||
