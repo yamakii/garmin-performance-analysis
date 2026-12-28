@@ -33,6 +33,7 @@ import {
 } from "../parts";
 import { cutText } from "../text";
 import PredictionFigure from "./PredictionFigure";
+import { lastRise } from "./predictionSeries";
 import {
   clock,
   daysTo,
@@ -41,6 +42,7 @@ import {
   historyOf,
   isCancelled,
   isOver,
+  isSameRace,
   largeClock,
   pageRace,
   predictedSeconds,
@@ -89,12 +91,15 @@ function sourceNote(
     return "直近90日でいちばん速い走りから換算";
   }
   if (source.date == null) {
-    return `直近90日でいちばん速い${source.km}kmから換算`;
+    return `直近90日でいちばん速い${source.km}km区間から換算`;
   }
-  const race = raceRunOn(goals, source)?.race_name;
-  return race != null
-    ? `${longDate(source.date)}の${race}から換算`
-    : `${longDate(source.date)}に走った${source.km}kmから換算`;
+  const day = longDate(source.date);
+  const race = raceRunOn(goals, source);
+  if (race?.race_name == null) {
+    return `${day}のランの${source.km}km区間から換算`;
+  }
+  const whole = (race.distance_km ?? 0) <= source.km * 1.05;
+  return `${day}の${race.race_name}${whole ? "" : `の${source.km}km区間`}から換算`;
 }
 
 /** The run behind one day of the figure, for the line above it. */
@@ -103,7 +108,7 @@ function shortSource(source: PredictionSource | null): string {
     return "";
   }
   const day = source.date == null ? "" : `${shortDate(source.date)}の`;
-  return `${day}${source.km}kmから`;
+  return `${day}${source.km}km区間から`;
 }
 
 /** What the number rests on and what it leaves out. */
@@ -306,7 +311,13 @@ function Prediction({
       {(history) => {
         const series = historyOf(race, history);
         if (series.length < 2) {
-          return null;
+          return (
+            <Caption>
+              {isSameRace(race, history.goal)
+                ? "予測の推移は、走りの記録がたまると出ます。"
+                : "予測の推移は、進行中の目標のうち、最後に登録したレースの分だけ出ます。"}
+            </Caption>
+          );
         }
         const last = series[series.length - 1].date;
         const sourceUpTo = (day: string) =>
@@ -315,7 +326,9 @@ function Prediction({
           );
         const source = sourceUpTo(last);
         const setBy =
-          history.source === "objective" && source != null
+          history.source === "objective" &&
+          source != null &&
+          source.date === series[lastRise(series) ?? 0].date
             ? (raceRunOn(goals, source)?.race_name ?? null)
             : null;
         const over = isOver(race, today);

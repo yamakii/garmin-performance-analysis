@@ -292,7 +292,7 @@ describe("NextGoal", () => {
     const figure = await screen.findByRole("slider", { name: "予測タイムの推移" });
     fireEvent.pointerDown(figure, { clientX: 0 });
     expect(screen.getByText("1月13日 火曜")).toBeInTheDocument();
-    expect(screen.getByText(/1\/13の5kmから/)).toBeInTheDocument();
+    expect(screen.getByText(/1\/13の5km区間から/)).toBeInTheDocument();
     expect(within(figure).getByText("3:50:00")).toBeInTheDocument();
     expect(
       within(figure).getByText("目標の3:30:00より20分00秒遅い"),
@@ -313,5 +313,32 @@ describe("NextGoal", () => {
     expect(container.querySelector(".nx-lead")).toHaveTextContent(
       "直近90日でいちばん速い走りから換算",
     );
+  });
+
+  it("test_goal_names_the_stretch_of_a_longer_race", async () => {
+    const { container } = open({
+      changes: {
+        "/api/trends/objective-fitness": {
+          objective_curve: [
+            { date: "2026-03-01", vdot: 40, source_distance_km: 5 },
+            { date: "2026-03-20", vdot: 45, source_distance_km: 10 },
+          ],
+          garmin_vo2max: [],
+          optimism_gap: null,
+        },
+      },
+    });
+    await screen.findByText("いまの予測");
+    expect(container.querySelector(".nx-lead")).toHaveTextContent(
+      "3月20日の見本ハーフの10km区間から換算",
+    );
+  });
+
+  it("test_goal_says_why_there_is_no_history", async () => {
+    // Two A races: the page opens with the nearer, the server predicts the other.
+    open({ raceDay: "2026-11-01" });
+    expect(
+      await screen.findByText(/最後に登録したレースの分だけ出ます/),
+    ).toBeInTheDocument();
   });
 });

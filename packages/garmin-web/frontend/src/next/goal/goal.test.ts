@@ -116,6 +116,10 @@ describe("saved notes", () => {
       items: ["甲\n続き", "乙"],
     });
     expect(numberedNote("番号の無い文。")).toBeNull();
+    expect(numberedNote("1. 甲は\n21.1kmまで\n2. 乙")?.items).toEqual([
+      "甲は\n21.1kmまで",
+      "乙",
+    ]);
   });
 
   it("test_pace_sentence_with_more_to_say_stays_prose", () => {
@@ -124,6 +128,10 @@ describe("saved notes", () => {
       rest: "T 4:40/kmは月1回だけ。",
     });
     expect(paceNote("ゆっくり走る。")).toBeNull();
+    const notes = (text: string) => paceNote(text)?.rows.map(({ note }) => note);
+    expect(notes("T 4:40/km（甲）、I 4:20/km（乙）。")).toEqual(["甲", "乙"]);
+    expect(notes("T 4:40/km（甲）、I 4:20/km。")).toEqual(["甲", ""]);
+    expect(notes("T 4:40/km、I 4:20/km（両方）。")).toEqual(["両方", "両方"]);
   });
 
   it("test_week_needs_most_days_in_short_words", () => {
@@ -133,6 +141,9 @@ describe("saved notes", () => {
     ]);
     expect(week?.rest).toBe("目安。流しは別。");
     expect(weekNote("火=質／日=ロング。")).toBeNull();
+    expect(
+      weekNote("月=休み／火=質／水=ジョグ／木=休み／日=ロング／金は流し。"),
+    ).toBeNull();
   });
 
   it("test_cut_text_loses_nothing", () => {

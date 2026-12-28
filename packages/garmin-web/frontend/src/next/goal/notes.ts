@@ -12,7 +12,7 @@ export interface NumberedNote {
   items: string[];
 }
 
-const NUMBER = /^\s*\d+[.．)）]\s*/;
+const NUMBER = /^\s*\d+[.．)）](?!\d)\s*/;
 
 /** "1. …\n2. …" as a list; null when fewer than two lines are numbered. */
 export function numberedNote(body: string): NumberedNote | null {
@@ -68,13 +68,24 @@ export function paceNote(body: string): PaceNote | null {
       rest.push(sentence);
       continue;
     }
-    const note = [...sentence.matchAll(BRACKETS)].map(([, text]) => text);
+    // One bracket at the end speaks for all paces before it; with more, each
+    // belongs to the pace it follows.
+    const notes = [...sentence.matchAll(BRACKETS)];
+    const shared = notes.length === 1 && notes[0].index > (paces.at(-1)?.index ?? 0);
     rows.push(
-      ...paces.map(([, kind, pace]) => ({
-        label: PACE_LABELS[kind],
-        pace: pace.replace(/\s*[-〜~]\s*/, "–"),
-        note: note.join("、"),
-      })),
+      ...paces.map(([, kind, pace], index) => {
+        const own = notes.filter(
+          (note) =>
+            shared ||
+            (note.index > paces[index].index &&
+              note.index < (paces[index + 1]?.index ?? sentence.length)),
+        );
+        return {
+          label: PACE_LABELS[kind],
+          pace: pace.replace(/\s*[-〜~]\s*/, "–"),
+          note: own.map(([, text]) => text).join("、"),
+        };
+      }),
     );
   }
   return rows.length === 0 ? null : { rows, rest: rest.join("") };
@@ -98,7 +109,10 @@ export function weekNote(body: string): WeekNote | null {
     [...body.matchAll(DAY)].map(([, day, text]) => [day, text.trim()]),
   );
   const texts = [...found.values()];
-  if (found.size < 5 || texts.some((text) => text.length > DAY_LENGTH)) {
+  const inWeek = all.filter((sentence) => sentence.match(DAY) != null);
+  // Words beside the days would be lost in the grid.
+  const beside = inWeek.join("").replace(DAY, "").replace(/[／、。\s]/g, "");
+  if (beside !== "" || found.size < 5 || texts.some((text) => text.length > DAY_LENGTH)) {
     return null;
   }
   return {
@@ -106,7 +120,7 @@ export function weekNote(body: string): WeekNote | null {
       const text = found.get(day) ?? "";
       return { day, text, hard: /質|閾値|インターバル|ロング|レース/.test(text) };
     }),
-    rest: all.filter((sentence) => sentence.match(DAY) == null).join(""),
+    rest: all.filter((sentence) => !inWeek.includes(sentence)).join(""),
   };
 }
 

@@ -41,8 +41,8 @@ function byDate(a: GoalRace, b: GoalRace): number {
 
 /**
  * The race the page is about. An A race stays until it is marked finished, so
- * its result is read here first; the server picks the race it predicts by the
- * same rule. Without one it is the next race, then the last one run.
+ * its result is read here first. With two of them it is the nearer one, while
+ * the server predicts the one registered last. Without one it is the next race, then the last one run.
  */
 export function pageRace(goals: GoalRace[], today: string): GoalRace | null {
   const sorted = [...goals].sort(byDate);
@@ -151,6 +151,7 @@ export function distanceName(km: number | null): string | null {
 export interface PredictionSource {
   /** The run that set the value; null when an older best took over. */
   date: string | null;
+  /** The fastest stretch inside that run, not the length of the run. */
   km: number;
 }
 
@@ -178,7 +179,7 @@ export function predictionSource(
   };
 }
 
-/** The registered race run on that day over about that distance. */
+/** The registered race of that day, when the stretch fits inside it. */
 export function raceRunOn(
   goals: GoalRace[],
   { date, km }: PredictionSource,
@@ -189,7 +190,7 @@ export function raceRunOn(
         date != null &&
         race.race_date?.slice(0, 10) === date.slice(0, 10) &&
         race.distance_km != null &&
-        Math.abs(race.distance_km - km) <= km * 0.05,
+        race.distance_km >= km * 0.95,
     ) ?? null
   );
 }
