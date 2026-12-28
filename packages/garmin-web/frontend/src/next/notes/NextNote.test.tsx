@@ -5,6 +5,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from "../../test/utils";
 import NextNote from "./NextNote";
@@ -301,7 +302,7 @@ describe("NextNote", () => {
     ).toEqual(["45"]);
   });
 
-  it("test_mornings_wait_for_the_runs", async () => {
+  it("test_mornings_keep_the_runs_row_open", async () => {
     stubFetch();
     const answer = fetch;
     let release = () => {};
@@ -316,12 +317,16 @@ describe("NextNote", () => {
     open("/weekly-notes/2025-10-13");
 
     // The distance row would push the page down if it came in later.
-    await screen.findByRole("slider", { name: "週の距離" });
-    const mornings = { name: "7日間の朝の回復" };
-    expect(screen.queryByRole("slider", mornings)).toBeNull();
+    const figure = await screen.findByRole("slider", {
+      name: "7日間の朝の回復",
+    });
+    const height = figure.querySelector("svg")?.getAttribute("height");
+    expect(height).toBeTruthy();
+    expect(within(figure).getByText("走った距離 km")).toBeInTheDocument();
+    expect(screen.queryByText("20.0")).toBeNull();
     release();
-    await screen.findByRole("slider", mornings);
-    expect(screen.getByText("20.0")).toBeInTheDocument();
+    await screen.findByText("20.0");
+    expect(figure.querySelector("svg")?.getAttribute("height")).toBe(height);
   });
 
   it("test_mornings_are_drawn_when_the_runs_fail", async () => {
@@ -329,7 +334,9 @@ describe("NextNote", () => {
     open("/weekly-notes/2025-10-13");
 
     await screen.findByRole("slider", { name: "7日間の朝の回復" });
-    expect(screen.queryByText("20.0")).toBeNull();
+    await waitFor(() =>
+      expect(screen.queryByText("走った距離 km")).toBeNull(),
+    );
   });
 
   it("test_distance_ends_at_the_week", async () => {
