@@ -8,6 +8,7 @@ import pytest
 
 from garmin_mcp.database.migrations.backup import backup_if_pending
 from garmin_mcp.database.migrations.registry import MIGRATIONS
+from garmin_mcp.database.migrations.runner import ensure_schema_current
 
 _MAX_VERSION = max(v for v, _, _ in MIGRATIONS)
 
@@ -125,6 +126,105 @@ def test_backup_prunes_to_two(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -
     # The two oldest of the original three must be pruned.
     assert old_backups[0] not in remaining
     assert old_backups[1] not in remaining
+
+
+def _hand_named_backups(db_path: Path) -> list[Path]:
+    """Two copies the owner named by hand; both sort after any dated name."""
+    copies = [
+        db_path.parent / f"{db_path.stem}_backup_{label}.duckdb"
+        for label in ("pre830_20200101", "pre875_20200102")
+    ]
+    for copy in copies:
+        copy.write_bytes(b"by hand")
+    return copies
+
+
+@pytest.mark.integration
+def test_backup_survives_hand_named_files(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Hand-named copies neither push out the new backup nor get deleted."""
+    db_path = _production_db(tmp_path, monkeypatch)
+    _seed_db(db_path, version=1)
+    by_hand = _hand_named_backups(db_path)
+
+    result = backup_if_pending(db_path)
+
+    assert result is not None
+    assert result.exists()
+    assert all(copy.exists() for copy in by_hand)
+
+
+@pytest.mark.integration
+def test_prune_counts_only_dated_names(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Two dated backups are kept, on top of the hand-named copies."""
+    db_path = _production_db(tmp_path, monkeypatch)
+    _seed_db(db_path, version=1)
+    by_hand = _hand_named_backups(db_path)
+    dated = [
+        db_path.parent / f"{db_path.stem}_backup_20200101_00000{i}.duckdb"
+        for i in range(1, 4)
+    ]
+    for backup in dated:
+        backup.write_bytes(b"old")
+
+    result = backup_if_pending(db_path)
+
+    assert result is not None
+    remaining = set(db_path.parent.glob("*_backup_*.duckdb"))
+    assert remaining == {result, dated[-1], *by_hand}
+
+
+@pytest.mark.integration
+def test_new_backup_survives_later_dated_names(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A clock that jumped back must not make the new backup the oldest one."""
+    db_path = _production_db(tmp_path, monkeypatch)
+    _seed_db(db_path, version=1)
+    for day in ("01", "02"):
+        later = db_path.parent / f"{db_path.stem}_backup_299901{day}_000000.duckdb"
+        later.write_bytes(b"later")
+
+    result = backup_if_pending(db_path)
+
+    assert result is not None
+    assert result.exists()
+
+
+@pytest.mark.integration
+def test_startup_migration_leaves_a_restorable_backup(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """After a startup migration, copying the backup back undoes the change."""
+
+    def _drop_activities(conn: duckdb.DuckDBPyConnection) -> None:
+        conn.execute("DROP TABLE activities")
+
+    db_path = _production_db(tmp_path, monkeypatch)
+    _seed_db(db_path, version=_MAX_VERSION)
+    with duckdb.connect(str(db_path)) as conn:
+        conn.execute("INSERT INTO activities VALUES (1, '2020-01-01')")
+    _hand_named_backups(db_path)
+    migrations = [(_MAX_VERSION + 1, "drop_activities", _drop_activities)]
+    for module in ("registry", "backup"):
+        monkeypatch.setattr(
+            f"garmin_mcp.database.migrations.{module}.MIGRATIONS", migrations
+        )
+
+    assert ensure_schema_current(db_path) == ["drop_activities"]
+
+    with duckdb.connect(str(db_path), read_only=True) as conn:
+        assert ("activities",) not in conn.execute("SHOW TABLES").fetchall()
+    [backup] = db_path.parent.glob("*_backup_2[0-9]*.duckdb")
+    shutil.copy2(backup, db_path)
+    with duckdb.connect(str(db_path), read_only=True) as conn:
+        version = conn.execute("SELECT MAX(version) FROM schema_version").fetchone()
+        rows = conn.execute("SELECT activity_id FROM activities").fetchall()
+    assert version == (_MAX_VERSION,)
+    assert rows == [(1,)]
 
 
 @pytest.mark.unit

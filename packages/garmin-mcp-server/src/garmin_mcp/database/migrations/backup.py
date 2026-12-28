@@ -8,6 +8,7 @@ up-to-date databases are skipped to avoid noise in tests and init churn.
 """
 
 import logging
+import re
 import shutil
 from datetime import datetime
 from pathlib import Path
@@ -39,6 +40,28 @@ def _read_current_version(db_path: str | Path) -> int:
             return int(result[0])
     except duckdb.CatalogException:
         return 0
+
+
+def _prune_old_backups(new_backup: Path, stem: str) -> None:
+    """Delete older automatic backups, keeping ``_KEEP_GENERATIONS`` in total.
+
+    Only names this module generates (``<stem>_backup_YYYYMMDD_HHMMSS``) are
+    counted or deleted: a hand-named copy such as ``<stem>_backup_pre830`` was
+    kept on purpose, and its name says nothing about its age. ``new_backup`` is
+    always kept, whatever the other names sort like. Prune failures are logged
+    and swallowed (non-fatal).
+    """
+    dated_name = re.compile(rf"{re.escape(stem)}_backup_\d{{8}}_\d{{6}}\.duckdb")
+    older = sorted(
+        p
+        for p in new_backup.parent.iterdir()
+        if p != new_backup and dated_name.fullmatch(p.name)
+    )
+    for stale in older[: -(_KEEP_GENERATIONS - 1)]:
+        try:
+            stale.unlink()
+        except OSError as e:
+            logger.warning("Failed to prune old backup %s: %s", stale, e)
 
 
 def backup_if_pending(db_path: str | Path) -> Path | None:
@@ -80,14 +103,8 @@ def backup_if_pending(db_path: str | Path) -> Path | None:
 
     logger.info("Created migration backup: %s", dst)
 
-    # 6. Prune older generations, keeping the newest two (timestamp-sortable
-    #    names). Prune failures are logged and swallowed (non-fatal).
-    backups = sorted(parent.glob(f"{stem}_backup_*.duckdb"))
-    for stale in backups[:-_KEEP_GENERATIONS]:
-        try:
-            stale.unlink()
-        except OSError as e:
-            logger.warning("Failed to prune old backup %s: %s", stale, e)
+    # 6. Prune older automatic backups.
+    _prune_old_backups(dst, stem)
 
     # 7. Return the backup path.
     return dst
