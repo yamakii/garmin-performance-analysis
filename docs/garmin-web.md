@@ -97,19 +97,23 @@ inside `/next` to a page that is not built yet opens the current one
 - One face (Zen Kaku Gothic New), loaded only under `/next`. Every colour, type
   size and class lives in `frontend/src/next/next.css`, scoped under `.nx`;
   `next.css.test.ts` fails on a colour or an inline style anywhere else.
+- `week/WeekTable.tsx` draws days of the plan with what was run (home, plan and
+  weekly review share it); `week/sessions.ts` puts a day into words.
 - `parts.tsx` holds the text parts (heading, large numbers, sections, loading
   and failure), `figure/` the SVG figures. `Figure` measures its column and lets
   a press, a slide or the arrow keys read one position; the values change in
   place instead of in a tooltip.
 - Red means out of range on the bad side: a morning reading outside the
   athlete's own range, this morning or for three days in a row
-  (`condition/reading.ts`), a weekly load above its 1.3 limit, and a long run
-  that faded by more than 5% (`performance/series.ts`).
+  (`condition/reading.ts`), a load above its 1.3 limit, a run whose average
+  heart rate went over the cap it was given, and a long run that faded by more
+  than 5% (`performance/series.ts`).
 - Sentences are made from the numbers and name no cause.
 
 | Route | Replaces | State |
 |-------|----------|-------|
-| `/next/condition` (`/next` leads here) | `/condition` | built (#1895) |
+| `/next` | `/` | built (#1897) |
+| `/next/condition` | `/condition` | built (#1895) |
 | `/next/performance` | `/performance` | built (#1899): five rows on one month axis (whole months, or years over the whole record), form per sensor, the rest under さらに詳しく |
 | `/next/goal` | `/goal` | built (#1900) |
 
@@ -197,6 +201,7 @@ parameters are documented in each handler's docstring.
 | `/api/recovery-status` | Morning go/no-go recovery status for ``date`` (#500). |
 | `/api/recovery-trend` | RHR / HRV recovery trend over the trailing ``weeks`` weeks (#499). |
 | `/api/training-load` | Return the current ACWR snapshot plus the weekly load/ACWR trend. |
+| `/api/training-load/daily` | Return the ACWR each of the last ``days`` days was left with. |
 | `/api/trends/critical-speed` | Quarterly threshold-anchored Critical Speed fit (CS pace + R^2). |
 | `/api/trends/easy-pace` | Pace of every easy run, scaled to a heart rate of 140 bpm. |
 | `/api/trends/form` | Form deviation trend, with the sensor behind each run. |

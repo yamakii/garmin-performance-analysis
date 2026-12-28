@@ -29,10 +29,18 @@ function open(path: string) {
 }
 
 describe("NextApp", () => {
-  it("test_next_opens_the_condition_page", async () => {
+  it("test_next_root_opens_home", async () => {
     const { container } = open("/next");
-    await screen.findByRole("heading", { name: "体重" });
-    expect(window.location.pathname).toBe("/next/condition");
+    await screen.findByRole("heading", { name: "走る距離と体調" });
+    expect(window.location.pathname).toBe("/next");
+    expect(screen.getByRole("link", { name: "ホーム" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    expect(screen.getByRole("link", { name: "今の画面で見る" })).toHaveAttribute(
+      "href",
+      "/",
+    );
     expect(container.querySelector(".nx")).not.toBeNull();
   });
 
@@ -42,7 +50,7 @@ describe("NextApp", () => {
     const href = (name: string) =>
       within(nav).getByRole("link", { name }).getAttribute("href");
     expect(href("体調")).toBe("/next/condition");
-    expect(href("ホーム")).toBe("/");
+    expect(href("ホーム")).toBe("/next");
     expect(href("計画")).toBe("/plan");
     expect(within(nav).getByRole("link", { name: "体調" })).toHaveAttribute(
       "aria-current",

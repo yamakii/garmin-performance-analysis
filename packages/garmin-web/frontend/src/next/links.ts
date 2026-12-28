@@ -5,11 +5,11 @@
  * one that does not opens the current page, so nothing is ever a dead end. Add
  * a page here when its route is added to `NextApp`.
  */
-const BUILT = new Set(["/condition", "/goal", "/performance"]);
+const BUILT = new Set(["/", "/condition", "/goal", "/performance"]);
 
 export function nextPath(path: string): string {
   const [pathname] = path.split(/[?#]/);
-  return BUILT.has(pathname) ? `/next${path}` : path;
+  return BUILT.has(pathname) ? `/next${path.replace(/^\/(?=$|[?#])/, "")}` : path;
 }
 
 /** The current page behind a /next address, for the way back. */
