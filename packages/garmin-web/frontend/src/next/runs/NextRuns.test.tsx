@@ -135,6 +135,16 @@ describe("NextRuns", () => {
     );
   });
 
+  it("test_search_lists_a_place_in_both_spellings", async () => {
+    stub([
+      run({ activity_id: 3, location_name: "戸田市", activity_name: "戸田市 ラン" }),
+      run({ activity_id: 2, location_name: "Toda City", activity_name: "Toda City Running" }),
+      run({ activity_id: 1 }),
+    ]);
+    open("?q=戸田");
+    await waitFor(() => expect(rows()).toHaveLength(2));
+  });
+
   it("test_address_restores_the_filters", async () => {
     stub(RUNS);
     open("?range=1y&kind=race&q=見本");

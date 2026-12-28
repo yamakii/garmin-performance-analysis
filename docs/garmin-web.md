@@ -157,7 +157,9 @@ Cross-cutting behaviour worth knowing before editing a page:
   their card.
 - **Filters live in the URL.** `/activities` keeps its range preset, kind and
   search text in `?range=` / `?kind=` / `?q=`, so a filtered view survives reload, back
-  navigation and bookmarking (#893).
+  navigation and bookmarking (#893). Garmin writes one place as 「戸田市」 or
+  "Toda City", so the text search looks for a place in both spellings; the
+  cities and wards it knows are in `utils/placeNames.ts` (#1922).
 - **Failures are per card, not per page.** Each card owns its query behind a
   `QueryBoundary`, which shows a skeleton while pending and a retryable in-card
   alert on error, so one broken endpoint no longer blanks a whole page.
