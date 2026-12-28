@@ -41,7 +41,7 @@ import {
   Waiting,
   WIDE_SPACE,
 } from "../parts";
-import { blockOf } from "../week/block";
+import { weekOfBlock } from "../week/block";
 import WeekTable from "../week/WeekTable";
 import { AHEAD_DAYS, homeDays, PAST_DAYS } from "./days";
 import HomeFigure from "./HomeFigure";
@@ -248,7 +248,7 @@ function ThisWeek({
       : null;
   const review = reviews.data?.[0];
   const advice = review?.review_data?.recommendations?.[0];
-  const block = week == null ? null : blockOf(plan, week);
+  const block = week == null ? null : weekOfBlock(plan.blocks, week);
   const km = week == null ? 0 : distanceRun(week.days);
   return (
     <>

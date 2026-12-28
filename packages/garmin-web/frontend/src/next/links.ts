@@ -5,7 +5,14 @@
  * one that does not opens the current page, so nothing is ever a dead end. Add
  * a page here when its route is added to `NextApp`.
  */
-const BUILT = new Set(["/", "/condition", "/goal", "/performance", "/weekly-reviews"]);
+const BUILT = new Set([
+  "/",
+  "/condition",
+  "/goal",
+  "/performance",
+  "/plan",
+  "/weekly-reviews",
+]);
 /** Pages with an id in their address. */
 const BUILT_DETAIL = [/^\/weekly-reviews\/\d{4}-\d{2}-\d{2}$/];
 

@@ -3,6 +3,7 @@ import { row, run, week } from "../../test/planBuilders";
 import {
   figureDays,
   isDate,
+  runDays,
   weekName,
   weekResult,
   writtenRows,
@@ -106,6 +107,48 @@ describe("figureDays", () => {
     expect(dropped).toMatchObject({ km: 0, plannedKm: 8, ahead: false });
     expect(ahead).toMatchObject({ km: 0, plannedKm: 8, ahead: true, hr: null });
     expect(empty).toMatchObject({ km: 0, plannedKm: 0, parts: ["予定なし"] });
+  });
+});
+
+describe("figureDays, in part", () => {
+  it("counts only what is still to come of a day half run", () => {
+    const [today] = figureDays(
+      days({
+        [MONDAY]: {
+          prescriptions: [
+            row({ prescription_id: 1, target_km: 8 }),
+            row({ prescription_id: 2, target_km: 5 }),
+          ],
+          activities: [run({ total_distance_km: 8 })],
+        },
+      }),
+      [],
+      MONDAY,
+      NO_LADDER,
+    );
+    expect(today).toMatchObject({ plannedKm: 13, openKm: 5 });
+  });
+
+  it("draws the block's long run of a week not prescribed yet", () => {
+    const step = { kind: "long", target_km: 16 } as never;
+    const sunday = figureDays(days({}), [], "2026-04-10", (date) =>
+      date === "2026-04-19" ? step : null,
+    ).at(-1);
+    expect(sunday).toMatchObject({ plannedKm: 16, openKm: 16, ahead: true });
+  });
+
+  it("leaves the plan out of a week read as runs only", () => {
+    const [ran, off] = runDays(
+      days({
+        [MONDAY]: { prescriptions: [row()], activities: [run()] },
+        "2026-04-14": { prescriptions: [row({ status: "skipped" })] },
+      }),
+      [],
+      "2026-04-20",
+    );
+    expect(ran).toMatchObject({ plannedKm: 0, cap: null, hrOut: false });
+    expect(ran.parts.join()).not.toMatch(/予定/);
+    expect(off.parts).toEqual(["ランなし"]);
   });
 });
 

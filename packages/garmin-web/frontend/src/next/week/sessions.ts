@@ -75,6 +75,8 @@ export function overCap(hr: number | null, cap: number | null): boolean {
 
 /** The name of a day the plan says nothing about. */
 export const NOTHING_PLANNED = "予定なし";
+/** Under a run that answers no session. */
+export const UNPLANNED_RUN = "予定になかったラン";
 
 export interface WeekRow {
   key: string;
@@ -144,7 +146,7 @@ function entryRow(
       entry.changedFrom != null
         ? `予定は${entry.changedFrom}`
         : prescription == null
-          ? "予定になかったラン"
+          ? UNPLANNED_RUN
           : asked.length > 0
             ? `予定は${asked.join("、")}`
             : "";

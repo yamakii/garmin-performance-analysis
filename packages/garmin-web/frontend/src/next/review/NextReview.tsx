@@ -30,7 +30,7 @@ import {
   WIDE_SPACE,
   type LeadItem,
 } from "../parts";
-import { blockOf } from "../week/block";
+import { weekOfBlock } from "../week/block";
 import WeekTable, { WeekLines } from "../week/WeekTable";
 import Material from "./Material";
 import {
@@ -40,6 +40,7 @@ import {
   hasEstimate,
   isDate,
   plain,
+  runDays,
   weekName,
   weekResult,
   weekRuns,
@@ -75,10 +76,7 @@ function leadsOf(
 ): LeadItem[] {
   const km = distanceRun(week.days);
   const ran = week.days.some((day) => day.activities.length > 0);
-  const left = figure.reduce(
-    (sum, day) => sum + (day.ahead ? day.plannedKm : 0),
-    0,
-  );
+  const left = figure.reduce((sum, day) => sum + day.openKm, 0);
   const before =
     runs == null || runs.length === 0
       ? null
@@ -87,25 +85,25 @@ function leadsOf(
     ...(ran && left > 0 ? [`予定の残りは${plannedText(left)}km`] : []),
     ...(before != null ? [`前の週は${before.toFixed(1)}km`] : []),
   ];
-  const sizeOf = (day: FigureDay) => (ran ? day.km : day.plannedKm);
+  const sizeOf = (day: FigureDay) => (ran ? day.km : day.openKm);
   const longest = figure.reduce((best, day) =>
     sizeOf(day) > sizeOf(best) ? day : best,
   );
   const open = figure.filter((day) => day.ahead);
   const next = open.reduce(
-    (best, day) => (day.plannedKm > best.plannedKm ? day : best),
+    (best, day) => (day.openKm > best.openKm ? day : best),
     longest,
   );
   const aheadLead = {
     label: "これからいちばん走る日",
-    value: plannedText(next.plannedKm),
+    value: plannedText(next.openKm),
     unit: "km",
     notes: [dayName(next.date)],
   };
   return ran
     ? [
         { label: "走った距離", value: km.toFixed(1), unit: "km", notes },
-        next !== longest && next.plannedKm > longest.km
+        next !== longest && next.openKm > longest.km
           ? aheadLead
           : {
               label: "いちばん走った日",
@@ -228,6 +226,19 @@ function Advice({ items }: { items: string[] }) {
   );
 }
 
+/**
+ * Whether the plan on record is not the one this review speaks of: an earlier
+ * version, or a week from before sessions were recorded one by one.
+ */
+function asWritten(
+  week: PlanWeek | null,
+  review: WeeklyReview | undefined,
+  isOld: boolean,
+): boolean {
+  const verdict = review?.review_data?.verdict ?? [];
+  return isOld || (verdict.length > 0 && (week == null || !isPrescribed(week)));
+}
+
 function SevenDays({
   plan,
   week,
@@ -247,9 +258,9 @@ function SevenDays({
   todayIso: string;
 }) {
   const block =
-    plan == null || week == null ? null : blockOf(plan, week);
+    plan == null || week == null ? null : weekOfBlock(plan.blocks, week);
   const verdict = review?.review_data?.verdict ?? [];
-  const written = week == null || isOld || !isPrescribed(week);
+  const written = asWritten(week, review, isOld);
   const days = week?.days ?? blankDays(review?.week_start_date ?? todayIso);
   const drawn = figure.some((day) => day.km + day.plannedKm > 0);
   return (
@@ -272,8 +283,8 @@ function SevenDays({
               .filter(Boolean)
               .join("")
               .replace(/、$/, "です。")}
-            {!isOld &&
-              week != null &&
+            {week != null &&
+              !written &&
               hasEstimate(week.days) &&
               "時間で決めた予定は、ペースから距離に直しています。"}
             {figure.some((day) => day.hrOut) &&
@@ -283,13 +294,15 @@ function SevenDays({
       )}
       {isOld && (
         <Prose>
-          下の予定は、この版を書いたときのものです。{" "}
+          {verdict.length > 0
+            ? "下の予定は、この版に残っているものです。"
+            : "この版には予定が残っていないので、走ったランだけを出しています。"}{" "}
           <button type="button" className="nx-button" onClick={onLatest}>
             最新の版に戻る
           </button>
         </Prose>
       )}
-      {written && verdict.length > 0 ? (
+      {written ? (
         <WeekLines
           label="7日間"
           rows={writtenRows(days, verdict, todayIso)}
@@ -306,10 +319,10 @@ function SevenDays({
           />
         )
       )}
-      {(verdict.length > 0 || (week != null && isPrescribed(week))) && (
+      {(verdict.length > 0 || (!isOld && week != null && isPrescribed(week))) && (
         <Caption>
           ひとことは、予定を立てたときにコーチが書いたものです。
-          {written && verdict.length > 0 && "走った結果との照合はしていません。"}
+          {written && "走った結果との照合はしていません。"}
         </Caption>
       )}
     </Section>
@@ -334,24 +347,17 @@ function WeekPage({ start, todayIso }: { start: string; todayIso: string }) {
   const week =
     plan.data?.weeks.find((candidate) => candidate.week_start === start) ??
     null;
-  const all =
+  const runs = activities.data ?? [];
+  const figure =
     week == null
       ? []
-      : figureDays(week.days, activities.data ?? [], todayIso, (date) =>
-          ladderStepOn(week, date, todayIso),
-        );
-  // Today's plan is not the one this version was written for.
-  const figure = isOld
-    ? all.map((day) => ({
-        ...day,
-        plannedKm: 0,
-        ahead: false,
-        cap: null,
-        hrOut: false,
-      }))
-    : all;
+      : asWritten(week, review, isOld)
+        ? runDays(week.days, runs, todayIso)
+        : figureDays(week.days, runs, todayIso, (date) =>
+            ladderStepOn(week, date, todayIso),
+          );
   const leads =
-    week == null ? [] : leadsOf(week, all, activities.data, todayIso);
+    week == null ? [] : leadsOf(week, figure, activities.data, todayIso);
   const result = week == null
       ? null
       : weekResult(

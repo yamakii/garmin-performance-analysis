@@ -23,6 +23,7 @@ import {
   NOTHING_PLANNED,
   overCap,
   sessionAmount,
+  UNPLANNED_RUN,
   weekRows,
   type WeekRow,
 } from "../week/sessions";
@@ -62,6 +63,8 @@ export interface FigureDay {
   km: number;
   /** What the plan asked for in km; 0 without a planned run. */
   plannedKm: number;
+  /** The part of it still to come. */
+  openKm: number;
   /** Where nothing was run: the session is still to come, or never happened. */
   ahead: boolean;
   /** Average heart rate of the day's main run, and the cap it was given. */
@@ -72,6 +75,14 @@ export interface FigureDay {
   runs: number;
   /** The day in words, in pieces that stay whole. */
   parts: string[];
+}
+
+/** "8km", "40分 ＋流し4本"; "" for a session without an amount. */
+function amountText(prescription: Prescription): string {
+  const amount = sessionAmount(prescription);
+  return amount == null
+    ? ""
+    : `${amount.value}${amount.unit}${amount.extra === "" ? "" : ` ${amount.extra}`}`;
 }
 
 function rowParts(row: WeekRow): string[] {
@@ -101,9 +112,11 @@ export function figureDays(
   const usual = easyPace(runs, end < todayIso ? end : todayIso);
   return days.map((day) => {
     const entries = dayEntries(day, todayIso, ladderOn(day.date));
+    // The block's long run stands in for a week not prescribed yet.
+    const ladder = entries.find((entry) => entry.key === "ladder");
     const planned = plannedRuns(day).map(({ prescription, activity, outcome }) =>
       kmOf(
-        sessionAmount(prescription),
+        amountText(prescription),
         (outcome === "done" ? activity?.avg_pace_seconds_per_km : null) ??
           usual,
       ),
@@ -118,7 +131,13 @@ export function figureDays(
         (sum, run) => sum + (run.total_distance_km ?? 0),
         0,
       ),
-      plannedKm: planned.reduce((sum, km) => sum + km, 0),
+      plannedKm: planned.reduce(
+        (sum, km) => sum + km,
+        kmOf(ladder?.target ?? "", usual),
+      ),
+      openKm: entries
+        .filter((entry) => entry.ahead)
+        .reduce((sum, entry) => sum + kmOf(entry.target, usual), 0),
       ahead: open != null,
       hr: hr == null ? null : Math.round(hr),
       cap,
@@ -127,6 +146,25 @@ export function figureDays(
       parts: weekRows([day], todayIso, ladderOn).flatMap(rowParts),
     };
   });
+}
+
+/**
+ * The seven days as what was run and nothing else, for a review whose plan is
+ * not the one on record.
+ */
+export function runDays(
+  days: PlanDay[],
+  runs: ActivitySummary[],
+  todayIso: string,
+): FigureDay[] {
+  const bare = days.map((day) => ({ ...day, prescriptions: [] }));
+  return figureDays(bare, runs, todayIso, () => null).map((day) => ({
+    ...day,
+    parts:
+      day.runs === 0
+        ? ["ランなし"]
+        : day.parts.filter((part) => part !== UNPLANNED_RUN),
+  }));
 }
 
 /** True for a session asked for in minutes that the figure gives in km. */
@@ -171,13 +209,11 @@ export function weekResult(
   const dropped = count((s) => s.outcome === "skipped");
   const missing = count((s) => s.outcome === "pending" && s.date < todayIso);
   const ahead = count((s) => s.outcome === "pending" && s.date >= todayIso);
-  const over = days.filter((day) => {
-    const main = mainRun(dayEntries(day, todayIso));
-    return overCap(
-      main?.activity?.avg_heart_rate ?? null,
-      main?.hrCeiling ?? null,
-    );
-  });
+  const over = days.filter((day) =>
+    dayEntries(day, todayIso).some((entry) =>
+      overCap(entry.activity?.avg_heart_rate ?? null, entry.hrCeiling),
+    ),
+  );
   const answered = count((s) => s.activity != null);
   const extra = activities.length - answered;
   const strength = days.flatMap((day) =>
@@ -242,7 +278,6 @@ function writtenPlan(
   }
   // The rows of a review carry the fields of the prescriptions it saved.
   const plan = row as unknown as Prescription;
-  const amount = sessionAmount(plan);
   return {
     name:
       plan.session_type === "rest"
@@ -251,10 +286,7 @@ function writtenPlan(
           ? purposeLabel(plan)
           : (row.session ?? purposeLabel(plan)).replace(/\s*\d+分$/, ""),
     hr: plan.hr_high != null ? `${plan.hr_high}まで` : "",
-    amount:
-      amount == null
-        ? ""
-        : `${amount.value}${amount.unit}${amount.extra === "" ? "" : ` ${amount.extra}`}`,
+    amount: amountText(plan),
   };
 }
 

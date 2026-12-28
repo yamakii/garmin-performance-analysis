@@ -1,13 +1,20 @@
-import type { MonthPlan, PlanWeek } from "../../types";
+import type { PlanWeek, TrainingBlock } from "../../types";
 import { phaseLabel } from "../../utils/planLabels";
 import { daysBetween } from "../dates";
 
-/** "ビルド期の2週目", and how long the block is. */
-export function blockOf(
-  plan: MonthPlan,
-  week: PlanWeek,
-): { title: string; length: string } | null {
-  for (const { phase, start_date: start, end_date: end } of plan.blocks) {
+export interface WeekOfBlock {
+  /** "ビルド期の2週目" */
+  title: string;
+  /** "ビルド期は全部で5週です。" */
+  length: string;
+}
+
+/** Which week of which training block a week is; null outside of every block. */
+export function weekOfBlock(
+  blocks: TrainingBlock[],
+  week: Pick<PlanWeek, "week_start" | "week_end">,
+): WeekOfBlock | null {
+  for (const { phase, start_date: start, end_date: end } of blocks) {
     if (
       start != null &&
       end != null &&

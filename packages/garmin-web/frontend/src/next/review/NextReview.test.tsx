@@ -226,8 +226,29 @@ describe("NextReview", () => {
     ).toHaveLength(2);
     expect(table.querySelector(".nx-out")).toBeNull();
 
+    // The pressed day keeps to the runs too.
+    const figure = screen.getByRole("slider");
+    fireEvent.keyDown(figure, { key: "Home" });
+    expect(figure).toHaveAttribute(
+      "aria-valuetext",
+      "4月13日 月曜 ラン 8.2km、平均心拍151、6:19/km",
+    );
+
     fireEvent.click(screen.getByRole("button", { name: "最新の版に戻る" }));
     expect(screen.queryByText("はじめの案です。")).toBeNull();
+  });
+
+  it("shows only the runs for an earlier version without a plan", async () => {
+    const bare = { ...EARLIER, review_data: { overall: "文だけの版です。" } };
+    show({ versions: [REVIEW, bare] });
+    fireEvent.change(await screen.findByRole("combobox"), {
+      target: { value: "1" },
+    });
+    expect(screen.getByText(/この版には予定が残っていない/)).toBeInTheDocument();
+    const table = screen.getByRole("table", { name: "7日間" });
+    expect(table).toHaveTextContent("走ったラン");
+    expect(table).not.toHaveTextContent("イージー");
+    expect(table.querySelector(".nx-out")).toBeNull();
   });
 
   it("shows the days of a week nobody reviewed", async () => {
