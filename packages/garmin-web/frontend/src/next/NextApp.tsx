@@ -1,7 +1,5 @@
 import { lazy, Suspense } from "react";
-import { Route, Routes } from "react-router-dom";
-// The face of the new look. Imported here and not in main.tsx, so the current
-// pages do not load it.
+import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import "@fontsource/zen-kaku-gothic-new/400.css";
 import "@fontsource/zen-kaku-gothic-new/500.css";
 import "@fontsource/zen-kaku-gothic-new/700.css";
@@ -19,28 +17,47 @@ const NextPlan = lazy(() => import("./plan/NextPlan"));
 const NextReviews = lazy(() => import("./review/NextReviews"));
 const NextReview = lazy(() => import("./review/NextReview"));
 const NextNote = lazy(() => import("./notes/NextNote"));
-const NotFound = lazy(() => import("../pages/NotFound"));
+const NotFound = lazy(() => import("./NotFound"));
 
-/** The pages of the new look, under /next until all of them are ready (#1894). */
+/** `/trends` was split in two (#892); old bookmarks land on the condition page. */
+function TrendsRedirect() {
+  const { hash, search } = useLocation();
+  return <Navigate to={{ pathname: "/condition", hash, search }} replace />;
+}
+
+/** The pages were tried out under /next before the switch (#1931). */
+function TrialRedirect() {
+  const { hash, pathname, search } = useLocation();
+  return (
+    <Navigate
+      to={{ pathname: pathname.replace(/^\/next/, "") || "/", hash, search }}
+      replace
+    />
+  );
+}
+
+/** The site: every page in the look that is read from its figures (#1894). */
 export default function NextApp() {
   return (
     <NextShell>
       <Suspense fallback={<Waiting />}>
         <Routes>
-          <Route path="/next" element={<NextHome />} />
-          <Route path="/next/condition" element={<NextCondition />} />
-          <Route path="/next/activities/:id" element={<NextRun />} />
-          <Route path="/next/performance" element={<NextPerformance />} />
-          <Route path="/next/goal" element={<NextGoal />} />
-          <Route path="/next/activities" element={<NextRuns />} />
-          <Route path="/next/plan" element={<NextPlan />} />
-          <Route path="/next/weekly-reviews" element={<NextReviews />} />
+          <Route path="/" element={<NextHome />} />
+          <Route path="/condition" element={<NextCondition />} />
+          <Route path="/activities/:id" element={<NextRun />} />
+          <Route path="/performance" element={<NextPerformance />} />
+          <Route path="/goal" element={<NextGoal />} />
+          <Route path="/activities" element={<NextRuns />} />
+          <Route path="/plan" element={<NextPlan />} />
+          <Route path="/weekly-reviews" element={<NextReviews />} />
           <Route
-            path="/next/weekly-reviews/:weekStart"
+            path="/weekly-reviews/:weekStart"
             element={<NextReview />}
           />
-          <Route path="/next/weekly-notes" element={<NextNote />} />
-          <Route path="/next/weekly-notes/:weekStart" element={<NextNote />} />
+          <Route path="/weekly-notes" element={<NextNote />} />
+          <Route path="/weekly-notes/:weekStart" element={<NextNote />} />
+          <Route path="/trends" element={<TrendsRedirect />} />
+          <Route path="/next/*" element={<TrialRedirect />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </Suspense>

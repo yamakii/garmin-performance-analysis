@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { NavLink } from "react-router-dom";
+import { createPath, NavLink, useLocation } from "react-router-dom";
 import { formatHeaderDate } from "../utils/format";
 
 function navLinkClass({ isActive }: { isActive: boolean }): string {
@@ -33,6 +33,7 @@ export default function Layout({
   /** Injectable clock for tests. */
   today?: Date;
 }) {
+  const location = useLocation();
   return (
     <div className="min-h-screen bg-paper text-ink">
       <a
@@ -41,6 +42,11 @@ export default function Layout({
       >
         本文へスキップ
       </a>
+      {/* Another router serves the new look, so this is a full load. */}
+      <p className="mx-auto max-w-[880px] px-6 pt-3 text-[13px] text-ink-muted">
+        前の画面です。
+        <a href={createPath(location)}>このページを新しい画面で見る</a>
+      </p>
       <header className="border-b border-hairline">
         <div className="mx-auto flex min-h-[52px] max-w-[880px] flex-wrap items-center gap-x-6 px-6">
           <NavLink

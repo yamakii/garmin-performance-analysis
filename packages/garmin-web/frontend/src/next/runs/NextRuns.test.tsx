@@ -65,7 +65,7 @@ function Address() {
 
 function open(search = "") {
   return render(
-    <MemoryRouter initialEntries={[`/next/activities${search}`]}>
+    <MemoryRouter initialEntries={[`/activities${search}`]}>
       <NextRuns now={NOW} />
       <Address />
     </MemoryRouter>,
@@ -103,7 +103,7 @@ describe("NextRuns", () => {
     ]);
     expect(within(june).getAllByRole("link")[0]).toHaveAttribute(
       "href",
-      "/next/activities/5",
+      "/activities/5",
     );
   });
 
@@ -242,7 +242,7 @@ describe("NextRuns", () => {
     expect(screen.getByText("5月12日 日曜")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "見本ハーフ" })).toHaveAttribute(
       "href",
-      "/next/activities/2",
+      "/activities/2",
     );
     expect(figure).toHaveAttribute(
       "aria-valuetext",

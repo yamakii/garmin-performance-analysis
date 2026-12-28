@@ -67,7 +67,7 @@ describe("NextReviews", () => {
     const [latest, before] = rows;
     expect(within(latest).getByRole("link")).toHaveAttribute(
       "href",
-      "/next/weekly-reviews/2026-04-13",
+      "/weekly-reviews/2026-04-13",
     );
     expect(latest).toHaveTextContent("4月13日〜19日");
     expect(latest).toHaveTextContent("22.3km");

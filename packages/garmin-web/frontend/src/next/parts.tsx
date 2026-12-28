@@ -2,7 +2,6 @@ import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import type { QueryLike } from "../components/QueryBoundary";
 import { formatDateTime } from "../utils/format";
-import { nextPath } from "./links";
 import { cutText } from "./text";
 
 /** Parts two halves of one line, where a comma would join them. */
@@ -192,7 +191,7 @@ export function Caption({ children }: { children: ReactNode }) {
   return <p className="nx-caption">{children}</p>;
 }
 
-/** A link that opens the /next page once there is one (see `links.ts`). */
+/** A link in the ink-blue of the look. */
 export function NextLink({
   to,
   children,
@@ -201,7 +200,7 @@ export function NextLink({
   children: ReactNode;
 }) {
   return (
-    <Link to={nextPath(to)} className="nx-link">
+    <Link to={to} className="nx-link">
       {children}
     </Link>
   );

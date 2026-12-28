@@ -1,11 +1,11 @@
 /*
- * The "read it from the figure" look (#1894), used under /next only.
+ * The "read it from the figure" look (#1894).
  *
  * One face (Zen Kaku Gothic New) in three weights, a white ground, ink, one
  * blue for what was run and for links, and one red that means a reading left
  * its usual range on the bad side. Every colour and every type size of the new
  * pages is written in this file: next.css.test.ts fails on one anywhere else.
- * Everything is scoped under `.nx`, so the current pages are untouched.
+ * Everything is scoped under `.nx`, so the old look under /old is untouched.
  */
 .nx {
   --nx-ground: #ffffff;
@@ -33,11 +33,6 @@
   line-height: 1.75;
   font-variant-numeric: tabular-nums;
   font-feature-settings: "palt";
-}
-
-html:has(.nx),
-html:has(.nx) body {
-  background: #ffffff;
 }
 
 .nx-column {
@@ -212,6 +207,8 @@ html:has(.nx) body {
 }
 
 .nx-statement {
+  /* Large text breaks between phrases, not inside a word, where supported. */
+  word-break: auto-phrase;
   padding-top: 10px;
   font-size: 20px;
   font-weight: 500;
@@ -1646,6 +1643,7 @@ html:has(.nx) body {
 
 /* The coach's own headline, in place of the large numbers of other pages. */
 .nx .nx-headline {
+  word-break: auto-phrase;
   max-width: 24em;
   padding-top: 10px;
   font-size: 26px;
@@ -1661,6 +1659,7 @@ html:has(.nx) body {
 }
 
 .nx-quote blockquote {
+  word-break: auto-phrase;
   font-size: 20px;
   line-height: 1.6;
 }
@@ -1677,8 +1676,9 @@ html:has(.nx) body {
   border-bottom-color: var(--nx-ink);
 }
 
-.nx-compare thead th + th {
+.nx .nx-compare thead th {
   padding-left: 12px;
+  text-align: right;
 }
 
 .nx-compare thead svg {

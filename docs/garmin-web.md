@@ -55,7 +55,44 @@ Open http://localhost:5173 during development.
 
 ## Design system
 
-The frontend follows the **Morning Brief** design system (Epic #1115; spec in
+The look is "read it from the figure" (Epic #1894), in `frontend/src/next/`. It
+replaced Morning Brief at the everyday addresses (#1931). The old look is served
+under `/old` by a router of its own (`frontend/src/OldApp.tsx`) until it is
+removed; each page of the one links to the same page of the other. `/next/…`,
+where the pages were tried out, sends on to the everyday address.
+
+- One face (Zen Kaku Gothic New). Every colour, type size and class lives in
+  `frontend/src/next/next.css`, scoped under `.nx`; `next.css.test.ts` fails on a colour or an inline style anywhere else.
+- `week/WeekTable.tsx` draws days of the plan with what was run (home, plan and
+  weekly review share it); `week/sessions.ts` puts a day into words.
+- `parts.tsx` holds the text parts (heading, large numbers, sections, loading
+  and failure), `figure/` the SVG figures. `Figure` measures its column and lets
+  a press, a slide or the arrow keys read one position; the values change in
+  place instead of in a tooltip. Positions laid out in rows, like a month's
+  days, pass `rows`.
+- Red means out of range on the bad side: a morning reading outside the
+  athlete's own range, this morning or for three days in a row
+  (`condition/reading.ts`), any morning of the week a coach's note is on whose
+  HRV was under that day's band (`notes/mornings.ts`), a load above its 1.3 limit, a run whose average
+  heart rate went over the cap it was given, and a long run that faded by more
+  than 5% (`performance/series.ts`).
+- Sentences are made from the numbers and name no cause.
+
+| Route | What the page shows |
+|-------|---------------------|
+| `/` | the week in one figure (distance, load and the mornings), today, the last run, the week and the race (#1897) |
+| `/condition` | eight weeks of the body on one day axis, then weight and energy (#1895) |
+| `/activities/:id` | one run: the answer in large numbers, the flow and the lap table, against the usual range, the coach's words, plan and course (#1898) |
+| `/performance` | five rows on one month axis (whole months, or years over the whole record), form per sensor, the rest under さらに詳しく (#1899) |
+| `/goal` | the prediction against the target, the races, the rules agreed with the coach (#1900) |
+| `/activities` | the runs of a period by month, with search by name and place (#1901) |
+| `/plan` | days to the race, long runs planned and run on one week axis up to the race, this week's table, the month as bars (`?month=`) with a link to each week's review, every training block (#1902) |
+| `/weekly-reviews[/:weekStart]` | distance and heart rate of the seven days over the week table with the coach's comments; an earlier version shows its own plan beside the runs (#1903) |
+| `/weekly-notes[/:weekStart]` | a note of blocks opens with the coach's headline and keeps the coach's order; a note of text opens with the week's distance and the mornings of low HRV; the mornings stand under what was run each day (#1929) |
+
+### The old look (`/old`)
+
+`/old` follows the **Morning Brief** design system (Epic #1115; spec in
 `docs/design/morning-brief-handoff.md`, mocks in the Claude Design project it
 links). Two faces (BIZ UDPGothic for prose, IBM Plex Mono for every number,
 date and label), a paper ground with near-black ink, one accent (teal) for
@@ -86,50 +123,13 @@ server, `frontend/src/utils/emoji.ts` in the browser. Three layers keep it out:
   emoji in a non-test source file (comments included), and component tests
   assert rendered output with `expectNoPictographs` from `src/test/utils.tsx`.
 
-### The next look (`/next`)
-
-A new look, "read it from the figure", is being built page by page under
-`/next` (Epic #1894) and replaces Morning Brief in one switch once every page is
-there. Until then the current pages neither change nor link to it, and a link
-inside `/next` to a page that is not built yet opens the current one
-(`frontend/src/next/links.ts`).
-
-- One face (Zen Kaku Gothic New), loaded only under `/next`. Every colour, type
-  size and class lives in `frontend/src/next/next.css`, scoped under `.nx`;
-  `next.css.test.ts` fails on a colour or an inline style anywhere else.
-- `week/WeekTable.tsx` draws days of the plan with what was run (home, plan and
-  weekly review share it); `week/sessions.ts` puts a day into words.
-- `parts.tsx` holds the text parts (heading, large numbers, sections, loading
-  and failure), `figure/` the SVG figures. `Figure` measures its column and lets
-  a press, a slide or the arrow keys read one position; the values change in
-  place instead of in a tooltip. Positions laid out in rows, like a month's
-  days, pass `rows`.
-- Red means out of range on the bad side: a morning reading outside the
-  athlete's own range, this morning or for three days in a row
-  (`condition/reading.ts`), any morning of the week a coach's note is on whose
-  HRV was under that day's band (`notes/mornings.ts`), a load above its 1.3 limit, a run whose average
-  heart rate went over the cap it was given, and a long run that faded by more
-  than 5% (`performance/series.ts`).
-- Sentences are made from the numbers and name no cause.
-
-| Route | Replaces | State |
-|-------|----------|-------|
-| `/next` | `/` | built (#1897) |
-| `/next/condition` | `/condition` | built (#1895) |
-| `/next/activities/:id` | `/activities/:id` | built (#1898) |
-| `/next/performance` | `/performance` | built (#1899): five rows on one month axis (whole months, or years over the whole record), form per sensor, the rest under さらに詳しく |
-| `/next/goal` | `/goal` | built (#1900) |
-| `/next/activities` | `/activities` | built (#1901) |
-| `/next/plan` | `/plan` | built (#1902): days to the race, long runs planned and run on one week axis up to the race, this week's table, the month as bars (`?month=`) with a link to each week's review, every training block |
-| `/next/weekly-reviews[/:weekStart]` | `/weekly-reviews[/:weekStart]` | built (#1903): distance and heart rate of the seven days over the week table with the coach's comments; an earlier version shows its own plan beside the runs |
-| `/next/weekly-notes[/:weekStart]` | `/weekly-notes[/:weekStart]` | built (#1929): a note of blocks opens with the coach's headline and keeps the coach's order; a note of text opens with the week's distance and the mornings of low HRV; the mornings stand under what was run each day |
-
 ## Pages
 
 The SPA follows one information-architecture rule: **one page answers one
 question** (Epic #890). The six nav entries are the six questions; detail and
 fallback routes hang off a list page and stay out of the nav. Page components
-live in `packages/garmin-web/frontend/src/pages/`.
+live in `packages/garmin-web/frontend/src/next/`; the tables below describe the
+pages of the old look (`frontend/src/pages/`), which carry the same questions.
 
 | Route | Nav label | Question | Main content |
 |-------|-----------|----------|--------------|

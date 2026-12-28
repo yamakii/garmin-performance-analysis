@@ -5,7 +5,6 @@ import type { ActivitySummary, WeeklyReview } from "../../types";
 import { formatDuration, toIsoDate } from "../../utils/format";
 import { raceTime } from "../../utils/raceTime";
 import { addDays } from "../dates";
-import { nextPath } from "../links";
 import {
   Caption,
   DateHeading,
@@ -81,7 +80,7 @@ function Row({
   return (
     <li>
       <Link
-        to={nextPath(`/weekly-reviews/${start}`)}
+        to={`/weekly-reviews/${start}`}
         className="nx-review-row"
       >
         <span className="nx-review-dates">
