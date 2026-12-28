@@ -101,8 +101,9 @@ inside `/next` to a page that is not built yet opens the current one
   and failure), `figure/` the SVG figures. `Figure` measures its column and lets
   a press, a slide or the arrow keys read one position; the values change in
   place instead of in a tooltip.
-- Red means one thing: a reading outside the athlete's usual range on the bad
-  side, this morning or for three days in a row (`condition/reading.ts`).
+- Red means out of range on the bad side: a morning reading outside the
+  athlete's own range, this morning or for three days in a row
+  (`condition/reading.ts`), and a weekly load above its 1.3 limit.
 - Sentences are made from the numbers and name no cause.
 
 | Route | Replaces | State |

@@ -141,14 +141,20 @@ export default function Weight({ data }: { data: BodyCompositionTrend }) {
     return <Prose>体重の記録がまだありません。</Prose>;
   }
   const kg = weight.map((reading) => reading.kg);
+  const from = weight[0].date;
+  const to = weight[weight.length - 1].date;
+  // The sentence names two days, so it only takes what was measured on both.
   const changes = [{ label: "体重", readings: weight }, ...parts].filter(
-    ({ readings }) => readings.length > 1,
+    ({ readings }) =>
+      readings.length > 1 &&
+      readings[0].date === from &&
+      readings[readings.length - 1].date === to,
   );
   return (
     <>
       {changes.length > 0 && (
         <Prose>
-          {longDate(weight[0].date)}と{longDate(weight[weight.length - 1].date)}
+          {longDate(from)}と{longDate(to)}
           を比べると、{changeText(changes)}
           {data.change.muscle_loss_warning &&
             "除脂肪の減りが大きめです。減量のペースを緩めてください。"}
@@ -158,15 +164,22 @@ export default function Weight({ data }: { data: BodyCompositionTrend }) {
       {parts.length > 0 && (
         <table className="nx-table">
           <tbody>
-            {parts.map(({ label, readings }) => (
-              <tr key={label}>
-                <th scope="row">{label}</th>
-                <td>
-                  {longDate(readings[0].date)} {readings[0].kg.toFixed(1)}kg
-                </td>
-                <td>{readings[readings.length - 1].kg.toFixed(1)}kg</td>
-              </tr>
-            ))}
+            {parts.map(({ label, readings }) => {
+              const first = readings[0];
+              const last = readings[readings.length - 1];
+              return (
+                <tr key={label}>
+                  <th scope="row">{label}</th>
+                  <td>
+                    {longDate(first.date)} {first.kg.toFixed(1)}kg
+                  </td>
+                  <td>
+                    {last.date !== to && `${longDate(last.date)} `}
+                    {last.kg.toFixed(1)}kg
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       )}

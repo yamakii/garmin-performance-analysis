@@ -29,7 +29,7 @@ function signed(value: number): string {
 function dayText(day: EnergyBalanceDay): string {
   if (day.balance_kcal == null || !day.used) {
     return reasonLabel(
-      day.intake_status === "ok" || day.intake_status === "settled"
+      day.intake_status === "settled" || day.intake_status === "provisional"
         ? day.expenditure_status
         : day.intake_status,
     );

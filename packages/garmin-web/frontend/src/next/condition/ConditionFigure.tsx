@@ -34,7 +34,7 @@ function dayLabel(iso: string, previous: string | null): string {
     : shortDate(iso);
 }
 
-/** The Mondays of the axis and, at its right end, the latest day. */
+/** The first day of each week and, at its right end, the latest day. */
 function DayTicks({
   days,
   y,
@@ -45,21 +45,21 @@ function DayTicks({
   width: number;
 }) {
   const latest = days[days.length - 1].date;
-  const mondays = days.flatMap(({ date }, index) =>
+  const weekStarts = days.flatMap(({ date }, index) =>
     index % 7 === 0 ? [{ date, x: (index * width) / days.length }] : [],
   );
   return (
     <>
-      {mondays.map(({ date, x }, index) =>
+      {weekStarts.map(({ date, x }, index) =>
         // The latest day needs the room at the right end.
         x > width - 40 ? null : (
           <text key={date} x={round(x)} y={y} className="nx-t-tick">
-            {dayLabel(date, mondays[index - 1]?.date ?? null)}
+            {dayLabel(date, weekStarts[index - 1]?.date ?? null)}
           </text>
         ),
       )}
       <text x={width} y={y} textAnchor="end" className="nx-t-today">
-        {dayLabel(latest, mondays[mondays.length - 1].date)}
+        {dayLabel(latest, weekStarts[weekStarts.length - 1].date)}
       </text>
     </>
   );

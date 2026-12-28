@@ -36,8 +36,9 @@ def get_daily_wellness_endpoint(
 ) -> list[dict[str, Any]]:
     """Resting HR, HRV, sleep and readiness of every day of the last ``weeks``.
 
-    Read-only and without a verdict (#1895). The window starts on a Monday and
-    ends on the latest recorded day; a day nobody recorded carries nulls.
+    Read-only and without a verdict (#1895). The window starts on the first day
+    of a week and ends on the latest recorded day; a day nobody recorded carries
+    nulls.
     """
     with get_connection(_db_path(request)) as conn:
         return recovery_queries.get_daily_wellness(conn, weeks)

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { DailyWellness, MetricBaseline } from "../../types";
 import { addDays } from "../dates";
-import { weekMeans } from "../figure/scale";
+import { brokenPath, weekMeans } from "../figure/scale";
 import { isOut, metricReading, redDays, usualBand } from "./reading";
 import { conditionSentences } from "./sentences";
 
@@ -89,6 +89,13 @@ describe("what turns red", () => {
     expect(means[6]).toBe(1);
     expect(means[7]).toBeNull();
     expect(means[8]).toBe(1);
+    const points = means.slice(5).map((mean, x) =>
+      mean == null ? null : { x, y: mean },
+    );
+    expect(brokenPath(points)).toBe("M1 1M3 1");
+    expect(
+      brokenPath([{ x: 0, y: 1 }, { x: 1, y: 2 }, null, { x: 3, y: 4 }]),
+    ).toBe("M0 1L1 2M3 4");
   });
 });
 

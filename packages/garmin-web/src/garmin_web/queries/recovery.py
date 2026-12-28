@@ -10,6 +10,9 @@ from typing import Any, cast
 
 import duckdb
 from garmin_mcp.database.db_reader import GarminDBReader
+from garmin_mcp.utils.week import week_start
+
+from garmin_web.queries.settings import get_week_start_day
 
 
 def get_recovery_trend(
@@ -38,8 +41,8 @@ def get_daily_wellness(
 ) -> list[dict[str, Any]]:
     """Every day of the last ``weeks`` full weeks plus the week in progress.
 
-    The window ends on the latest recorded day and starts on a Monday, so it
-    lines up with the weekly distance. A day without a record is a row of
+    The window ends on the latest recorded day and starts on the athlete's own
+    week-start day, so it lines up with the weekly distance. A day without a record is a row of
     nulls: the reader of a chart has to see the gap (#1895).
     """
     latest: date | None = conn.execute(
@@ -47,7 +50,8 @@ def get_daily_wellness(
     ).fetchall()[0][0]
     if latest is None:
         return []
-    start = latest - timedelta(days=latest.weekday() + 7 * weeks)
+    this_week = week_start(latest, get_week_start_day(conn))
+    start = this_week - timedelta(days=7 * weeks)
     rows = conn.execute(
         f"SELECT CAST(date AS DATE), {', '.join(_DAILY_WELLNESS_FIELDS)} "
         "FROM daily_wellness WHERE date BETWEEN ? AND ?",

@@ -12,18 +12,40 @@ export interface WeekSpan {
   ongoing: boolean;
 }
 
+/**
+ * The load ends with the last run, the axis with the last morning. A week with
+ * a morning but no run yet (every Monday) is added empty; its load is still the
+ * one the last run left.
+ */
+function weeksWithoutRun(load: AcwrTrend, dates: string[]) {
+  const newest = load.trend.weeks.at(-1);
+  if (newest == null) {
+    return [];
+  }
+  const missing = Math.floor(
+    daysBetween(newest.week_start, dates[dates.length - 1]) / 7,
+  );
+  return Array.from({ length: Math.max(0, missing) }, (_, index) => ({
+    week_start: addDays(newest.week_start, (index + 1) * 7),
+    load_km: 0,
+    acwr: index === missing - 1 ? load.current.acwr : null,
+  }));
+}
+
 /** The weeks that fall on the axis; the last one ends on its latest day. */
 export function weekSpans(load: AcwrTrend, dates: string[]): WeekSpan[] {
   if (dates.length === 0) {
     return [];
   }
   const latest = dates.length - 1;
-  return load.trend.weeks.flatMap((week) => {
+  const weeks = [...load.trend.weeks, ...weeksWithoutRun(load, dates)];
+  return weeks.flatMap((week, index) => {
     const first = daysBetween(dates[0], week.week_start);
     if (first < 0 || first > latest) {
       return [];
     }
-    const ongoing = first + 6 > latest;
+    // The load's own last day can be past the axis, or before it.
+    const ongoing = index === weeks.length - 1 && first + 6 > latest;
     return [
       {
         start: week.week_start,
