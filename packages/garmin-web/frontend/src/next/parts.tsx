@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import type { QueryLike } from "../components/QueryBoundary";
 import { nextPath } from "./links";
+import { cutText } from "./text";
 
 /** The page's heading: the day (or the run, the race) it is about. */
 export function DateHeading({ children }: { children: ReactNode }) {
@@ -43,6 +44,50 @@ export function Leads({ items }: { items: LeadItem[] }) {
 
 export function Prose({ children }: { children: ReactNode }) {
   return <p className="nx-prose">{children}</p>;
+}
+
+/** One line under the large numbers: what they come to. */
+export function Statement({ children }: { children: ReactNode }) {
+  return <p className="nx-statement">{children}</p>;
+}
+
+/** A row that opens in place; `note` hints at what is inside while closed. */
+export function Fold({
+  title,
+  note,
+  children,
+}: {
+  title: string;
+  note?: string;
+  children: ReactNode;
+}) {
+  return (
+    <details className="nx-fold">
+      <summary>
+        <span className="nx-fold-title">{title}</span>
+        {note != null && <span className="nx-fold-note">{note}</span>}
+      </summary>
+      {children}
+    </details>
+  );
+}
+
+/** Longest saved text shown whole, in characters: about ten lines on a phone. */
+const TEXT_LIMIT = 240;
+
+/** The coach's saved words: a long text opens with its start, the rest folds. */
+export function LongText({ text }: { text: string }) {
+  const [start, rest] = cutText(text, TEXT_LIMIT);
+  const paragraphs = (part: string) =>
+    part
+      .split(/\n+/)
+      .map((paragraph) => <Prose key={paragraph}>{paragraph}</Prose>);
+  return (
+    <>
+      {paragraphs(start)}
+      {rest !== "" && <Fold title="続きを読む">{paragraphs(rest)}</Fold>}
+    </>
+  );
 }
 
 /** How to read the figure above it. */
