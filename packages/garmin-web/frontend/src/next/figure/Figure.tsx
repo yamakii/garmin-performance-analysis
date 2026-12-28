@@ -33,6 +33,11 @@ interface FigureProps {
   describe: (index: number) => string;
   /** Shown beside the name of the picked position, above the figure. */
   detail?: (index: number) => ReactNode;
+  /**
+   * A mouse press holds its position until the next one, so that a link in
+   * `detail` can be reached; without it the position goes when the mouse does.
+   */
+  pressHolds?: boolean;
   /** Text above the figure while nothing is picked. */
   hint: ReactNode;
   children: (frame: FigureFrame) => ReactNode;
@@ -54,12 +59,14 @@ export default function Figure({
   nameOf,
   describe,
   detail,
+  pressHolds = false,
   hint,
   children,
 }: FigureProps) {
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(FALLBACK_WIDTH);
   const [picked, setPicked] = useState<number | null>(null);
+  const [held, setHeld] = useState(false);
 
   useEffect(() => {
     const element = box.current;
@@ -96,6 +103,10 @@ export default function Figure({
       setPicked(Math.min(count - 1, Math.max(0, index)));
     }
   };
+  const clear = () => {
+    setHeld(false);
+    setPicked(null);
+  };
   const step = (by: number) => moveTo(at + by);
 
   const onKeyDown = (event: KeyboardEvent) => {
@@ -108,7 +119,7 @@ export default function Figure({
       End: count - 1,
     }[event.key];
     if (event.key === "Escape") {
-      setPicked(null);
+      clear();
     } else if (target != null) {
       event.preventDefault();
       moveTo(target);
@@ -151,7 +162,7 @@ export default function Figure({
               <button
                 type="button"
                 className="nx-button"
-                onClick={() => setPicked(null)}
+                onClick={clear}
               >
                 最新に戻す
               </button>
@@ -169,15 +180,21 @@ export default function Figure({
         aria-valuemax={Math.max(0, count - 1)}
         aria-valuenow={at}
         aria-valuetext={count > 0 ? `${nameOf(at)} ${describe(at)}` : undefined}
-        onPointerDown={pickAt}
+        onPointerDown={(event) => {
+          setHeld(pressHolds);
+          pickAt(event);
+        }}
         onPointerMove={(event) => {
           // A mouse reads by hovering; a finger has to be down.
-          if (event.pointerType === "mouse" || event.buttons > 0) {
+          if (
+            (event.pointerType === "mouse" && !held) ||
+            event.buttons > 0
+          ) {
             pickAt(event);
           }
         }}
         onPointerLeave={(event) => {
-          if (event.pointerType === "mouse") {
+          if (event.pointerType === "mouse" && !held) {
             setPicked(null);
           }
         }}

@@ -166,12 +166,14 @@ function GroupRows({ group }: { group: RunGroup }) {
 function Summary({
   runs,
   kind,
+  text,
   period,
   from,
   today,
 }: {
   runs: ActivitySummary[];
   kind: Kind;
+  text: string;
   period: Period;
   from: string | null;
   today: string;
@@ -192,7 +194,7 @@ function Summary({
       {longest !== "" && <Statement>{longest}</Statement>}
       <DistanceFigure
         // A pick belongs to the bars it was made on.
-        key={`${period} ${kind}`}
+        key={`${period} ${kind} ${text}`}
         runs={runs}
         from={from ?? runs[runs.length - 1].activity_date}
         today={today}
@@ -378,6 +380,7 @@ export default function NextRuns({
         <Summary
           runs={runs}
           kind={kind}
+          text={text}
           period={period}
           from={from}
           today={today}

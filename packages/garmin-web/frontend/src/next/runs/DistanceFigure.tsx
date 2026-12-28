@@ -126,6 +126,7 @@ export default function DistanceFigure({
     <>
       <Figure
         label="走った距離"
+        pressHolds={!byMonth}
         height={BASE + 22}
         count={bars.length}
         xOf={(index, width) => xOf(bars[index].slot, width)}

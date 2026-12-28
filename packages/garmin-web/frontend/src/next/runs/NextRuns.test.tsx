@@ -240,6 +240,39 @@ describe("NextRuns", () => {
     );
   });
 
+  it("test_a_mouse_press_stays_until_the_next", async () => {
+    stub(RUNS);
+    open();
+    const figure = await screen.findByRole("slider", { name: "走った距離" });
+    const links = () => screen.getAllByRole("link").length;
+    fireEvent.pointerMove(figure, { pointerType: "mouse", clientX: 1 });
+    expect(links()).toBe(5);
+    fireEvent.pointerLeave(figure, { pointerType: "mouse" });
+    expect(links()).toBe(4);
+    fireEvent.pointerDown(figure, { pointerType: "mouse", clientX: 1 });
+    fireEvent.pointerMove(figure, { pointerType: "mouse", clientX: 340 });
+    fireEvent.pointerLeave(figure, { pointerType: "mouse" });
+    expect(screen.getByText("5月12日 日曜")).toBeInTheDocument();
+    // Let go, it reads by hovering again.
+    press("最新に戻す");
+    fireEvent.pointerMove(figure, { pointerType: "mouse", clientX: 1 });
+    fireEvent.pointerLeave(figure, { pointerType: "mouse" });
+    expect(screen.queryByText("5月12日 日曜")).toBeNull();
+  });
+
+  it("test_a_search_drops_the_pick", async () => {
+    stub(RUNS);
+    open();
+    const figure = await screen.findByRole("slider", { name: "走った距離" });
+    fireEvent.keyDown(figure, { key: "Home" });
+    fireEvent.change(screen.getByRole("searchbox"), {
+      target: { value: "朝ラン" },
+    });
+    expect(rows()).toHaveLength(1);
+    expect(screen.queryByText("6月2日 日曜")).toBeNull();
+    expect(screen.getByText("押すとその日のランが出ます")).toBeInTheDocument();
+  });
+
   it("test_run_without_readings_is_still_listed", async () => {
     stub([
       run({
