@@ -102,7 +102,8 @@ inside `/next` to a page that is not built yet opens the current one
 - `parts.tsx` holds the text parts (heading, large numbers, sections, loading
   and failure), `figure/` the SVG figures. `Figure` measures its column and lets
   a press, a slide or the arrow keys read one position; the values change in
-  place instead of in a tooltip.
+  place instead of in a tooltip. Positions laid out in rows, like a month's
+  days, pass `rows`.
 - Red means out of range on the bad side: a morning reading outside the
   athlete's own range, this morning or for three days in a row
   (`condition/reading.ts`), a load above its 1.3 limit, a run whose average
@@ -116,6 +117,7 @@ inside `/next` to a page that is not built yet opens the current one
 | `/next/condition` | `/condition` | built (#1895) |
 | `/next/performance` | `/performance` | built (#1899): five rows on one month axis (whole months, or years over the whole record), form per sensor, the rest under さらに詳しく |
 | `/next/goal` | `/goal` | built (#1900) |
+| `/next/plan` | `/plan` | built (#1902): days to the race, long runs planned and run on one week axis up to the race, this week's table, the month as bars (`?month=`) with a link to each week's review, every training block |
 
 ## Pages
 

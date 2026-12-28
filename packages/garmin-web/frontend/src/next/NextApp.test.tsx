@@ -51,7 +51,7 @@ describe("NextApp", () => {
       within(nav).getByRole("link", { name }).getAttribute("href");
     expect(href("体調")).toBe("/next/condition");
     expect(href("ホーム")).toBe("/next");
-    expect(href("計画")).toBe("/plan");
+    expect(href("ラン")).toBe("/activities");
     expect(within(nav).getByRole("link", { name: "体調" })).toHaveAttribute(
       "aria-current",
       "page",
