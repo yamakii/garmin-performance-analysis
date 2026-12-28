@@ -16,7 +16,7 @@ interface ConditionFigureProps {
 
 /** Baselines of the row titles, and the plots under them, from the top. */
 const KM = { head: 12, top: 34, height: 66 };
-const LOAD = { head: 148, top: 158, height: 46 };
+const LOAD = { head: 148, top: 168, height: 40 };
 const SLEEP = { head: 238, top: 252, height: 42 };
 const FIRST_METRIC = 326;
 const METRIC_STEP = 104;
@@ -239,19 +239,26 @@ export default function ConditionFigure({
               y={KM.head}
               width={width}
               title="1週間に走った距離 km"
+              // The week in progress is stated here: its bar is too narrow
+              // to carry a number.
               note={
-                picked != null && week != null
-                  ? `${shortDate(week.start)}の週`
+                week == null
+                  ? null
+                  : week.ongoing
+                    ? "今週ここまで"
+                    : picked != null
+                      ? `${shortDate(week.start)}の週`
+                      : null
+              }
+              value={
+                week != null && (week.ongoing || picked != null)
+                  ? week.km.toFixed(1)
                   : null
               }
-              value={picked != null && week != null ? week.km.toFixed(1) : null}
             />
             {weeks.map((w) => {
               const left = w.first * step;
               const barWidth = Math.max(1, (w.last - w.first + 1) * step - 3);
-              const text = w.km.toFixed(0);
-              const half = textWidth(text, 12) / 2;
-              const middle = Math.min(left + barWidth / 2, width - half);
               return (
                 w.km > 0 && (
                   <g key={w.start}>
@@ -262,14 +269,16 @@ export default function ConditionFigure({
                       height={round(kmBase - kmY(w.km))}
                       className={w.ongoing ? "nx-f-run-soft" : "nx-f-run"}
                     />
-                    <text
-                      x={round(middle)}
-                      y={round(kmY(w.km) - 6)}
-                      textAnchor="middle"
-                      className="nx-t-number nx-t-run nx-halo"
-                    >
-                      {text}
-                    </text>
+                    {!w.ongoing && (
+                      <text
+                        x={round(left + barWidth / 2)}
+                        y={round(kmY(w.km) - 6)}
+                        textAnchor="middle"
+                        className="nx-t-number nx-t-run nx-halo"
+                      >
+                        {w.km.toFixed(0)}
+                      </text>
+                    )}
                   </g>
                 )
               );

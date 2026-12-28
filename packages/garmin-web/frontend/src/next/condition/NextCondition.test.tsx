@@ -178,6 +178,16 @@ describe("NextCondition", () => {
     ]);
   });
 
+  it("test_week_in_progress_is_stated_in_the_header", async () => {
+    open(wellness());
+    const figure = await screen.findByRole("slider", { name: "体調の8週間" });
+    // The ninth week is two days old: 48 km, in the header and on no bar.
+    expect(await within(figure).findByText("48.0")).toBeInTheDocument();
+    expect(within(figure).getByText(/今週ここまで/)).toBeInTheDocument();
+    expect(within(figure).queryByText("48")).not.toBeInTheDocument();
+    expect(within(figure).getByText("47")).toBeInTheDocument();
+  });
+
   it("test_events_are_named_under_the_figure", async () => {
     open(wellness());
     expect(await screen.findByText("見本ハーフ")).toBeInTheDocument();
