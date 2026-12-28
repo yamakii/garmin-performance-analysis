@@ -6,9 +6,10 @@ import {
   intensityLabel,
   weekEndIso,
 } from "../../utils/format";
-import { formatNumber, formatSigned } from "../../utils/formatNumber";
+import { formatNumber } from "../../utils/formatNumber";
 import { shortDate } from "../dates";
 import { Fold, Leads, LongText, Prose, Section, type LeadItem } from "../parts";
+import { signed } from "../signed";
 import { isDate, plain } from "./week";
 
 /** What the review was written from, each part behind one row. */
@@ -42,7 +43,7 @@ function energyLead(energy: WeeklyReviewEnergy | null | undefined): LeadItem[] {
   return [
     {
       label: "1日の収支",
-      value: formatSigned(mean, 0),
+      value: signed(mean, 0),
       unit: "kcal",
       notes: [
         ...(verdict != null ? [verdict] : []),
