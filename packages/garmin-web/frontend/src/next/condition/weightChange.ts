@@ -56,6 +56,21 @@ export function hasMoved(change: MassChange): boolean {
 }
 
 /**
+ * Whether lean mass took more than its share of the loss.
+ *
+ * The loss is fat plus lean, not the weight's own mean: that one also holds the
+ * days without a body-fat reading.
+ */
+function losesLean(fat: MassChange, lean: MassChange): boolean {
+  const lost = -(deltaKg(fat) + deltaKg(lean));
+  return (
+    hasMoved(lean) &&
+    lost > 0 &&
+    -deltaKg(lean) / lost > LEAN_LOSS_WARNING_RATIO
+  );
+}
+
+/**
  * The first two weeks of weigh-ins against the last two.
  *
  * Null when the windows would overlap, or when either holds too few weigh-ins.
@@ -83,18 +98,15 @@ export function weightChange(
   if (total == null) {
     return null;
   }
-  const lean = change("除脂肪", kgReadings(series, "lean_mass"));
-  const lost = -deltaKg(total);
+  const [fat] = change("体脂肪", kgReadings(series, "fat_mass"));
+  const [lean] = change("除脂肪", kgReadings(series, "lean_mass"));
   return {
     from,
     fromEnd,
     toStart,
     to,
     weight: total,
-    parts: [...change("体脂肪", kgReadings(series, "fat_mass")), ...lean],
-    leanLoss:
-      hasMoved(total) &&
-      lost > 0 &&
-      lean.some((part) => -deltaKg(part) / lost > LEAN_LOSS_WARNING_RATIO),
+    parts: [fat, lean].filter((part) => part != null),
+    leanLoss: fat != null && lean != null && losesLean(fat, lean),
   };
 }

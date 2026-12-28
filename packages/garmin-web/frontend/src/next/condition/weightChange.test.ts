@@ -79,5 +79,17 @@ describe("weightChange", () => {
     expect(ends(58, 12)).toBe(true);
     expect(ends(58, 10)).toBe(false);
     expect(ends(61, 14)).toBe(false);
+    // 0.4 of 0.9 kg is over the share, but lean mass itself is about the same.
+    expect(ends(59.1, 11.5)).toBe(false);
+  });
+
+  it("test_lean_share_ignores_days_without_body_fat", () => {
+    const change = weightChange([
+      ...["01", "05", "10"].map((d) => point(`2026-01-${d}`, 60, 12)),
+      ...["02", "06", "11"].map((d) => point(`2026-01-${d}`, 50)),
+      ...["01", "05", "10"].map((d) => point(`2026-03-${d}`, 58, 12)),
+    ].sort((a, b) => a.date.localeCompare(b.date)));
+    expect(change?.weight).toMatchObject({ before: 55, after: 58 });
+    expect(change?.leanLoss).toBe(true);
   });
 });

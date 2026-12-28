@@ -75,7 +75,7 @@ describe("Weight", () => {
 
   it("test_too_few_weigh_ins_say_so_and_show_no_table", () => {
     render(<Weight data={data([...START, point("2026-03-01", 57, 12)])} />);
-    expect(screen.getByText(/まだ比べられません/)).toBeInTheDocument();
+    expect(screen.getByText(/比べられません/)).toBeInTheDocument();
     expect(screen.queryByRole("table")).toBeNull();
   });
 });

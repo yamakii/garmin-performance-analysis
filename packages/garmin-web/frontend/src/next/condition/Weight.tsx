@@ -181,7 +181,7 @@ export default function Weight({ data }: { data: BodyCompositionTrend }) {
     <>
       <Prose>
         {change == null
-          ? "はじめと終わりの2週間に3回ずつの測定がそろっていないので、増えたか減ったかはまだ比べられません。"
+          ? "測定がまだ少ないので、増えたか減ったかは比べられません。測り始めから4週間たち、はじめと終わりの2週間に3回ずつ測ると比べられます。"
           : `はじめの2週間と直近の2週間の平均を比べると、${changeText([change.weight, ...change.parts])}`}
         {change?.leanLoss &&
           "除脂肪の減りが大きめです。減量のペースを緩めてください。"}
