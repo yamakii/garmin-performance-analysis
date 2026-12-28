@@ -70,10 +70,17 @@ function Readings({
  * The week's mornings under what was run (#1929): reading down and to the
  * right from a long run shows what the next morning was like.
  */
-export default function MorningsFigure({ days }: { days: MorningDay[] }) {
+export default function MorningsFigure({
+  days,
+  awaitsKm = false,
+}: {
+  days: MorningDay[];
+  /** Keeps the runs' row open, so that it does not push the page down later. */
+  awaitsKm?: boolean;
+}) {
   const hrv = days.map((day) => day.hrv_overnight_ms);
   const resting = days.map((day) => day.resting_hr);
-  const hasKm = days.some((day) => day.km > 0);
+  const hasKm = awaitsKm || days.some((day) => day.km > 0);
   const hasHrv = hrv.some((value) => value != null);
   const hasResting = resting.some((value) => value != null);
 

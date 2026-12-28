@@ -5,6 +5,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from "../../test/utils";
 import NextNote from "./NextNote";
@@ -299,6 +300,43 @@ describe("NextNote", () => {
     expect(
       [...figure.querySelectorAll("text.nx-t-out")].map((t) => t.textContent),
     ).toEqual(["45"]);
+  });
+
+  it("test_mornings_keep_the_runs_row_open", async () => {
+    stubFetch();
+    const answer = fetch;
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        if (url.startsWith("/api/activities")) await held;
+        return answer(url);
+      }),
+    );
+    open("/weekly-notes/2025-10-13");
+
+    // The distance row would push the page down if it came in later.
+    const figure = await screen.findByRole("slider", {
+      name: "7日間の朝の回復",
+    });
+    const height = figure.querySelector("svg")?.getAttribute("height");
+    expect(height).toBeTruthy();
+    expect(within(figure).getByText("走った距離 km")).toBeInTheDocument();
+    expect(screen.queryByText("20.0")).toBeNull();
+    release();
+    await screen.findByText("20.0");
+    expect(figure.querySelector("svg")?.getAttribute("height")).toBe(height);
+  });
+
+  it("test_mornings_are_drawn_when_the_runs_fail", async () => {
+    stubFetch({ fail: "/api/activities" });
+    open("/weekly-notes/2025-10-13");
+
+    await screen.findByRole("slider", { name: "7日間の朝の回復" });
+    await waitFor(() =>
+      expect(screen.queryByText("走った距離 km")).toBeNull(),
+    );
   });
 
   it("test_distance_ends_at_the_week", async () => {

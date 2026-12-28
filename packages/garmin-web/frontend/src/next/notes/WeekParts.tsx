@@ -52,6 +52,7 @@ export function MorningsPart({ week, comment }: PartProps) {
               <div className="nx-home-figure">
                 <MorningsFigure
                   days={sevenDays(week.period_start, data, kmOn)}
+                  awaitsKm={runs.isPending}
                 />
               </div>
               <Caption>
