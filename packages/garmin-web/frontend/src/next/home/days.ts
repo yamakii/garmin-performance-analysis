@@ -3,7 +3,7 @@ import type { ActivitySummary, DailyWellness, PlanWeek } from "../../types";
 import { runKind, runLabel } from "../../utils/runKind";
 import { dayEntries, ladderStepOn } from "../../utils/planDay";
 import { formatPaceValue } from "../../utils/format";
-import { NOTHING_PLANNED, parseAmount } from "../week/sessions";
+import { NOTHING_PLANNED, parseAmount, type Amount } from "../week/sessions";
 import { addDays, daysBetween } from "../dates";
 
 /** The days of the home figure: nine up to today, six still to come. */
@@ -58,8 +58,8 @@ export function easyPace(
   );
 }
 
-function kmOf(target: string, pace: number | null): number {
-  const amount = parseAmount(target);
+/** What a session asks for in km; a time goes by `pace`, 0 without one. */
+export function kmOf(amount: Amount | null, pace: number | null): number {
   if (amount == null) {
     return 0;
   }
@@ -127,7 +127,7 @@ export function homeDays({
       date,
       ahead: date > today,
       km: dayRuns.reduce((sum, run) => sum + (run.total_distance_km ?? 0), 0),
-      plannedKm: open.reduce((sum, entry) => sum + kmOf(entry.target, pace), 0),
+      plannedKm: open.reduce((sum, entry) => sum + kmOf(parseAmount(entry.target), pace), 0),
       text:
         dayRuns.length > 0
           ? dayRuns.map(runText).join("、")

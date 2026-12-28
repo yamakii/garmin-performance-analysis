@@ -10,10 +10,12 @@ import type {
 import { formatPace } from "../../utils/format";
 import {
   dayEntries,
+  isRun,
   sessionName,
   type DayEntry,
 } from "../../utils/planDay";
 import { purposeLabel } from "../../utils/planLabels";
+import { ratingMeta } from "../../utils/verdictRating";
 import { shortDate, weekdayName } from "../dates";
 
 /** What a planned day asks for and what became of it, in words (#1897). */
@@ -91,10 +93,22 @@ export interface WeekRow {
   amount: string;
   /** Pace and what was asked, the reason, or what happened instead. */
   note: string;
+  /** The coach's own name for what is not a run; "" for a run or a rest. */
+  title: string;
+  /** What the coach wrote when the session was planned. */
+  comment: string;
+  /** The coach's mark on a session still ahead, where it asks for care. */
+  care: string;
   structure: PrescriptionStructure | null;
 }
 
-function dayLabel(iso: string, previous: string | null): string {
+/** "注意" for a session still ahead that the coach marked; "" for the rest. */
+export function careWord(rating: string | null | undefined): string {
+  const meta = rating == null ? null : ratingMeta(rating);
+  return meta?.tone === "warn" || meta?.tone === "bad" ? meta.label : "";
+}
+
+export function dayLabel(iso: string, previous: string | null): string {
   const day =
     previous != null && previous.slice(5, 7) !== iso.slice(5, 7)
       ? shortDate(iso)
@@ -105,7 +119,10 @@ function dayLabel(iso: string, previous: string | null): string {
 function entryRow(
   entry: DayEntry,
   prescription: Prescription | null,
-): Omit<WeekRow, "key" | "day" | "isToday" | "prescriptionId"> {
+): Omit<
+  WeekRow,
+  "key" | "day" | "isToday" | "prescriptionId" | "title" | "comment" | "care"
+> {
   const { activity } = entry;
   const blank = {
     name: entry.rest ? "休み" : entry.name,
@@ -220,6 +237,9 @@ export function weekRows(
           hrOut: false,
           amount: "",
           note: "",
+          title: "",
+          comment: "",
+          care: "",
           structure: null,
           rest: false,
         },
@@ -230,9 +250,16 @@ export function weekRows(
         day.prescriptions.find(
           (row) => entry.key === `p${row.prescription_id}`,
         ) ?? null;
+      const row = entryRow(entry, prescription);
       return {
         ...common,
-        ...entryRow(entry, prescription),
+        ...row,
+        title:
+          prescription != null && !isRun(prescription) && !entry.rest
+            ? prescription.title.replace(/\s*\d+分$/, "")
+            : "",
+        comment: prescription?.rationale ?? "",
+        care: entry.ahead ? careWord(prescription?.rating) : "",
         key: `${day.date}-${entry.key}`,
         prescriptionId: prescription?.prescription_id ?? null,
         day: position === 0 ? label : "",

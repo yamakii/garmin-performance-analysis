@@ -175,6 +175,11 @@ html:has(.nx) body {
   line-height: 1.3;
 }
 
+.nx-leads-small .nx-lead .nx-lead-note {
+  font-size: 13px;
+  line-height: 1.6;
+}
+
 .nx-leads-small .nx-lead small {
   font-size: 13px;
 }
@@ -199,6 +204,7 @@ html:has(.nx) body {
   font-size: 20px;
   font-weight: 500;
   line-height: 1.5;
+  text-wrap: balance;
 }
 
 .nx-out {
@@ -396,6 +402,22 @@ html:has(.nx) body {
   font-size: 13px;
   font-weight: 400;
   line-height: 1.65;
+}
+
+/* The coach's own words, apart from what the records say above them. */
+.nx-week .nx-week-comment {
+  color: var(--nx-ink);
+}
+
+.nx-week td small {
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.nx-week-care {
+  margin-left: 10px;
+  font-size: 13px;
+  white-space: nowrap;
 }
 
 /* A session's steps: the bar to scale, then a line each. */
@@ -879,4 +901,109 @@ html:has(.nx) body {
 .nx-s-race {
   stroke: var(--nx-run);
   stroke-width: 3px;
+}
+
+/* Planned and not run: the outline of a bar that never was. */
+.nx-bar-dropped {
+  fill: none;
+  stroke: var(--nx-dot);
+  stroke-width: 1.2px;
+  stroke-dasharray: 3 3;
+}
+
+.nx-s-goal {
+  fill: none;
+  stroke: var(--nx-ink);
+  stroke-width: 1.6px;
+}
+
+/* A value and its label break onto the next line together. */
+.nx-readout-part {
+  display: inline-block;
+  margin-right: 8px;
+}
+
+/* --- weekly review ------------------------------------------------------ */
+
+.nx-muted {
+  color: var(--nx-muted);
+  font-size: 13px;
+}
+
+.nx-versions {
+  display: block;
+  padding-top: 8px;
+}
+
+.nx-select {
+  field-sizing: content;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--nx-run);
+  font: inherit;
+  cursor: pointer;
+}
+
+.nx-select:focus-visible {
+  outline: 2px solid var(--nx-run);
+  outline-offset: 3px;
+}
+
+/* One reviewed week: the whole row opens it, so it keeps the ink. */
+.nx a.nx-review-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  gap: 0 12px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--nx-rule);
+  color: inherit;
+}
+
+.nx-review-row > :nth-child(n + 3) {
+  grid-column: 1 / -1;
+}
+
+.nx-review-dates,
+.nx-review-km {
+  font-size: 17px;
+  font-weight: 500;
+}
+
+.nx-review-km {
+  color: var(--nx-run);
+}
+
+.nx-review-km small {
+  margin-left: 2px;
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.nx-review-dates small {
+  margin-left: 8px;
+  color: var(--nx-muted);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.nx-review-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 14px;
+}
+
+.nx-review-bar {
+  display: block;
+  width: 100%;
+  height: 8px;
+  margin: 5px 0 4px;
+}
+
+@media (hover: hover) {
+  .nx-review-row:hover .nx-review-dates {
+    text-decoration: underline;
+  }
 }
