@@ -106,7 +106,7 @@ export default function MonthFigure({
       latest={today >= 0 ? today : days.length - 1}
       xOf={xOf}
       rows={{ yOf: (index) => bases[Math.floor(index / 7)] - 20, across: 7 }}
-      holds
+      pressHolds
       nameOf={(index) =>
         `${longDate(days[index].date)} ${weekdayName(days[index].date)}曜`
       }
