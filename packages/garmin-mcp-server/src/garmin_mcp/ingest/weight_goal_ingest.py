@@ -58,7 +58,8 @@ def ingest_weight_goal(day: str, db_path: str | None = None) -> dict[str, bool]:
         ``{"changed": bool}``: whether the goal differs from the last one read.
     """
     resolved_path = str(get_db_path(db_path))
-    as_of = date.fromisoformat(day)
+    # A window that ends in the future would block every read until that day.
+    as_of = min(date.fromisoformat(day), date.today())
 
     with get_write_connection(resolved_path) as conn:
         checked = conn.execute("SELECT max(last_seen) FROM weight_goals").fetchone()
@@ -66,7 +67,9 @@ def ingest_weight_goal(day: str, db_path: str | None = None) -> dict[str, bool]:
         return {"changed": False}
 
     goal = _parse_goal(
-        call_with_retry(get_garmin_client().get_nutrition_daily_settings, day)
+        call_with_retry(
+            get_garmin_client().get_nutrition_daily_settings, as_of.isoformat()
+        )
     )
 
     with get_write_connection(resolved_path) as conn:

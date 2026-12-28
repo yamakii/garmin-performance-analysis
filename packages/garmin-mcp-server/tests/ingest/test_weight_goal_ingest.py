@@ -7,7 +7,7 @@ a write above all, fails the test. All weights are made up.
 from __future__ import annotations
 
 from collections.abc import Iterator
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
 from unittest.mock import MagicMock, patch
@@ -17,6 +17,7 @@ import pytest
 from garmin_mcp.database.connection import get_connection
 from garmin_mcp.database.db_reader import GarminDBReader
 from garmin_mcp.ingest.catch_up import catch_up_ingest
+from garmin_mcp.scripts.scheduled_sync import _classify_status
 from tests.support.schema import init_schema
 
 DAY = "2026-03-10"
@@ -187,3 +188,25 @@ def test_an_answer_without_settings_is_a_failure_not_a_removal(
     garmin.get_nutrition_daily_settings.return_value = {}
     assert sync("2026-03-11")["weight"]["goal"] == {"error": "ValueError"}
     assert _goal(temp_db_path) is not None
+
+
+@pytest.mark.integration
+def test_window_ending_in_the_future_reads_today(sync: Any, garmin: MagicMock) -> None:
+    """A future end date must not block the reads until that day comes."""
+    today = date.today()
+    sync((today + timedelta(days=5)).isoformat())
+    garmin.get_nutrition_daily_settings.assert_called_once_with(today.isoformat())
+
+
+@pytest.mark.unit
+def test_failed_goal_read_makes_the_scheduled_sync_partial() -> None:
+    """Otherwise an old goal would stay on the page with no sign of it."""
+    weighed = {"ingested_days": 1, "with_data": 1}
+    assert (
+        _classify_status({"weight": {**weighed, "goal": {"error": "ValueError"}}})
+        == "partial"
+    )
+    assert (
+        _classify_status({"weight": {**weighed, "goal": {"changed": False}}})
+        == "success"
+    )

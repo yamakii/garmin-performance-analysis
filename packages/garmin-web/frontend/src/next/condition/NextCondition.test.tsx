@@ -110,8 +110,12 @@ function payloads(days: unknown): Record<string, unknown> {
   };
 }
 
-function open(days: unknown, without: string[] = []) {
-  const served = payloads(days);
+function open(
+  days: unknown,
+  without: string[] = [],
+  changes: Record<string, unknown> = {},
+) {
+  const served = { ...payloads(days), ...changes };
   vi.stubGlobal(
     "fetch",
     vi.fn((url: string) => {
@@ -270,5 +274,22 @@ describe("NextCondition", () => {
     );
     expect(await screen.findByText(/×の日: 09\/21 記録なし/)).toBeInTheDocument();
     expect(container.querySelectorAll(".nx-s-cross")).toHaveLength(1);
+  });
+
+  it("test_goal_reaches_the_weight_figure", async () => {
+    open(wellness(), [], {
+      "/api/weight-goal": {
+        target_weight_kg: 58,
+        target_date: "2026-09-01",
+        weekly_change_kg: 0.25,
+      },
+    });
+    expect(await screen.findByText("目標 58.0")).toBeInTheDocument();
+  });
+
+  it("test_failed_goal_is_said_and_the_weight_stays", async () => {
+    open(wellness(), ["/api/weight-goal"]);
+    await screen.findByText(/目標体重/);
+    expect(await screen.findByText("69.0kg")).toBeInTheDocument();
   });
 });
