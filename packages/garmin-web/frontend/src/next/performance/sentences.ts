@@ -13,8 +13,7 @@ import { formatDuration, formatPaceValue } from "../../utils/format";
 import { formatSigned } from "../../utils/formatNumber";
 import { compareRaceTimes, raceTime } from "../../utils/raceTime";
 import { EASY_PACE_MOVE_PCT, VDOT_MOVE } from "../../utils/verdict";
-import { longDate } from "../dates";
-import { columnName, type MonthAxis } from "./axis";
+import { columnName, datedDay, type MonthAxis } from "./axis";
 import { FADE_LINE_PCT, hasFaded, isReference } from "./series";
 
 /**
@@ -192,6 +191,7 @@ export function trainingSentence({
 export function fadeSentence(
   runs: DurabilityActivity[],
   names: Map<string, string>,
+  today: string,
 ): string {
   const judged = runs.filter((run) => !isReference(run));
   if (judged.length === 0) {
@@ -201,7 +201,7 @@ export function fadeSentence(
   const longest = judged.reduce((a, b) => (b.distance_km > a.distance_km ? b : a));
   const latest = judged[judged.length - 1];
   const name = (run: DurabilityActivity) =>
-    `${longDate(run.activity_date)}の${names.get(run.activity_date.slice(0, 10)) ?? ""}${run.distance_km.toFixed(1)}km`;
+    `${datedDay(run.activity_date, today)}の${names.get(run.activity_date.slice(0, 10)) ?? ""}${run.distance_km.toFixed(1)}km`;
   return [
     `10km以上走った${judged.length}本のうち、後半の落ちが${FADE_LINE_PCT}%を超えたのは${faded}本です。`,
     `いちばん長い${name(longest)}は${formatSigned(longest.decoupling_pct)}%`,

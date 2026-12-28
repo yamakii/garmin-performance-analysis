@@ -1,7 +1,7 @@
 import type { FormTrendPoint } from "../../api/trends";
 import { quantile } from "../../pages/trends/performanceSeries";
 import { robustAxisBounds } from "../../utils/robustBounds";
-import { longDate } from "../dates";
+import { datedDay } from "./axis";
 
 /** The three measures of how the runner moves, against the pace's usual. */
 
@@ -76,7 +76,7 @@ export function formRange(
 }
 
 /** How the latest wrist run moved against the wrist's usual range. */
-export function formSentence(runs: FormTrendPoint[]): string {
+export function formSentence(runs: FormTrendPoint[], today: string): string {
   const wrist = runs.filter((run) => run.dynamics_source === "wrist");
   const latest = wrist[wrist.length - 1];
   if (latest == null) {
@@ -97,7 +97,7 @@ export function formSentence(runs: FormTrendPoint[]): string {
         ? [`${metric.name}が${metric.words.over}`]
         : [],
   );
-  const run = `手首で測った直近のラン（${longDate(latest.date)}）は、`;
+  const run = `手首で測った直近のラン（${datedDay(latest.date, today)}）は、`;
   return outside.length === 0
     ? `${run}${judged.map(({ metric }) => metric.name).join("、")}ともいつもの範囲の中です。`
     : `${run}いつもの範囲より${outside.join("、")}出ています。`;

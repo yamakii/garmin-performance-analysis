@@ -2,7 +2,7 @@ import {
   monthsBetween,
   type Period,
 } from "../../pages/trends/performanceSeries";
-import { addDays, daysBetween } from "../dates";
+import { addDays, daysBetween, longDate } from "../dates";
 import { round } from "../figure/scale";
 
 /**
@@ -102,6 +102,16 @@ export function columnOf(axis: MonthAxis, day: string): AxisColumn | null {
 /** "12月", or "2026年". */
 export function columnName(key: string): string {
   return key.length === 4 ? `${key}年` : `${Number(key.slice(5, 7))}月`;
+}
+
+/** "2024年", or nothing for a day of this year. */
+export function yearOf(day: string, today: string): string {
+  return day.slice(0, 4) === today.slice(0, 4) ? "" : `${day.slice(0, 4)}年`;
+}
+
+/** "3月5日", with its year when that is not this one. */
+export function datedDay(day: string, today: string): string {
+  return `${yearOf(day, today)}${longDate(day)}`;
 }
 
 /** Left edge and width of the bar over some days, clipped to the axis. */

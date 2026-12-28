@@ -4,7 +4,7 @@ import type { FormTrendPoint } from "../../api/trends";
 import type { ActivitySummary, DurabilityActivity } from "../../types";
 import { barBox, dayLeft, monthAxis } from "./axis";
 import { formSentence } from "./form";
-import { fourWeekSentence, paceSentence, raceSentence } from "./sentences";
+import { fadeSentence, fourWeekSentence, paceSentence, raceSentence } from "./sentences";
 import { distanceBars, FADE_LINE_PCT, isReference, stretches } from "./series";
 
 const YEAR = monthAxis("year", "2026-01-05", "2019-06-03");
@@ -125,6 +125,18 @@ describe("sentences", () => {
     expect(raceSentence([run("2026-03-01", {})])).toBe("");
   });
 
+  it("test_a_long_run_of_an_earlier_year_carries_its_year", () => {
+    const run = (activity_date: string, distance_km: number) =>
+      ({ activity_date, distance_km, decoupling_pct: 2, avg_hr: 140 }) as DurabilityActivity;
+    const text = fadeSentence(
+      [run("2024-03-15", 30), run("2026-03-01", 20)],
+      new Map(),
+      "2026-03-30",
+    );
+    expect(text).toContain("いちばん長い2024年3月15日の30.0km");
+    expect(text).toContain("直近の3月1日の20.0km");
+  });
+
   it("test_form_is_read_from_the_wrist_alone", () => {
     const run = (gct_delta: number, dynamics_source: "wrist" | "pod") =>
       ({
@@ -135,9 +147,9 @@ describe("sentences", () => {
         dynamics_source,
       }) as FormTrendPoint;
     const usual = Array.from({ length: 20 }, (_, index) => run(index % 4, "wrist"));
-    expect(formSentence([...usual, run(-8, "wrist"), run(30, "pod")])).toContain(
+    expect(formSentence([...usual, run(-8, "wrist"), run(30, "pod")], "2026-03-30")).toContain(
       "いつもの範囲より接地時間が短く出ています",
     );
-    expect(formSentence([run(-8, "wrist")])).toBe("");
+    expect(formSentence([run(-8, "wrist")], "2026-03-30")).toBe("");
   });
 });

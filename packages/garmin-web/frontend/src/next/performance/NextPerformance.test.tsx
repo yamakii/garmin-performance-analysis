@@ -318,6 +318,44 @@ describe("NextPerformance", () => {
     expect(line.match(/M/g)).toHaveLength(2);
   });
 
+  it("test_form_of_several_years_names_the_years", async () => {
+    open({
+      overrides: {
+        "/api/trends/form": [
+          form("2023-11-20", 1, "wrist"),
+          form("2024-06-01", 1, "wrist"),
+          form("2026-03-20", 1, "wrist"),
+        ],
+      },
+    });
+    await drawn();
+    fireEvent.click(screen.getByRole("button", { name: "全期間" }));
+    const element = await screen.findByRole("slider", { name: "走り方の推移" });
+    // Six weeks of 2023 have no room for a name.
+    expect(within(element).queryByText("2023")).toBeNull();
+    for (const year of ["2024", "2025", "2026"]) {
+      expect(within(element).getByText(year)).toBeInTheDocument();
+    }
+    fireEvent.keyDown(element, { key: "Home" });
+    expect(screen.getByText("2023年11月20日 月曜")).toBeInTheDocument();
+  });
+
+  it("test_a_rise_of_exactly_the_limit_is_named", async () => {
+    open({
+      overrides: {
+        "/api/trends/objective-fitness": {
+          objective_curve: [
+            { date: "2026-02-01", vdot: 35.2, source_distance_km: 5 },
+            { date: "2026-03-08", vdot: 35.5, source_distance_km: 5 },
+          ],
+          garmin_vo2max: [],
+          optimism_gap: null,
+        },
+      },
+    });
+    expect(within(await drawn()).getByText("3/8で35.5")).toBeInTheDocument();
+  });
+
   it("test_failed_row_says_so_and_leaves_the_rest", async () => {
     open({ without: ["/api/trends/objective-fitness", "/api/trends/form"] });
     const element = await drawn();
@@ -355,6 +393,8 @@ describe("NextPerformance", () => {
     ).toBeInTheDocument();
     // Pressing an empty figure reads nothing, and breaks nothing.
     fireEvent.pointerDown(element, { clientX: 100 });
+    fireEvent.keyDown(element, { key: "ArrowLeft" });
+    fireEvent.keyDown(element, { key: "End" });
     fireEvent.click(screen.getByRole("button", { name: "月ごとの距離" }));
     expect(await screen.findByText("走った記録がまだありません。")).toBeInTheDocument();
   });

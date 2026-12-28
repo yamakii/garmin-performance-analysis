@@ -1,9 +1,9 @@
 import type { FormTrendPoint } from "../../api/trends";
 import { formatSigned } from "../../utils/formatNumber";
-import { daysBetween, longDate, weekdayName } from "../dates";
+import { daysBetween, weekdayName } from "../dates";
 import Figure from "../figure/Figure";
 import { linear, round, textWidth } from "../figure/scale";
-import { addMonths } from "./axis";
+import { addMonths, datedDay } from "./axis";
 import {
   FORM_METRICS,
   formRange,
@@ -60,6 +60,31 @@ function layout(panels: Panel[], width: number): { left: number; width: number }
   ];
 }
 
+/** A panel longer than this many days names its years, not its months. */
+const MONTHS_UP_TO = 366;
+
+/** Year starts of a panel; a first year too short for its name goes without. */
+function yearTicks(
+  { from, span }: Panel,
+  width: number,
+): { x: number; label: string }[] {
+  const first = Number(from.slice(0, 4));
+  const ticks: { x: number; label: string }[] = [];
+  for (let year = first; ; year++) {
+    const day = Math.max(0, daysBetween(from, `${year}-01-01`));
+    const x = (day / span) * width;
+    const label = String(year);
+    if (day > span || x + textWidth(label, 12) > width + 4) {
+      return ticks;
+    }
+    const last = ticks.at(-1);
+    if (last != null && x < last.x + textWidth(last.label, 12) + 4) {
+      ticks.pop();
+    }
+    ticks.push({ x, label });
+  }
+}
+
 /** Month starts of a panel that have room for their name. */
 function monthTicks(
   { from, span }: Panel,
@@ -88,7 +113,13 @@ function monthTicks(
  * with its own scale and its own days; one line through both would turn a
  * change of sensor into a change of form.
  */
-export default function FormFigure({ runs: all }: { runs: FormTrendPoint[] }) {
+export default function FormFigure({
+  runs: all,
+  today,
+}: {
+  runs: FormTrendPoint[];
+  today: string;
+}) {
   const panels = panelsOf(all);
   const runs = panels.flatMap((panel) => panel.runs);
   const panelAt = (index: number) =>
@@ -110,7 +141,7 @@ export default function FormFigure({ runs: all }: { runs: FormTrendPoint[] }) {
       count={runs.length}
       xOf={xOf}
       nameOf={(index) =>
-        `${longDate(runs[index].date)} ${weekdayName(runs[index].date)}曜`
+        `${datedDay(runs[index].date, today)} ${weekdayName(runs[index].date)}曜`
       }
       detail={(index) => SENSOR_NAMES[panelAt(index).sensor]}
       describe={(index) =>
@@ -216,7 +247,10 @@ export default function FormFigure({ runs: all }: { runs: FormTrendPoint[] }) {
                 d={`M${round(box.left)} ${AXIS_Y}H${round(right)}`}
                 className="nx-s-base"
               />
-              {monthTicks(panel, box.width).map(({ x, label }) => (
+              {(panel.span > MONTHS_UP_TO ? yearTicks : monthTicks)(
+                panel,
+                box.width,
+              ).map(({ x, label }) => (
                 <g key={x}>
                   <path
                     d={`M${round(box.left + x)} ${AXIS_Y}v4`}

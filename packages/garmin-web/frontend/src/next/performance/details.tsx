@@ -21,8 +21,10 @@ import { Caption, Loaded, Prose } from "../parts";
 import {
   barBox,
   columnName,
+  datedDay,
   monthAxis,
   onAxis,
+  yearOf,
   type MonthAxis,
 } from "./axis";
 import DetailFigure from "./DetailFigure";
@@ -103,7 +105,7 @@ export function WeeklyDistance({
       ...week,
       from: week.start,
       to: addDays(week.start, 6),
-      name: `${shortDate(week.start)}の週`,
+      name: `${yearOf(week.start, axis.today)}${shortDate(week.start)}の週`,
       words: `${week.km.toFixed(1)}km${
         week.ongoing
           ? "（途中）"
@@ -187,7 +189,7 @@ function HeatFigure({ data, axis }: { data: HeatAdjustedTrend; axis: MonthAxis }
         {formatNumber(coefficients.ref_temp_c, 0)}℃を1℃超えるごとに、同じペースでの心拍が約
         {coefficients.beta_heat.toFixed(2)}拍上がっています。
         {hottest.cost > 0 &&
-          `この期間でいちばん大きかったのは${longDate(hottest.from)}の${hottest.words}です。`}
+          `この期間でいちばん大きかったのは${datedDay(hottest.from, axis.today)}の${hottest.words}です。`}
       </Prose>
       <DetailFigure
         label="暑さで上がった心拍"
@@ -454,7 +456,11 @@ export function ContactFade({
         axis={axis}
         items={items}
         range={[Math.min(0, ...values) - 0.5, Math.max(0, ...values) + 0.5]}
-        format={(value) => (value === 0 ? "0%" : `${formatSigned(value, 0)}%`)}
+        format={(value) => 
+          value === 0
+            ? "0%"
+            : `${formatSigned(value, Number.isInteger(value) ? 0 : 1)}%`
+        }
       >
         {({ width, y, x, picked }) => (
           <>

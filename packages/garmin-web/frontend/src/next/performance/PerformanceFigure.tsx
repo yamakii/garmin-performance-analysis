@@ -12,12 +12,13 @@ import type { DurabilityActivity } from "../../types";
 import { formatPaceValue } from "../../utils/format";
 import { formatSigned } from "../../utils/formatNumber";
 import { robustAxisBounds } from "../../utils/robustBounds";
-import { longDate, shortDate, weekdayName } from "../dates";
+import { shortDate, weekdayName } from "../dates";
 import Figure from "../figure/Figure";
 import { BaseLine, RowHead } from "../figure/marks";
 import { brokenPath, linear, round, textWidth } from "../figure/scale";
 import { Failed } from "../parts";
 import {
+  datedDay,
   barBox,
   columnName,
   columnOf,
@@ -71,6 +72,9 @@ const PLOTS = [PACE, VDOT, KM, ZONE, FADE];
 
 /** Smallest rise of the VDOT worth naming the run for. */
 const VDOT_RISE = 0.3;
+
+/** Served in decimals: 35.5 − 35.2 falls a hair short of 0.3. */
+const ROUNDING = 1e-6;
 
 /** Radius of a long run; the area carries the distance. */
 function dotRadius(km: number): number {
@@ -234,7 +238,7 @@ export default function PerformanceFigure({
   const rise = vdot
     .filter(
       (step, index) =>
-        step.joined && step.value - vdot[index - 1].value >= VDOT_RISE,
+        step.joined && step.value - vdot[index - 1].value >= VDOT_RISE - ROUNDING,
     )
     .at(-1);
 
@@ -272,11 +276,7 @@ export default function PerformanceFigure({
         xOf={xOf}
         nameOf={(index) => {
           const day = days[index];
-          const year =
-            day.slice(0, 4) === axis.today.slice(0, 4)
-              ? ""
-              : `${day.slice(0, 4)}年`;
-          return `${year}${longDate(day)} ${weekdayName(day)}曜`;
+          return `${datedDay(day, axis.today)} ${weekdayName(day)}曜`;
         }}
         describe={describe}
         detail={(index) => races.get(days[index])}

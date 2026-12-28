@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
-import { longDate, weekdayName } from "../dates";
+import { weekdayName } from "../dates";
 import Figure from "../figure/Figure";
 import { linear, round, type Scale } from "../figure/scale";
-import { middle, roundTicks, type MonthAxis } from "./axis";
+import { datedDay, middle, roundTicks, type MonthAxis } from "./axis";
 import { ColumnTicks, Pick, Ruled } from "./marks";
 
 const PLOT = { top: 14, height: 120 };
@@ -19,11 +19,7 @@ export interface DetailItem {
 }
 
 function dayName(item: DetailItem, today: string): string {
-  const year =
-    item.from.slice(0, 4) === today.slice(0, 4)
-      ? ""
-      : `${item.from.slice(0, 4)}年`;
-  return `${year}${longDate(item.from)} ${weekdayName(item.from)}曜`;
+  return `${datedDay(item.from, today)} ${weekdayName(item.from)}曜`;
 }
 
 /** One plot on the month axis, for the figures under さらに詳しく. */

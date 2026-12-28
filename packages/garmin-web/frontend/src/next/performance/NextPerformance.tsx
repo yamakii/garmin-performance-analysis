@@ -233,7 +233,7 @@ export default function NextPerformance({
     km: columnKm(months.data ?? [], axis),
     bars: zoneBars(intensity.data ?? [], axis),
   });
-  const fade = fadeSentence(longRuns, races);
+  const fade = fadeSentence(longRuns, races, axis.today);
   const body = weightSentence(weight.data ?? null);
 
   return (
@@ -327,9 +327,9 @@ export default function NextPerformance({
             ) : (
               <>
                 <Prose>
-                  0は、そのペースでのいつもの値です。{formSentence(shown)}
+                  0は、そのペースでのいつもの値です。{formSentence(shown, axis.today)}
                 </Prose>
-                <FormFigure runs={shown} />
+                <FormFigure runs={shown} today={axis.today} />
                 <Caption>{formCaption(shown)}</Caption>
               </>
             );
