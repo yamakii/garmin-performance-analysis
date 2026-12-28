@@ -5,6 +5,7 @@ import {
 } from "../../components/run/PlanCheck";
 import type { PlanCheckRow, RunReport } from "../../types";
 import { Caption, Fold, Prose } from "../parts";
+import { capIsPartial } from "./sets";
 import { durationWords } from "./words";
 
 const OFF_WORDS: Record<string, string> = {
@@ -13,12 +14,19 @@ const OFF_WORDS: Record<string, string> = {
   missing: "未実施",
 };
 
+/** The report's own phrasings, as this page says them. */
+function ownWords(actual: string): string {
+  return actual
+    .replace(/^超過 0:00.*$/, "超えていない")
+    .replace(/^超過 ([\d:]+)/, "$1超えた")
+    .replace("（ステップで判定）", "");
+}
+
 /** "140 bpm 以下" → "140まで" */
-function targetText(check: PlanCheckRow): string {
+function targetText(check: PlanCheckRow, report: RunReport): string {
   const target = check.target.replace(/\s*bpm\s*以下$/, "まで");
   const steps = check.segments ?? [];
-  // On a session the cap covers only some steps: the reps run above it.
-  return check.axis === "hr_ceiling" && steps.length > 0
+  return check.axis === "hr_ceiling" && capIsPartial(report)
     ? `${steps.map(({ label }) => label).join("・")}で${target}`
     : target;
 }
@@ -28,7 +36,10 @@ function actualText(check: PlanCheckRow, report: RunReport): string {
   if (check.status === "insufficient") {
     return "判定できず";
   }
-  if (check.axis === "hr_ceiling" && ceiling != null) {
+  if (check.axis === "hr_ceiling" &&
+    ceiling != null &&
+    !capIsPartial(report)
+  ) {
     return ceiling.seconds_over > 0
       ? `${durationWords(ceiling.seconds_over)}超えた（${ceiling.pct_over.toFixed(1)}%）`
       : "超えていない";
@@ -40,11 +51,7 @@ function actualText(check: PlanCheckRow, report: RunReport): string {
     const kept = steps.filter((step) => step.on_plan).length;
     return `${steps.length}本のうち${kept}本が目標の中`;
   }
-  // Two of the report's own phrasings, in this page's words.
-  const actual = check.actual
-    .replace(/^超過 0:00.*$/, "超えていない")
-    .replace("（ステップで判定）", "");
-  return `${actual}${off}`;
+  return `${ownWords(check.actual)}${off}`;
 }
 
 /** What the day asked for beside what was done (#1898). */
@@ -79,7 +86,7 @@ export default function Plan({ report }: { report: RunReport }) {
           {plan.checks.map((check) => (
             <tr key={check.axis}>
               <th scope="row">{axisLabel(check)}</th>
-              <td>{targetText(check)}</td>
+              <td>{targetText(check, report)}</td>
               <td>{actualText(check, report)}</td>
             </tr>
           ))}
@@ -105,7 +112,7 @@ export default function Plan({ report }: { report: RunReport }) {
                       <th scope="row">{step.label}</th>
                       <td>{step.target.replace(/\s*bpm\s*以下$/, "まで")}</td>
                       <td>
-                        {step.actual.replace(/^超過 0:00.*$/, "超えていない")}
+                        {ownWords(step.actual)}
                         {!step.on_plan && "（ずれ）"}
                       </td>
                     </tr>

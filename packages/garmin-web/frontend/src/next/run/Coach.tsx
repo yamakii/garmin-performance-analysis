@@ -63,7 +63,7 @@ export function Versions({
   }
   const latest = versions[0].run_id;
   return (
-    <label className="nx-muted">
+    <label className="nx-muted nx-versions">
       {runId == null ? "書いた日時 " : "前に書いたもの "}
       <select
         className="nx-select"

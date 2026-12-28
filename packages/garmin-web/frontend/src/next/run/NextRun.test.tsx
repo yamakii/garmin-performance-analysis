@@ -438,6 +438,36 @@ describe("NextRun", () => {
     ).toBeInTheDocument();
   });
 
+  it("test_an_older_version_without_a_note_leads_back", async () => {
+    const version = (id: number) => ({
+      run_id: id,
+      created_at: `2026-03-29T1${id}:00:00`,
+      section_types: [],
+    });
+    open({ "/api/activities/7/sections/versions": [version(2), version(1)] });
+    const picker = await screen.findByRole("combobox", { name: /書いた日時/ });
+    vi.mocked(fetch).mockImplementation(() =>
+      Promise.resolve(
+        new Response(
+          JSON.stringify({
+            summary: {
+              data: { summary: "前の総評です（★★★★☆ 4.0/5.0）。" },
+              parse_error: false,
+              raw: null,
+            },
+          }),
+        ),
+      ),
+    );
+    fireEvent.change(picker, { target: { value: "1" } });
+    expect(await screen.findAllByText("前の総評です。")).not.toHaveLength(0);
+    fireEvent.change(
+      screen.getByRole("combobox", { name: /前に書いたもの/ }),
+      { target: { value: "2" } },
+    );
+    expect(await screen.findByText("見本の一文目です。")).toBeInTheDocument();
+  });
+
   it("test_only_an_adverse_reading_is_red", async () => {
     open();
     expect(await screen.findByText("270ms")).toHaveClass("nx-out");

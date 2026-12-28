@@ -1,4 +1,4 @@
-import type { RunFlowStep, RunPlan } from "../../types";
+import type { RunFlowStep, RunPlan, RunReport } from "../../types";
 
 /** Reading a session of several steps (#1898). */
 
@@ -18,6 +18,17 @@ export function paceBand(text: string | undefined): PaceBand | null {
   return { fast: Math.min(...ends), slow: Math.max(...ends) };
 }
 
+/**
+ * Whether the heart-rate cap was set for some of the steps only: the reps of
+ * a session are meant to run above the cap of its warm-up.
+ */
+export function capIsPartial(report: RunReport | null): boolean {
+  const capped =
+    report?.plan?.checks.find(({ axis }) => axis === "hr_ceiling")?.segments ??
+    [];
+  return capped.length > 0 && (report?.flow?.steps.length ?? 0) > capped.length;
+}
+
 export function repsOf(steps: RunFlowStep[]): RunFlowStep[] {
   return steps.filter((step) => step.rep_no != null);
 }
@@ -32,10 +43,14 @@ export function repBands(
 ): Map<string, PaceBand> {
   const check = plan?.checks.find(({ axis }) => /^pace_band/.test(axis));
   const segments = check?.segments ?? [];
+  // Fewer or more steps than reps: which rep a band was for is not known.
+  if (segments.length > 0 && segments.length !== reps.length) {
+    return new Map();
+  }
   const bands = new Map<string, PaceBand>();
   reps.forEach((rep, at) => {
     const band = paceBand(
-      segments.length === reps.length ? segments[at].target : check?.target,
+      segments.length > 0 ? segments[at].target : check?.target,
     );
     if (band != null) {
       bands.set(rep.id, band);

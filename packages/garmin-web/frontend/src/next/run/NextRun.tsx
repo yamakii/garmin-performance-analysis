@@ -14,6 +14,7 @@ import {
   useTimeSeries,
   useTrack,
 } from "../../api/hooks";
+import MarkdownText from "../../components/report/MarkdownText";
 import { parseRunNote } from "../../components/run/CoachReview";
 import { usePageTitle } from "../../hooks/usePageTitle";
 import type {
@@ -52,6 +53,7 @@ import {
 } from "./laps";
 import LapTable from "./LapTable";
 import OldAnalysis from "./OldAnalysis";
+import { ungraded } from "./oldPassages";
 import Plan from "./Plan";
 import { EarlierRaces, RaceName, RaceTop } from "./Race";
 import RunFigure, { type Earlier } from "./RunFigure";
@@ -62,7 +64,7 @@ import {
   nextText,
   setText,
 } from "./sentences";
-import { repBands, repsOf } from "./sets";
+import { capIsPartial, repBands, repsOf } from "./sets";
 import SetTable from "./SetTable";
 import Usual from "./Usual";
 import { durationWords, kmText } from "./words";
@@ -160,7 +162,10 @@ function Run({
   const { activity } = detail;
   const goals = useGoal();
   const race = raceOf(activity, goals.data?.goals ?? []);
-  const cap = report?.plan?.hr_ceiling?.bpm ?? null;
+  // One line across the run would mark steps the cap was never set for.
+  const cap = capIsPartial(report)
+    ? null
+    : (report?.plan?.hr_ceiling?.bpm ?? null);
   const lines = useTimeSeries(id, LINES);
   const fine = useQuery({
     queryKey: ["timeSeries", id, "heart_rate", FINE_POINTS],
@@ -190,7 +195,7 @@ function Run({
   const note = parseRunNote(sections?.run_note);
   const oldSummary = sections?.summary?.data?.summary;
   const story =
-    note?.story ?? (typeof oldSummary === "string" ? oldSummary : "");
+    note?.story ?? (typeof oldSummary === "string" ? ungraded(oldSummary) : "");
   const lead = splitLead(story).lead;
   const moments = note?.report_moments ?? report?.moments ?? [];
   const textOf = new Map(
@@ -389,7 +394,7 @@ function Run({
       {failures}
       {lead !== "" ? (
         <Prose>
-          {lead}
+          <MarkdownText inline>{lead}</MarkdownText>
           {note != null && hasMore(note) && (
             <>
               {" "}
@@ -494,11 +499,13 @@ function Run({
         </Section>
       )}
 
-      {note != null && hasMore(note) && (
+      {note != null && hasMore(note) ? (
         <Section id="section-review" title="コーチから">
           <CoachNote note={note} />
           {coachTools}
         </Section>
+      ) : (
+        coachTools
       )}
 
       {race != null && report != null ? (

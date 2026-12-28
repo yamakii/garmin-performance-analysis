@@ -31,7 +31,7 @@ const LEFT_OUT = new Set([
 ]);
 
 /** Without the "(★★★★☆ 4.2/5.0)" the old analysts graded their text with. */
-function ungraded(text: string): string {
+export function ungraded(text: string): string {
   return text
     .replace(/\s*[(（][^()（）]*[\u2605\u2606][^()（）]*[)）]/g, "")
     .trim();

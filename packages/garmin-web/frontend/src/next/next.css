@@ -819,6 +819,11 @@ html:has(.nx) body {
   stroke-width: 4px;
 }
 
+.nx-versions {
+  display: block;
+  padding-top: 8px;
+}
+
 .nx-scene {
   display: contents;
 }
