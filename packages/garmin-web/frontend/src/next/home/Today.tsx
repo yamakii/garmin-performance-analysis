@@ -21,6 +21,7 @@ import {
 import SessionSteps from "../week/SessionSteps";
 import WeekTable from "../week/WeekTable";
 import {
+  askedInMinutes,
   overCap,
   runMinutes,
   sentence,
@@ -117,7 +118,7 @@ export default function Today({
     const cap = entry?.hrCeiling ?? null;
     const asked =
       entry?.changedFrom ?? (entry?.target !== "" ? entry?.target : null);
-    const inMinutes = asked?.endsWith("分") === true && minutes > 0;
+    const inMinutes = asked != null && askedInMinutes(asked) && minutes > 0;
     const summary = runs.find((other) => other.activity_id === run.activity_id);
     return (
       <>

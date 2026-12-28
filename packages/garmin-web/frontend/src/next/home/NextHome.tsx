@@ -120,7 +120,7 @@ function Body({
   const days = homeDays({
     today: todayIso,
     runs,
-    plan: weeks.flatMap((week) => week.days),
+    weeks,
     wellness: mornings,
     loads: loads.data ?? [],
   });
@@ -264,6 +264,11 @@ function ThisWeek({
     (candidate) =>
       candidate.week_start <= todayIso && todayIso <= candidate.week_end,
   );
+  // Once something was run, the page opens with the run and not the session.
+  const today =
+    week?.days.find((day) => day.date === todayIso)?.activities.length === 0
+      ? prescriptionOn(plan.weeks, todayIso)
+      : null;
   const review = reviews.data?.[0];
   const advice = review?.review_data?.recommendations?.[0];
   const block = week == null ? null : blockOf(plan, week);
@@ -303,7 +308,14 @@ function ThisWeek({
               days={week.days}
               todayIso={todayIso}
               ladderOn={(date) => ladderStepOn(week, date, todayIso)}
-              todayNote={onHold ? "走る前に見直し" : ""}
+              givenAbove={
+                today == null
+                  ? null
+                  : {
+                      prescriptionId: today.prescription_id,
+                      note: onHold ? "走る前に見直し" : "",
+                    }
+              }
             />
           </>
         )}
@@ -418,7 +430,8 @@ function Race({
             ? `目標は${gapText(target)}です。`
             : predicted != null
               ? `予測は${gapText(predicted)}です。`
-              : "目標のタイムはまだ決めていません。"}
+              : readiness != null &&
+                "目標のタイムはまだ決めていません。"}
         {predicted != null && source != null && SOURCE_NOTE[source]}
       </Prose>
     </Section>
@@ -499,7 +512,15 @@ export default function NextHome({
         {plan.isPending || activities.isPending ? (
           <Waiting />
         ) : (
-          <Body weeks={weeks} runs={runs} todayIso={todayIso} />
+          <>
+            {next.error != null && (
+              <Failed
+                label="来月の計画"
+                onRetry={() => void next.refetch()}
+              />
+            )}
+            <Body weeks={weeks} runs={runs} todayIso={todayIso} />
+          </>
         )}
       </Section>
       <Loaded label="ラン" query={activities}>
@@ -511,11 +532,19 @@ export default function NextHome({
       </Loaded>
       <Loaded label="目標" query={goal}>
         {(data) => (
-          <Race
-            goals={data.goals}
-            readiness={readiness.data ?? null}
-            todayIso={todayIso}
-          />
+          <>
+            <Race
+              goals={data.goals}
+              readiness={readiness.data ?? null}
+              todayIso={todayIso}
+            />
+            {readiness.error != null && (
+              <Failed
+                label="レースの予測"
+                onRetry={() => void readiness.refetch()}
+              />
+            )}
+          </>
         )}
       </Loaded>
     </>

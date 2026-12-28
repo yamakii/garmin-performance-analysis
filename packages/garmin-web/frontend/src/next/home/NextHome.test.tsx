@@ -355,7 +355,84 @@ describe("NextHome", () => {
     expect(screen.getByText("51")).toBeInTheDocument();
     // A day still ahead has a plan and no readings.
     fireEvent.keyDown(figure, { key: "End" });
-    expect(figure.getAttribute("aria-valuetext")).toBe("4月21日 火曜 ランなし");
+    expect(figure.getAttribute("aria-valuetext")).toBe("4月21日 火曜 予定なし");
+  });
+
+  it("test_home_compares_minutes_when_strides_are_added", async () => {
+    setToday({
+      prescriptions: [
+        {
+          ...RUN,
+          prescription_id: 1,
+          strides: { reps: 3, run_seconds: 20 },
+        },
+      ],
+      activities: [{ ...LAST_RUN, activity_id: 72 }],
+    });
+    open();
+    await screen.findByText("今日走った時間");
+    expect(lead("今日走った時間")).toHaveTextContent(/^今日走った時間82分予定は40分 .*流し/);
+    const thisWeek = await screen.findByRole("table", { name: "今週" });
+    expect(within(thisWeek).getByText(/82分/)).toBeInTheDocument();
+  });
+
+  it("test_home_keeps_the_note_of_a_second_session", async () => {
+    setToday({
+      prescriptions: [
+        { ...RUN, prescription_id: 1 },
+        {
+          ...RUN,
+          prescription_id: 2,
+          session_type: "strength",
+          target_minutes: null,
+          hr_high: null,
+          rationale: "軽い負荷で",
+        },
+      ],
+    });
+    open();
+    const thisWeek = await screen.findByRole("table", { name: "今週" });
+    expect(within(thisWeek).getByText("軽い負荷で。")).toBeInTheDocument();
+    expect(
+      within(thisWeek).queryByText("脚が重ければ30分で終わり。"),
+    ).not.toBeInTheDocument();
+  });
+
+  it("test_home_figure_and_week_agree_on_the_ladder_long_run", async () => {
+    const answer = plan({});
+    const sunday = addDays(MONDAY, 6);
+    answers["/api/plan/month"] = {
+      ...answer,
+      weeks: answer.weeks.map((item, index) =>
+        index === 0
+          ? { ...item, ladder_step: { target_km: 21, target_minutes: null } }
+          : item,
+      ),
+    };
+    open();
+    const thisWeek = await screen.findByRole("table", { name: "今週" });
+    expect(within(thisWeek).getByText(/21km/)).toBeInTheDocument();
+    const figure = await screen.findByRole("slider", {
+      name: "今日の前後2週間",
+    });
+    for (let day = TODAY; day < sunday; day = addDays(day, 1)) {
+      fireEvent.keyDown(figure, { key: "ArrowRight" });
+    }
+    expect(figure.getAttribute("aria-valuetext")).toMatch(
+      /^4月19日 日曜 予定 .*21km/,
+    );
+  });
+
+  it("test_home_says_when_the_prediction_fails", async () => {
+    delete answers["/api/race-readiness"];
+    answers["/api/goal"] = {
+      goals: [{ goal_id: 1, race_name: "春のフル", race_date: addDays(TODAY, 30) }],
+    };
+    open();
+    expect(
+      await screen.findByText(/レースの予測を読み込めませんでした/),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/まだ決めていません/)).not.toBeInTheDocument();
   });
 
   it("test_home_says_when_last_weeks_note_is_missing", async () => {

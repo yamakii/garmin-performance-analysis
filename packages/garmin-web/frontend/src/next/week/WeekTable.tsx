@@ -23,7 +23,7 @@ export default function WeekTable({
   days,
   todayIso,
   ladderOn,
-  todayNote,
+  givenAbove,
 }: {
   /** What the table is, for a screen reader. */
   label: string;
@@ -32,10 +32,10 @@ export default function WeekTable({
   /** The block's long run, on a day that still owes it. */
   ladderOn?: (date: string) => LadderStep | null;
   /**
-   * What stands under today's session while it is ahead, in place of its note
-   * and steps, where the page already gives those; "" for nothing.
+   * The one session whose note and steps the page already gives, and what
+   * stands under it here instead; "" for nothing.
    */
-  todayNote?: string;
+  givenAbove?: { prescriptionId: number; note: string } | null;
 }) {
   return (
     <table className="nx-week" aria-label={label}>
@@ -49,9 +49,13 @@ export default function WeekTable({
       </thead>
       {weekRows(days, todayIso, ladderOn).map((row) => {
         const ran = row.activityId != null;
-        const replaced = todayNote != null && row.isToday && !ran && !row.dropped;
-        const note = replaced ? todayNote : row.note;
-        const structure = replaced ? null : row.structure;
+        const given =
+          givenAbove != null &&
+          row.prescriptionId === givenAbove.prescriptionId &&
+          !ran &&
+          !row.dropped;
+        const note = given ? givenAbove.note : row.note;
+        const structure = given ? null : row.structure;
         return (
           <tbody
             key={row.key}

@@ -1,9 +1,9 @@
 import type { DailyLoad } from "../../api/training_load";
-import type { ActivitySummary, DailyWellness, PlanDay } from "../../types";
+import type { ActivitySummary, DailyWellness, PlanWeek } from "../../types";
 import { runKind, runLabel } from "../../utils/runKind";
-import { dayEntries } from "../../utils/planDay";
+import { dayEntries, ladderStepOn } from "../../utils/planDay";
 import { formatPaceValue } from "../../utils/format";
-import { parseAmount } from "../week/sessions";
+import { NOTHING_PLANNED, parseAmount } from "../week/sessions";
 import { addDays, daysBetween } from "../dates";
 
 /** The days of the home figure: nine up to today, six still to come. */
@@ -88,13 +88,13 @@ function runText(run: ActivitySummary): string {
 export function homeDays({
   today,
   runs,
-  plan,
+  weeks,
   wellness,
   loads,
 }: {
   today: string;
   runs: ActivitySummary[];
-  plan: PlanDay[];
+  weeks: PlanWeek[];
   wellness: DailyWellness[];
   loads: DailyLoad[];
 }): HomeDay[] {
@@ -104,8 +104,14 @@ export function homeDays({
     const dayRuns = runs.filter(
       (run) => run.activity_date.slice(0, 10) === date,
     );
-    const planDay = plan.find((day) => day.date === date);
-    const entries = planDay == null ? [] : dayEntries(planDay, today);
+    const week = weeks.find(
+      (candidate) => candidate.week_start <= date && date <= candidate.week_end,
+    );
+    const planDay = week?.days.find((day) => day.date === date);
+    const entries =
+      week == null || planDay == null
+        ? []
+        : dayEntries(planDay, today, ladderStepOn(week, date, today));
     const open =
       dayRuns.length > 0 ? [] : entries.filter((entry) => entry.ahead);
     const planned = open
@@ -129,7 +135,9 @@ export function homeDays({
             ? `予定 ${planned}`
             : rest
               ? "休み"
-              : "ランなし",
+              : date >= today && entries.length === 0
+                ? NOTHING_PLANNED
+                : "ランなし",
       wellness: wellness.find((day) => day.date === date) ?? null,
       load: loads.find((day) => day.date === date) ?? null,
     };

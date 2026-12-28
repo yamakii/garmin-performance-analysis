@@ -35,6 +35,11 @@ export function parseAmount(text: string): Amount | null {
     : { value: match[1], unit: match[2], extra: match[3] };
 }
 
+/** Asked for in minutes, with or without strides: "40分 ＋流し3本". */
+export function askedInMinutes(asked: string): boolean {
+  return /\d分(\s|$)/.test(asked);
+}
+
 /** The amount of a session, in the words the plan uses everywhere. */
 export function sessionAmount(prescription: Prescription): Amount | null {
   return parseAmount(
@@ -74,6 +79,7 @@ export interface WeekRow {
   /** "28 月", "29–30"; empty from a day's second entry on. */
   day: string;
   isToday: boolean;
+  prescriptionId: number | null;
   name: string;
   activityId: number | null;
   /** The session was called off. */
@@ -99,7 +105,7 @@ function dayLabel(iso: string, previous: string | null): string {
 function entryRow(
   entry: DayEntry,
   prescription: Prescription | null,
-): Omit<WeekRow, "key" | "day" | "isToday"> {
+): Omit<WeekRow, "key" | "day" | "isToday" | "prescriptionId"> {
   const { activity } = entry;
   const blank = {
     name: entry.rest ? "休み" : entry.name,
@@ -137,7 +143,7 @@ function entryRow(
           ? [formatPace(activity.avg_pace_seconds_per_km)]
           : []),
         // Asked for in minutes, so what was run is given in minutes too.
-        ...(entry.target.endsWith("分") && runMinutes(activity) != null
+        ...(askedInMinutes(entry.target) && runMinutes(activity) != null
           ? [`${runMinutes(activity)}分`]
           : []),
         ...(plan !== "" ? [plan] : []),
@@ -205,6 +211,7 @@ export function weekRows(
         {
           ...common,
           key: day.date,
+          prescriptionId: null,
           day: label,
           name: NOTHING_PLANNED,
           activityId: null,
@@ -218,18 +225,20 @@ export function weekRows(
         },
       ];
     }
-    return entries.map((entry, position) => ({
-      ...common,
-      ...entryRow(
-        entry,
+    return entries.map((entry, position) => {
+      const prescription =
         day.prescriptions.find(
           (row) => entry.key === `p${row.prescription_id}`,
-        ) ?? null,
-      ),
-      key: `${day.date}-${entry.key}`,
-      day: position === 0 ? label : "",
-      rest: entry.rest && entries.length === 1,
-    }));
+        ) ?? null;
+      return {
+        ...common,
+        ...entryRow(entry, prescription),
+        key: `${day.date}-${entry.key}`,
+        prescriptionId: prescription?.prescription_id ?? null,
+        day: position === 0 ? label : "",
+        rest: entry.rest && entries.length === 1,
+      };
+    });
   });
   return joinRests(rows);
 }
