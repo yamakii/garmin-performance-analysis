@@ -286,6 +286,13 @@ describe("NextNote", () => {
       "aria-valuetext",
       "10月14日 火曜 HRV 記録なし、安静時心拍 記録なし",
     );
+    // What was run that day stands over its morning.
+    await screen.findByText("20.0");
+    fireEvent.keyDown(figure, { key: "End" });
+    expect(figure).toHaveAttribute(
+      "aria-valuetext",
+      "10月19日 日曜 HRV 記録なし、安静時心拍 記録なし、このあと20.0km",
+    );
     // Only the 45 is red: 49.6 prints as the band's own lowest.
     expect(
       [...figure.querySelectorAll("text.nx-t-out")].map((t) => t.textContent),
@@ -373,7 +380,7 @@ describe("NextNote", () => {
       ).toBeInTheDocument();
       expect(
         await screen.findByRole("slider", {
-          name: fail === "/api/trends/volume" ? "7日間の朝の回復" : "週の距離",
+          name: fail === "/api/trends/mornings" ? "週の距離" : "7日間の朝の回復",
         }),
       ).toBeInTheDocument();
     },

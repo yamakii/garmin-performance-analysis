@@ -96,7 +96,11 @@ export function WeekLeads({ week }: { week: NarratedWeek }) {
   const volume = useVolumeTrend("week").data;
   const weeks = volume == null ? [] : weeksUpTo(volume, week);
   const [before, own] = [weeks.at(-2), weeks.at(-1)];
-  const low = (mornings ?? []).filter(isBelowBand);
+  const measured = (mornings ?? []).filter(
+    (morning) =>
+      morning.hrv_overnight_ms != null && morning.hrv_baseline_low != null,
+  );
+  const low = measured.filter(isBelowBand);
   const items: LeadItem[] = [
     ...(own != null
       ? [
@@ -108,7 +112,7 @@ export function WeekLeads({ week }: { week: NarratedWeek }) {
           },
         ]
       : []),
-    ...((mornings ?? []).some((morning) => morning.hrv_baseline_low != null)
+    ...(measured.length > 0
       ? [
           {
             label: "HRVが低かった朝",
