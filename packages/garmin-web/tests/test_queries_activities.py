@@ -17,6 +17,7 @@ _CREATE_ACTIVITIES = """
     CREATE TABLE activities (
         activity_id BIGINT PRIMARY KEY,
         activity_date DATE NOT NULL,
+        start_time_local TIMESTAMP,
         activity_name VARCHAR,
         location_name VARCHAR,
         total_distance_km DOUBLE,
@@ -140,6 +141,39 @@ def test_list_activities_date_filter(fixture_db_path):
 
     assert len(activities) == 1
     assert activities[0]["activity_date"] == "2025-10-09"
+
+
+@pytest.mark.unit
+def test_list_activities_same_day_latest_start_first(empty_db_path):
+    """Within one day the later start comes first, whatever the insert order."""
+    rows = [
+        (9000000401, "2025-10-09", "2025-10-09 09:56:58"),
+        (9000000402, "2025-10-09", None),
+        (9000000404, "2025-10-09", "2025-10-09 10:51:53"),
+        # Uploaded last but started first: the id must not decide the order.
+        (9000000405, "2025-10-09", "2025-10-09 06:00:00"),
+        (9000000403, "2025-10-10", "2025-10-10 05:00:00"),
+    ]
+    conn = duckdb.connect(str(empty_db_path))
+    try:
+        conn.executemany(
+            "INSERT INTO activities (activity_id, activity_date, start_time_local)"
+            " VALUES (?, ?, ?)",
+            rows,
+        )
+    finally:
+        conn.close()
+
+    with get_connection(empty_db_path) as conn:
+        activities = list_activities(conn)
+
+    assert [a["activity_id"] for a in activities] == [
+        9000000403,
+        9000000404,
+        9000000401,
+        9000000405,
+        9000000402,
+    ]
 
 
 @pytest.mark.unit

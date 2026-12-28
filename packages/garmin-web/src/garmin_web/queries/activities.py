@@ -139,7 +139,7 @@ def list_activities(
     from_date: str | None = None,
     to_date: str | None = None,
 ) -> list[dict]:
-    """List activities sorted by activity_date descending.
+    """List activities newest first, by date and then by start time.
 
     Args:
         conn: Open DuckDB connection (read-only is sufficient).
@@ -168,7 +168,12 @@ def list_activities(
         params.append(to_date)
     if conditions:
         sql += " WHERE " + " AND ".join(conditions)
-    sql += " ORDER BY activity_date DESC"
+    # The date alone leaves two runs on one day in no fixed order; the id only
+    # settles rows without a start time.
+    sql += (
+        " ORDER BY activity_date DESC, start_time_local DESC NULLS LAST,"
+        " activity_id DESC"
+    )
 
     result = conn.execute(sql, params)
     columns = [desc[0] for desc in result.description]
