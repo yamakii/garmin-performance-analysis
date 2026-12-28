@@ -16,6 +16,8 @@ const NextPerformance = lazy(() => import("./performance/NextPerformance"));
 const NextGoal = lazy(() => import("./goal/NextGoal"));
 const NextRuns = lazy(() => import("./runs/NextRuns"));
 const NextPlan = lazy(() => import("./plan/NextPlan"));
+const NextReviews = lazy(() => import("./review/NextReviews"));
+const NextReview = lazy(() => import("./review/NextReview"));
 const NotFound = lazy(() => import("../pages/NotFound"));
 
 /** The pages of the new look, under /next until all of them are ready (#1894). */
@@ -31,6 +33,11 @@ export default function NextApp() {
           <Route path="/next/goal" element={<NextGoal />} />
           <Route path="/next/activities" element={<NextRuns />} />
           <Route path="/next/plan" element={<NextPlan />} />
+          <Route path="/next/weekly-reviews" element={<NextReviews />} />
+          <Route
+            path="/next/weekly-reviews/:weekStart"
+            element={<NextReview />}
+          />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </Suspense>

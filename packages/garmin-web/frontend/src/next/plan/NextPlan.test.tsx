@@ -371,7 +371,7 @@ describe("NextPlan", () => {
     ).toBeInTheDocument();
     expect(
       await screen.findByRole("link", { name: "4/6–4/12のレビュー" }),
-    ).toHaveAttribute("href", "/weekly-reviews/2026-04-06");
+    ).toHaveAttribute("href", "/next/weekly-reviews/2026-04-06");
     fireEvent.click(screen.getByRole("button", { name: "前の月" }));
     expect(
       await screen.findByRole("heading", { name: /^3月.走った距離/ }),

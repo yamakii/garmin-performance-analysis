@@ -121,7 +121,7 @@ export function earlierAtDistance<
   T extends ActivityCore & { race_name?: string | null },
 >(
   activities: T[],
-  race: GoalRace,
+  race: Pick<GoalRace, "distance_km">,
   activity: ActivityCore,
   limit = 3,
 ): T[] {
