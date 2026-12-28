@@ -299,6 +299,10 @@ export default function PerformanceFigure({
               paceMonthsBefore(medians, median.month, 1) != null;
             return follows ? [point] : [null, point];
           });
+          const lastX =
+            last == null ? 0 : Math.min(width, monthX(last.month) + 14);
+          const lastY =
+            last == null ? 0 : Math.max(PACE.top + 8, paceY(last.pace) - 14);
           const halfYear =
             last == null || axis.byYear
               ? null
@@ -351,7 +355,17 @@ export default function PerformanceFigure({
                     y: paceY(value),
                     label: formatPaceValue(value),
                   }))}
-                  line={paceLine}
+                  line={[
+                    ...paceLine,
+                    // The latest value, top and bottom: no label stands on it.
+                    ...(last != null && at == null
+                      ? [lastY - 13, lastY].flatMap((y) => [
+                          null,
+                          { x: lastX - 36, y },
+                          { x: lastX, y },
+                        ])
+                      : []),
+                  ]}
                   over={
 <>
                   <path
@@ -383,8 +397,8 @@ export default function PerformanceFigure({
                       />
                       {at == null && (
                         <text
-                          x={round(Math.min(width, monthX(last.month) + 14))}
-                          y={round(Math.max(PACE.top + 8, paceY(last.pace) - 14))}
+                          x={round(lastX)}
+                          y={round(lastY)}
                           textAnchor="end"
                           className="nx-t-value nx-t-run nx-halo"
                         >

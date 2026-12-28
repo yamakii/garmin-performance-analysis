@@ -9,7 +9,7 @@ import type { Stretch } from "./series";
  * Horizontal rules with the marks on them, and each value above the left end
  * of its rule. The values are written over the dots, so none is hidden, and
  * under what is `over`: a line cut by a label reads as a missing record. A
- * value that `line` would cross goes under its rule.
+ * value that `line` would cross goes under its rule, or to the right end.
  */
 export function Ruled({
   rules,
@@ -24,13 +24,22 @@ export function Ruled({
   over?: ReactNode;
   line?: ({ x: number; y: number } | null)[];
 }) {
-  const labelY = (y: number, label: string) => {
-    const box = { left: 0, right: textWidth(label, 11) + 3 };
-    const above = { ...box, top: y - 15, bottom: y - 2 };
-    const below = { ...box, top: y + 2, bottom: y + 15 };
-    return lineCrosses(line, above) && !lineCrosses(line, below)
-      ? y + 13
-      : y - 4;
+  const labelAt = (y: number, label: string) => {
+    const room = textWidth(label, 11) + 3;
+    const places = [false, true].flatMap((atEnd) =>
+      [y - 4, y + 13].map((baseline) => ({ atEnd, baseline })),
+    );
+    return (
+      places.find(
+        ({ atEnd, baseline }) =>
+          !lineCrosses(line, {
+            left: atEnd ? width - room : 0,
+            right: atEnd ? width : room,
+            top: baseline - 11,
+            bottom: baseline + 2,
+          }),
+      ) ?? places[0]
+    );
   };
   return (
     <>
@@ -42,16 +51,20 @@ export function Ruled({
         />
       ))}
       {children}
-      {rules.map(({ y, label }) => (
-        <text
-          key={label}
-          x={0}
-          y={round(labelY(y, label))}
-          className="nx-t-tick nx-halo"
-        >
-          {label}
-        </text>
-      ))}
+      {rules.map(({ y, label }) => {
+        const { atEnd, baseline } = labelAt(y, label);
+        return (
+          <text
+            key={label}
+            x={atEnd ? width : 0}
+            y={round(baseline)}
+            textAnchor={atEnd ? "end" : "start"}
+            className="nx-t-tick nx-halo"
+          >
+            {label}
+          </text>
+        );
+      })}
       {over}
     </>
   );

@@ -1,6 +1,7 @@
 import type { AcwrTrend, ActivitySummary } from "../../types";
 import { sessionKind } from "../../utils/planDay";
 import { addDays, daysBetween } from "../dates";
+import { wholeKm } from "../km";
 
 /** One week of the figure, as positions on its day axis. */
 export interface WeekSpan {
@@ -97,7 +98,7 @@ export function figureEvents(
           ...races,
           {
             index: at(longRun),
-            label: `${Math.round(longRun.total_distance_km ?? 0)}km`,
+            label: `${wholeKm(longRun.total_distance_km ?? 0)}km`,
           },
         ];
   return events.sort((a, b) => a.index - b.index);

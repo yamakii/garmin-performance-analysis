@@ -3,6 +3,7 @@ import Figure from "../figure/Figure";
 import { BaseLine } from "../figure/marks";
 import { linear, round, textWidth } from "../figure/scale";
 import { runLabel } from "../../utils/runKind";
+import { wholeKm } from "../km";
 import Phrases from "./Phrases";
 import type { LongWeek } from "./longWeeks";
 
@@ -12,7 +13,7 @@ const BASE = PLOT.top + PLOT.height;
 const ROOMY = 21;
 
 function whole(km: number): string {
-  return String(Math.round(km));
+  return String(wholeKm(km));
 }
 
 function weekParts(week: LongWeek): string[] {

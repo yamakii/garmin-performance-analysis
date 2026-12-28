@@ -10,6 +10,7 @@ import { longDate, shortDate, weekdayName } from "../dates";
 import Figure from "../figure/Figure";
 import { BaseLine, Dots, Line, UsualBand } from "../figure/marks";
 import { linear, round } from "../figure/scale";
+import { wholeKm } from "../km";
 import { PAST_DAYS, type HomeDay } from "./days";
 
 const KM = { head: 12, top: 38, height: 72 };
@@ -140,7 +141,7 @@ export default function HomeFigure({
             notes: (index: number) => {
               const km = past[index].load?.acute_load_7d;
               return [
-                km != null ? `7日で${Math.round(km)}km` : "",
+                km != null ? `7日で${wholeKm(km)}km` : "",
                 `目安${bandText(LOAD_BAND)}`,
               ];
             },
@@ -227,7 +228,7 @@ export default function HomeFigure({
                       textAnchor="middle"
                       className="nx-t-number nx-t-run nx-halo"
                     >
-                      {value < 1 ? value.toFixed(1) : Math.round(value)}
+                      {value < 1 ? value.toFixed(1) : wholeKm(value)}
                     </text>
                   </g>
                 )
