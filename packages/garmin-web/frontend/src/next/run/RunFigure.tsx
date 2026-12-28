@@ -586,7 +586,6 @@ export default function RunFigure({
                     className="nx-s-line"
                   />
                 )}
-                <RuleNames labels={heartNames.filter(({ crossed }) => crossed)} />
                 {over.map(({ from, to }) => (
                   <path
                     key={from}
@@ -599,6 +598,7 @@ export default function RunFigure({
                     className="nx-s-over"
                   />
                 ))}
+                <RuleNames labels={heartNames.filter(({ crossed }) => crossed)} />
                 {cap != null && (
                   <>
                     <path
