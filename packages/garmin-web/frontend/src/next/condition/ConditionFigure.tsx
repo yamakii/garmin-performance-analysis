@@ -3,6 +3,7 @@ import { longDate, shortDate, weekdayName } from "../dates";
 import Figure from "../figure/Figure";
 import { BaseLine, Dots, Line, RowHead, UsualBand } from "../figure/marks";
 import { linear, round, textWidth, weekMeans } from "../figure/scale";
+import { wholeKm } from "../km";
 import { bandText, redDays, type MetricReading } from "./reading";
 import { LOAD_BAND } from "./sentences";
 import type { FigureEvent, WeekSpan } from "./weeks";
@@ -276,7 +277,7 @@ export default function ConditionFigure({
                         textAnchor="middle"
                         className="nx-t-number nx-t-run nx-halo"
                       >
-                        {w.km.toFixed(0)}
+                        {wholeKm(w.km)}
                       </text>
                     )}
                   </g>

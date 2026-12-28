@@ -141,7 +141,7 @@ export default function HomeFigure({
             notes: (index: number) => {
               const km = past[index].load?.acute_load_7d;
               return [
-                km != null ? `7日で${Math.round(km)}km` : "",
+                km != null ? `7日で${wholeKm(km)}km` : "",
                 `目安${bandText(LOAD_BAND)}`,
               ];
             },
