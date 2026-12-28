@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { lineCrosses, round, textWidth, type Scale } from "../figure/scale";
+import { round, ruleLabels, textWidth, type Scale } from "../figure/scale";
 import { columnName, dayLeft, middle, type MonthAxis } from "./axis";
 import type { Stretch } from "./series";
 
@@ -24,23 +24,6 @@ export function Ruled({
   over?: ReactNode;
   line?: ({ x: number; y: number } | null)[];
 }) {
-  const labelAt = (y: number, label: string) => {
-    const room = textWidth(label, 11) + 3;
-    const places = [false, true].flatMap((atEnd) =>
-      [y - 4, y + 13].map((baseline) => ({ atEnd, baseline })),
-    );
-    return (
-      places.find(
-        ({ atEnd, baseline }) =>
-          !lineCrosses(line, {
-            left: atEnd ? width - room : 0,
-            right: atEnd ? width : room,
-            top: baseline - 11,
-            bottom: baseline + 2,
-          }),
-      ) ?? places[0]
-    );
-  };
   return (
     <>
       {rules.map(({ y, label }) => (
@@ -51,20 +34,17 @@ export function Ruled({
         />
       ))}
       {children}
-      {rules.map(({ y, label }) => {
-        const { atEnd, baseline } = labelAt(y, label);
-        return (
-          <text
-            key={label}
-            x={atEnd ? width : 0}
-            y={round(baseline)}
-            textAnchor={atEnd ? "end" : "start"}
-            className="nx-t-tick nx-halo"
-          >
-            {label}
-          </text>
-        );
-      })}
+      {ruleLabels(rules, width, line).map(({ label, x, y, textAnchor }) => (
+        <text
+          key={label}
+          x={x}
+          y={y}
+          textAnchor={textAnchor}
+          className="nx-t-tick nx-halo"
+        >
+          {label}
+        </text>
+      ))}
       {over}
     </>
   );

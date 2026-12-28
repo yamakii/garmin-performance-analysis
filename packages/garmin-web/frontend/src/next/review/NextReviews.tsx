@@ -25,12 +25,19 @@ const ALL = 500;
 /** Weeks shown before the rest folds: a season. */
 const SHOWN = 12;
 
-/** Days the coach marked for care, in a plan that is not behind yet. */
-function careDays(review: WeeklyReview): number {
+/** Days the coach marked for care that are still to be run. */
+function careDays(
+  review: WeeklyReview,
+  lastRun: string | null,
+  todayIso: string,
+): number {
+  const isAhead = (date: string) =>
+    date > todayIso || (date === todayIso && lastRun !== todayIso);
   const verdict = review.review_data?.verdict ?? [];
   return new Set(
     verdict
       .filter((row) => careWord(row.rating) !== "")
+      .filter(({ date }) => date == null || isAhead(date))
       .map((row) => row.date),
   ).size;
 }
@@ -61,7 +68,7 @@ function Row({
   const start = review.week_start_date;
   const first = sentences(plain(review.review_data?.overall ?? ""))[0];
   const open = addDays(start, 6) >= todayIso;
-  const care = open ? careDays(review) : 0;
+  const care = open ? careDays(review, runs?.lastDate ?? null, todayIso) : 0;
   const long = runs?.longest?.total_distance_km ?? 0;
   const facts = [
     runs != null && runs.count > 0

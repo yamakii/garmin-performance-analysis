@@ -1,9 +1,9 @@
 import type { LatLngBoundsExpression } from "leaflet";
 import { useMemo } from "react";
-import { MapContainer, Polyline, TileLayer } from "react-leaflet";
+import { CircleMarker, MapContainer, Polyline, TileLayer } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
 import type { TrackPoint } from "../types";
-import { INK_COLOR } from "./chartTheme";
+import { INK_COLOR, PAPER_COLOR } from "./chartTheme";
 
 /** Room for the whole course beside its conditions, without a screen of map. */
 const MAP_HEIGHT = 280;
@@ -12,7 +12,14 @@ const MAP_HEIGHT = 280;
  * GPS track map (Leaflet + OpenStreetMap). Renders a placeholder when the
  * activity has no GPS points (e.g. indoor runs).
  */
-export default function MapPanel({ points }: { points: TrackPoint[] }) {
+export default function MapPanel({
+  points,
+  ends = false,
+}: {
+  points: TrackPoint[];
+  /** Mark where the run began (open circle) and ended (filled one). */
+  ends?: boolean;
+}) {
   const positions = useMemo(
     () => points.map((point) => [point.lat, point.lon] as [number, number]),
     [points],
@@ -58,6 +65,33 @@ export default function MapPanel({ points }: { points: TrackPoint[] }) {
           positions={positions}
           pathOptions={{ color: INK_COLOR, weight: 2 }}
         />
+        {ends && (
+          <>
+            <CircleMarker
+              center={positions[0]}
+              // The larger one, so that a loop shows both in one place.
+              radius={8}
+              interactive={false}
+              pathOptions={{
+                color: INK_COLOR,
+                weight: 2,
+                fillColor: PAPER_COLOR,
+                fillOpacity: 1,
+              }}
+            />
+            <CircleMarker
+              center={positions[positions.length - 1]}
+              radius={4}
+              interactive={false}
+              pathOptions={{
+                color: INK_COLOR,
+                weight: 1,
+                fillColor: INK_COLOR,
+                fillOpacity: 1,
+              }}
+            />
+          </>
+        )}
       </MapContainer>
     </div>
   );

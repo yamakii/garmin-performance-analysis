@@ -5,10 +5,13 @@ import { Caption, Fold, LongText, WIDE_SPACE } from "../parts";
 import { sentence } from "../week/sessions";
 import { blockRules, currentBlock, isDated, type Dated } from "./blockInfo";
 
-/** What a step does to the long run. Unknown kinds show as they are saved. */
+/**
+ * What a step does to the long run. Unknown kinds show as they are saved. A
+ * held one is not 維持, the word the plan has for the body weight.
+ */
 const STEP_KIND: Record<string, string> = {
   build: "伸ばす",
-  hold: "維持",
+  hold: "据え置き",
   cutback: "減らす",
   taper: "テーパー",
   race: "レース",

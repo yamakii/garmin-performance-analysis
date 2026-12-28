@@ -88,6 +88,23 @@ describe("NextReviews", () => {
     expect(row).toHaveTextContent("注意して走る日が1日");
   });
 
+  it("counts only the days for care that are still to be run", async () => {
+    // Of the open week, the 14th and 19th are behind it and the 20th is not run.
+    const marked = {
+      ...review(MONDAY, "週。"),
+      review_data: {
+        overall: "週。",
+        verdict: ["2026-04-14", "2026-04-19", "2026-04-20"].map((date) => ({
+          date,
+          rating: "\u{1F7E1}",
+        })),
+      },
+    };
+    show([marked, { ...marked, week_start_date: "2026-04-20" }]);
+    const [, open] = await screen.findAllByRole("listitem");
+    expect(open).toHaveTextContent("注意して走る日が1日");
+  });
+
   it("folds the weeks beyond a season", async () => {
     show(
       Array.from({ length: 14 }, (_, index) =>

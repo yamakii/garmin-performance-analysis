@@ -545,8 +545,9 @@ function Run({
                 {mapOpen && (
                   <div className="nx-map">
                     <Suspense fallback={<Waiting />}>
-                      <MapPanel points={track.data?.points ?? []} />
+                      <MapPanel points={track.data?.points ?? []} ends />
                     </Suspense>
+                    <Caption>白い丸が出発、黒い点が到着です。</Caption>
                   </div>
                 )}
               </Fold>

@@ -70,11 +70,63 @@ export function lineCrosses(
       return false;
     }
     const yAt = (x: number) =>
-      to.x === from.x
-        ? to.y
-        : from.y + ((x - from.x) / (to.x - from.x)) * (to.y - from.y);
-    const ends = [yAt(left), yAt(right)];
+      from.y + ((x - from.x) / (to.x - from.x)) * (to.y - from.y);
+    const ends =
+      to.x === from.x ? [from.y, to.y] : [yAt(left), yAt(right)];
     return Math.min(...ends) <= box.bottom && Math.max(...ends) >= box.top;
+  });
+}
+
+type Spots = ({ x: number; y: number } | null)[];
+
+export interface RuleLabel {
+  label: string;
+  x: number;
+  y: number;
+  textAnchor: "start" | "end";
+  /** No place was free of the line, so the label has to be drawn over it. */
+  crossed: boolean;
+}
+
+/**
+ * Where the values of the rules stand clear of `line` and of each other: over
+ * or under the rule at the left, then the same at the right end. None goes
+ * below `floor`, where the next plot begins.
+ */
+export function ruleLabels(
+  rules: { y: number; label: string }[],
+  width: number,
+  line: Spots,
+  floor = Infinity,
+): RuleLabel[] {
+  const taken: Spots = [...line];
+  return rules.map(({ y, label }) => {
+    const room = textWidth(label, 11) + 3;
+    const places = [0, width - room].flatMap((left) =>
+      [y - 4, y + 13].map((baseline) => ({ left, baseline })),
+    );
+    const free = places.find(
+      ({ left, baseline }) =>
+        baseline <= floor &&
+        !lineCrosses(taken, {
+          left,
+          right: left + room,
+          top: baseline - 11,
+          bottom: baseline + 2,
+        }),
+    );
+    const { left, baseline } = free ?? places[0];
+    for (const edge of [baseline - 9, baseline + 1]) {
+      taken.push(null, { x: left, y: edge }, { x: left + room, y: edge });
+    }
+    const atEnd = left > 0;
+    return {
+      label,
+      x: atEnd ? width : 0,
+      y: round(baseline),
+      textAnchor: atEnd ? "end" : "start",
+      crossed: free == null,
+    };
   });
 }
 

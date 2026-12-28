@@ -6,7 +6,9 @@ import {
   brokenPath,
   linear,
   round,
+  ruleLabels,
   textWidth,
+  type RuleLabel,
   type Scale,
 } from "../figure/scale";
 import { domain, marks, type OverStretch, type Stretch } from "./flowPoints";
@@ -50,24 +52,45 @@ export interface RunFigureProps {
   legs: Leg[];
 }
 
+/** A point of a line in the figure; null breaks the line. */
+type Spot = { x: number; y: number } | null;
+
+function stepSpots(
+  steps: { from: number; to: number; pace: number | null }[],
+  x: Scale,
+  y: Scale,
+): Spot[] {
+  return steps.flatMap(({ from, to, pace }, at) => {
+    const apart = at > 0 && from - steps[at - 1].to > 0.05;
+    const ends =
+      pace == null
+        ? [null]
+        : [
+            { x: x(from), y: y(pace) },
+            { x: x(to), y: y(pace) },
+          ];
+    return apart ? [null, ...ends] : ends;
+  });
+}
+
 function stepPath(
   steps: { from: number; to: number; pace: number | null }[],
   x: Scale,
   y: Scale,
 ): string {
-  return brokenPath(
-    steps.flatMap(({ from, to, pace }, at) => {
-      const apart = at > 0 && from - steps[at - 1].to > 0.05;
-      const ends =
-        pace == null
-          ? [null]
-          : [
-              { x: x(from), y: y(pace) },
-              { x: x(to), y: y(pace) },
-            ];
-      return apart ? [null, ...ends] : ends;
-    }),
-  );
+  return brokenPath(stepSpots(steps, x, y));
+}
+
+/** A level line across the panel, and its words over the right end. */
+function levelSpots(y: number, words: string, size: number, width: number): Spot[] {
+  const left = width - textWidth(words, size);
+  return [
+    { x: 0, y },
+    { x: width, y },
+    null,
+    { x: left, y: y - 6 - size / 2 },
+    { x: width, y: y - 6 - size / 2 },
+  ];
 }
 
 function within(
@@ -80,12 +103,18 @@ function within(
   ]);
 }
 
-function curve(points: FlowPoint[], x: Scale, y: Scale): string {
-  return brokenPath(
-    points.map(([at, value]) =>
-      value == null ? null : { x: x(at), y: y(value) },
-    ),
+function curveSpots(points: FlowPoint[], x: Scale, y: Scale): Spot[] {
+  return points.map(([at, value]) =>
+    value == null ? null : { x: x(at), y: y(value) },
   );
+}
+
+function curve(points: FlowPoint[], x: Scale, y: Scale): string {
+  return brokenPath(curveSpots(points, x, y));
+}
+
+function goalText(pace: number): string {
+  return `目標タイムの平均 ${paceText(pace)}`;
 }
 
 /** Round values across a panel, as hairlines behind the readings. */
@@ -107,24 +136,21 @@ function Rules({
   ));
 }
 
-/** What the hairlines stand for: over the grey lines, under the run's own. */
-function RuleNames({
-  values,
-  y,
-  text,
-}: {
-  values: number[];
-  y: Scale;
-  text: (value: number) => string;
-}) {
-  return values.map((value) => (
+/**
+ * What the hairlines stand for. Drawn under the run's own line, except where
+ * the line leaves no place free: a value nobody can read helps less than a
+ * short stretch of the line hidden behind it.
+ */
+function RuleNames({ labels }: { labels: RuleLabel[] }) {
+  return labels.map(({ label, x, y, textAnchor }) => (
     <text
-      key={value}
-      x={0}
-      y={round(y(value) - 4)}
+      key={label}
+      x={x}
+      y={y}
+      textAnchor={textAnchor}
       className="nx-t-tick nx-halo"
     >
-      {text(value)}
+      {label}
     </text>
   ));
 }
@@ -288,6 +314,11 @@ export default function RunFigure({
     ],
     LEAST.pace,
   );
+  const heartSteps = stretches.map(({ from, to, hr }) => ({
+    from,
+    to,
+    pace: hr,
+  }));
   const heartValues = heartReadings.map(([, value]) => value);
   const peak = Math.max(...heartValues.map((value) => value ?? 0), 0);
   const heartDomain = domain(
@@ -391,7 +422,58 @@ export default function RunFigure({
           heartDomain == null
             ? []
             : marks(heartDomain[0], heartDomain[1], HR_STEPS).filter(
-                (value) => cap == null || Math.abs(value - cap) > 6,
+                (value) =>
+                  cap == null ||
+                  heartY == null ||
+                  // Two values this close would be written on each other.
+                  Math.abs(heartY(value) - heartY(cap)) > 16,
+              );
+        const paceNames =
+          paceY == null
+            ? []
+            : ruleLabels(
+                paceMarks.map((value) => ({
+                  y: paceY(value),
+                  label: paceText(value),
+                })),
+                width,
+                [
+                  ...stepSpots(isSet ? reps : stretches, x, paceY),
+                  ...(goalPace == null
+                    ? []
+                    : [
+                        null,
+                        ...levelSpots(
+                          paceY(goalPace),
+                          goalText(goalPace),
+                          12,
+                          width,
+                        ),
+                      ]),
+                ],
+                PACE.top + PACE.height,
+              );
+        const heartNames =
+          heartY == null
+            ? []
+            : ruleLabels(
+                heartMarks.map((value) => ({
+                  y: heartY(value),
+                  label: String(value),
+                })),
+                width,
+                [
+                  ...(heartReadings.length > 0
+                    ? curveSpots(heartReadings, x, heartY)
+                    : stepSpots(heartSteps, x, heartY)),
+                  ...(cap == null
+                    ? []
+                    : [
+                        null,
+                        ...levelSpots(heartY(cap), `上限${cap}`, 13, width),
+                      ]),
+                ],
+                HEART.top + HEART.height,
               );
         const room = columns.length > 0 ? fitting(columns, x, isSet) : [];
         const ticks = axisTicks(axis, total);
@@ -435,7 +517,7 @@ export default function RunFigure({
                     className="nx-s-goal"
                   />
                 )}
-                <RuleNames values={paceMarks} y={paceY} text={paceText} />
+                <RuleNames labels={paceNames.filter(({ crossed }) => !crossed)} />
                 {goalPace != null && (
                   <text
                     x={width}
@@ -443,7 +525,7 @@ export default function RunFigure({
                     textAnchor="end"
                     className="nx-t-label nx-halo"
                   >
-                    {`目標タイムの平均 ${paceText(goalPace)}`}
+                    {goalText(goalPace)}
                   </text>
                 )}
                 {isSet ? (
@@ -463,6 +545,7 @@ export default function RunFigure({
                     className="nx-s-lap"
                   />
                 )}
+                <RuleNames labels={paceNames.filter(({ crossed }) => crossed)} />
               </>
             )}
 
@@ -482,7 +565,7 @@ export default function RunFigure({
                   value={wholeText(shown == null ? average.hr : shown.hr)}
                 />
                 <Rules values={heartMarks} y={heartY} width={width} />
-                <RuleNames values={heartMarks} y={heartY} text={String} />
+                <RuleNames labels={heartNames.filter(({ crossed }) => !crossed)} />
                 <clipPath id={clip}>
                   <rect
                     x={0}
@@ -499,18 +582,11 @@ export default function RunFigure({
                   />
                 ) : (
                   <path
-                    d={stepPath(
-                      stretches.map(({ from, to, hr }) => ({
-                        from,
-                        to,
-                        pace: hr,
-                      })),
-                      x,
-                      heartY,
-                    )}
+                    d={stepPath(heartSteps, x, heartY)}
                     className="nx-s-line"
                   />
                 )}
+                <RuleNames labels={heartNames.filter(({ crossed }) => crossed)} />
                 {over.map(({ from, to }) => (
                   <path
                     key={from}
