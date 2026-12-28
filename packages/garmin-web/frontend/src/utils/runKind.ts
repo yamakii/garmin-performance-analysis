@@ -1,4 +1,5 @@
 import type { ActivitySummary } from "../types";
+import { otherSpelling } from "./placeNames";
 import { sessionKind, type SessionKind } from "./planDay";
 import { purposeLabel } from "./planLabels";
 import { ownName } from "./runHeader";
@@ -39,9 +40,17 @@ export function runNote(run: ActivitySummary): string {
     .join(" · ");
 }
 
-/** Whether the search text is in anything the run is called. */
+/**
+ * Whether the search text is in anything the run is called; its place counts
+ * in Japanese and in Roman letters, whichever of the two Garmin wrote.
+ */
 export function matchesText(run: ActivitySummary, query: string): boolean {
   const needle = query.trim().toLowerCase();
-  return [run.activity_name, run.location_name, run.race_name, runLabel(run)]
-    .some((text) => text?.toLowerCase().includes(needle));
+  return [
+    run.activity_name,
+    run.location_name,
+    otherSpelling(run.location_name),
+    run.race_name,
+    runLabel(run),
+  ].some((text) => text?.toLowerCase().includes(needle));
 }
