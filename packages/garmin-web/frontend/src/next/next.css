@@ -400,6 +400,18 @@ html:has(.nx) body {
   stroke-width: 1px;
 }
 
+.nx-s-goal {
+  fill: none;
+  stroke: var(--nx-run);
+  stroke-width: 1.5px;
+}
+
+.nx-t-goal {
+  fill: var(--nx-run);
+  font-size: 13px;
+  font-weight: 500;
+}
+
 .nx-s-guide {
   stroke-width: 0.6px;
   stroke-dasharray: 1 3;

@@ -49,4 +49,5 @@ def test_registry_has_version_39() -> None:
         (40, "add_food_log_tables"),
         (41, "add_food_log_garmin_links"),
         (42, "add_goal_official_time"),
+        (43, "add_weight_goals_table"),
     ]

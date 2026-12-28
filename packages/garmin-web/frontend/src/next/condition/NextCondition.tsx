@@ -1,6 +1,7 @@
 import {
   useActivities,
   useBodyCompositionTrend,
+  useWeightGoal,
   useDailyWellness,
   useEnergyBalance,
   useFormAnomalyFlags,
@@ -181,6 +182,7 @@ export default function NextCondition({
   usePageTitle("体調");
   const wellness = useDailyWellness();
   const body = useBodyCompositionTrend();
+  const goal = useWeightGoal();
   const energy = useEnergyBalance();
   const form = useFormAnomalyFlags();
   return (
@@ -198,8 +200,11 @@ export default function NextCondition({
       </div>
       <Section title="体重">
         <Loaded label="体重" query={body}>
-          {(data) => <Weight data={data} />}
+          {(data) => <Weight data={data} goal={goal.data ?? null} />}
         </Loaded>
+        {goal.error != null && (
+          <Failed label="目標体重" onRetry={() => void goal.refetch()} />
+        )}
       </Section>
       <Section id="energy-balance" title="食べた量と使った量">
         <Loaded label="食べた量と使った量" query={energy}>

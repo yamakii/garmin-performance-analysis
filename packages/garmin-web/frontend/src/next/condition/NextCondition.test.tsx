@@ -99,6 +99,7 @@ function payloads(days: unknown): Record<string, unknown> {
       change: { muscle_loss_warning: false },
       lean_pwr: null,
     },
+    "/api/weight-goal": null,
     "/api/energy-balance": energyBalanceFixture(),
     "/api/form-anomaly-flags": {
       weeks: 2,

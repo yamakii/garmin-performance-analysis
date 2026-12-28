@@ -19,6 +19,7 @@ import {
 } from "./client";
 import {
   fetchBodyCompositionTrend,
+  fetchWeightGoal,
   fetchDailyWellness,
   fetchEnergyBalance,
   fetchFormAnomalyFlags,
@@ -62,6 +63,7 @@ import type {
   ActivityDetailResponse,
   ActivitySummary,
   BodyCompositionTrend,
+  WeightGoal,
   DurabilityTrend,
   DailyWellness,
   EnergyBalance,
@@ -457,6 +459,14 @@ export function useBodyCompositionTrend(
   return useQuery({
     queryKey: ["bodyCompositionTrend", weeks],
     queryFn: () => fetchBodyCompositionTrend(weeks),
+  });
+}
+
+/** The target weight set in Garmin; null when there is none (#1908). */
+export function useWeightGoal(): UseQueryResult<WeightGoal | null, Error> {
+  return useQuery({
+    queryKey: ["weightGoal"],
+    queryFn: () => fetchWeightGoal(),
   });
 }
 

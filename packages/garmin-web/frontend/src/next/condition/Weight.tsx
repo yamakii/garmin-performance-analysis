@@ -2,10 +2,11 @@ import {
   kgReadings,
   type KgReading,
 } from "../../pages/trends/bodyCompositionSeries";
-import type { BodyCompositionTrend } from "../../types";
+import type { BodyCompositionTrend, WeightGoal } from "../../types";
 import {
   addDays,
   daysBetween,
+  fullDate,
   longDate,
   shortDate,
   weekdayName,
@@ -23,6 +24,8 @@ import {
 } from "./weightChange";
 
 const PLOT = { top: 10, height: 100 };
+/** With a goal the axis reaches down to it, so the plot grows instead of the dots shrinking. */
+const GOAL_PLOT = { perKg: 20, max: 200 };
 /** Smallest span of the axis in kg, so a day's water does not look like a trend. */
 const MIN_SPAN = 4;
 
@@ -40,6 +43,24 @@ function changeText(changes: MassChange[]): string {
   ]
     .filter(Boolean)
     .join("");
+}
+
+/** "目標は58.0kg（2026年9月1日まで）で、直近の2週間の平均からあと3.0kgです。" */
+function goalText(goal: WeightGoal, change: WeightChange | null): string {
+  const until =
+    goal.target_date == null ? "" : `（${fullDate(goal.target_date)}まで）`;
+  const target = `目標は${goal.target_weight_kg.toFixed(1)}kg${until}`;
+  if (change == null) {
+    return `${target}です。`;
+  }
+  const left =
+    Math.round((change.weight.after - goal.target_weight_kg) * 10) / 10;
+  if (left === 0) {
+    return `${target}で、直近の2週間の平均と同じです。`;
+  }
+  return left > 0
+    ? `${target}で、直近の2週間の平均からあと${left.toFixed(1)}kgです。`
+    : `${target}で、直近の2週間の平均はそれより${(-left).toFixed(1)}kg軽いです。`;
 }
 
 /** The first of each month on the axis, and the first day itself. */
@@ -66,9 +87,11 @@ function Kg({ value }: { value: number }) {
 function WeightFigure({
   readings,
   change,
+  goal,
 }: {
   readings: KgReading[];
   change: WeightChange | null;
+  goal: WeightGoal | null;
 }) {
   // The two weeks each mean stands on, so the sentence can be seen in the dots.
   const means =
@@ -85,12 +108,25 @@ function WeightFigure({
     dayX(daysBetween(from, readings[index].date), span, width);
   const all = readings.map(({ kg }) => kg);
   const middle = (Math.min(...all) + Math.max(...all)) / 2;
-  const low = Math.floor(Math.min(...all, middle - MIN_SPAN / 2));
-  const high = Math.ceil(Math.max(...all, middle + MIN_SPAN / 2));
-  const y = linear([low, high], PLOT.top, PLOT.height);
-  const base = PLOT.top + PLOT.height;
+  // Half a kilogram past the goal keeps its line clear of the edges.
+  const reach =
+    goal == null
+      ? []
+      : [goal.target_weight_kg - 0.5, goal.target_weight_kg + 0.5];
+  const low = Math.floor(Math.min(...all, middle - MIN_SPAN / 2, ...reach));
+  const high = Math.ceil(Math.max(...all, middle + MIN_SPAN / 2, ...reach));
+  const height =
+    goal == null
+      ? PLOT.height
+      : Math.min(
+          GOAL_PLOT.max,
+          Math.max(PLOT.height, (high - low) * GOAL_PLOT.perKg),
+        );
+  const y = linear([low, high], PLOT.top, height);
+  const base = PLOT.top + height;
+  const step = high - low <= 6 ? 1 : high - low <= 14 ? 2 : 5;
   const rules = Array.from({ length: high - low }, (_, i) => low + i + 1).filter(
-    (kg) => high - low <= 6 || kg % 2 === 0,
+    (kg) => kg % step === 0,
   );
   return (
     <Figure
@@ -106,6 +142,12 @@ function WeightFigure({
       hint={
         <>
           {longDate(readings[last].date)} <Kg value={readings[last].kg} />
+          {change != null && (
+            <>
+              {"　直近の2週間の平均 "}
+              <Kg value={change.weight.after} />
+            </>
+          )}
         </>
       }
     >
@@ -122,6 +164,22 @@ function WeightFigure({
                 </text>
               </g>
             ))}
+            {goal != null && (
+              <>
+                <path
+                  d={`M0 ${round(y(goal.target_weight_kg))}H${width}`}
+                  className="nx-s-goal"
+                />
+                <text
+                  x={width}
+                  y={round(y(goal.target_weight_kg) - 5)}
+                  textAnchor="end"
+                  className="nx-t-goal"
+                >
+                  {`目標 ${goal.target_weight_kg.toFixed(1)}`}
+                </text>
+              </>
+            )}
             {means.map((mean) => (
               <path
                 key={mean.from}
@@ -139,9 +197,11 @@ function WeightFigure({
               />
             ))}
             <BaseLine y={base} width={width} />
-            <text x={0} y={base - 4} className="nx-t-tick">
-              {low}
-            </text>
+            {low % step === 0 && (
+              <text x={0} y={base - 4} className="nx-t-tick">
+                {low}
+              </text>
+            )}
             {monthTicks(from, readings[last].date).map(
               ({ day, label }, index, ticks) => {
                 const next = ticks[index + 1];
@@ -170,7 +230,13 @@ function WeightFigure({
 }
 
 /** 体重: twelve weeks of weigh-ins, and what the change was made of. */
-export default function Weight({ data }: { data: BodyCompositionTrend }) {
+export default function Weight({
+  data,
+  goal = null,
+}: {
+  data: BodyCompositionTrend;
+  goal?: WeightGoal | null;
+}) {
   const weight = kgReadings(data.series, "weight_kg");
   if (weight.length === 0) {
     return <Prose>体重の記録がまだありません。</Prose>;
@@ -186,7 +252,8 @@ export default function Weight({ data }: { data: BodyCompositionTrend }) {
         {change?.leanLoss &&
           "除脂肪の減りが大きめです。減量のペースを緩めてください。"}
       </Prose>
-      <WeightFigure readings={weight} change={change} />
+      {goal != null && <Prose>{goalText(goal, change)}</Prose>}
+      <WeightFigure readings={weight} change={change} goal={goal} />
       {change != null && (
         <table className="nx-table">
           <thead>
@@ -214,7 +281,7 @@ export default function Weight({ data }: { data: BodyCompositionTrend }) {
         </table>
       )}
       <Caption>
-        {change != null && "横線は2週間の平均です。"}
+        {change != null && "短い黒の線は2週間の平均です。"}
         体重は測るたびに上下します。この間は{Math.min(...kg).toFixed(1)}から
         {Math.max(...kg).toFixed(1)}kgの間で動きました。
       </Caption>

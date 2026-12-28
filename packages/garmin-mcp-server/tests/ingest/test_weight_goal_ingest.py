@@ -166,3 +166,24 @@ def test_weight_catch_up_reads_the_goal(
             db_path=str(temp_db_path),
         )
     garmin.get_nutrition_daily_settings.assert_not_called()
+
+
+@pytest.mark.integration
+def test_backfill_of_old_days_does_not_ask_about_the_goal(
+    sync: Any, garmin: MagicMock, temp_db_path: Path
+) -> None:
+    """Filling in January must not bring January's goal back."""
+    sync("2026-03-10")
+    garmin.get_nutrition_daily_settings.reset_mock()
+    sync("2026-01-05")
+    garmin.get_nutrition_daily_settings.assert_not_called()
+
+
+@pytest.mark.integration
+def test_an_answer_without_settings_is_a_failure_not_a_removal(
+    sync: Any, garmin: MagicMock, temp_db_path: Path
+) -> None:
+    sync("2026-03-10")
+    garmin.get_nutrition_daily_settings.return_value = {}
+    assert sync("2026-03-11")["weight"]["goal"] == {"error": "ValueError"}
+    assert _goal(temp_db_path) is not None
