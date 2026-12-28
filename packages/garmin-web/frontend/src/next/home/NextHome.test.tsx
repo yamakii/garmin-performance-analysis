@@ -369,8 +369,33 @@ describe("NextHome", () => {
     open();
     const facts = await screen.findByText(/^計画と違ったのは/);
     expect(facts).toHaveTextContent(
-      /^計画と違ったのは、量（10\.0kmの予定で12\.3km）と.*（3分20秒超えた）です。接地時間が長めです。$/,
+      /^計画と違ったのは、量（10\.0kmの予定で12\.3km）と心拍上限（3分20秒超えた）です。接地時間が長めです。$/,
     );
+  });
+
+  it("test_home_says_the_time_over_the_cap_of_an_older_plan", async () => {
+    answers["/api/activities"] = [
+      { ...LAST_RUN, plan_label: "ずれあり", flag_labels: [] },
+    ];
+    // Its check holds the average heart rate, under the cap here.
+    answers["/api/activities/71/report"] = {
+      plan: {
+        checks: [
+          {
+            axis: "hr_ceiling",
+            target: "140 bpm 以下",
+            actual: "138 bpm",
+            status: "off_plan",
+          },
+        ],
+        hr_ceiling: { bpm: 140, seconds_over: 600, pct_over: 20 },
+      },
+      moments: [],
+    };
+    open();
+    expect(
+      await screen.findByText("計画と違ったのは、心拍上限（10分超えた）です。"),
+    ).toBeInTheDocument();
   });
 
   it("test_home_keeps_the_plan_sentence_without_a_report", async () => {
