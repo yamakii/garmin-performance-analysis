@@ -53,8 +53,8 @@ describe("NextApp", () => {
     expect(href("体調")).toBe("/next/condition");
     expect(href("ホーム")).toBe("/next");
     expect(href("ラン")).toBe("/next/activities");
-    // Not built yet.
-    expect(nextPath("/weekly-notes")).toBe("/weekly-notes");
+    // No page of the new look has this address.
+    expect(nextPath("/trends")).toBe("/trends");
     expect(within(nav).getByRole("link", { name: "体調" })).toHaveAttribute(
       "aria-current",
       "page",

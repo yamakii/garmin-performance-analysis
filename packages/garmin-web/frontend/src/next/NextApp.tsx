@@ -18,6 +18,7 @@ const NextRuns = lazy(() => import("./runs/NextRuns"));
 const NextPlan = lazy(() => import("./plan/NextPlan"));
 const NextReviews = lazy(() => import("./review/NextReviews"));
 const NextReview = lazy(() => import("./review/NextReview"));
+const NextNote = lazy(() => import("./notes/NextNote"));
 const NotFound = lazy(() => import("../pages/NotFound"));
 
 /** The pages of the new look, under /next until all of them are ready (#1894). */
@@ -38,6 +39,8 @@ export default function NextApp() {
             path="/next/weekly-reviews/:weekStart"
             element={<NextReview />}
           />
+          <Route path="/next/weekly-notes" element={<NextNote />} />
+          <Route path="/next/weekly-notes/:weekStart" element={<NextNote />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </Suspense>

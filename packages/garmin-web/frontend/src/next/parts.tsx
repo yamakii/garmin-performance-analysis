@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import type { QueryLike } from "../components/QueryBoundary";
+import { formatDateTime } from "../utils/format";
 import { nextPath } from "./links";
 import { cutText } from "./text";
 
@@ -92,20 +93,31 @@ export function Fold({
   );
 }
 
+/** Saved words, whole, with the paragraphs they were written in. */
+export function Paragraphs({ text }: { text: string }) {
+  return (
+    <div className="nx-paragraphs">
+      {text.split(/\n+/).map((paragraph) => (
+        <Prose key={paragraph}>{paragraph}</Prose>
+      ))}
+    </div>
+  );
+}
+
 /** Longest saved text shown whole, in characters: about ten lines on a phone. */
 const TEXT_LIMIT = 240;
 
 /** The coach's saved words: a long text opens with its start, the rest folds. */
 export function LongText({ text }: { text: string }) {
   const [start, rest] = cutText(text, TEXT_LIMIT);
-  const paragraphs = (part: string) =>
-    part
-      .split(/\n+/)
-      .map((paragraph) => <Prose key={paragraph}>{paragraph}</Prose>);
   return (
     <>
-      {paragraphs(start)}
-      {rest !== "" && <Fold title="続きを読む">{paragraphs(rest)}</Fold>}
+      <Paragraphs text={start} />
+      {rest !== "" && (
+        <Fold title="続きを読む">
+          <Paragraphs text={rest} />
+        </Fold>
+      )}
     </>
   );
 }
@@ -138,6 +150,40 @@ export function Choices<T extends string>({
         </button>
       ))}
     </div>
+  );
+}
+
+/** Which saved version is on screen; nothing to pick with only one. */
+export function Versions({
+  stamps,
+  picked,
+  onPick,
+}: {
+  /** When each was written, newest first. */
+  stamps: (string | null)[];
+  picked: number;
+  onPick: (index: number) => void;
+}) {
+  if (stamps.length < 2) {
+    return null;
+  }
+  return (
+    <label className="nx-muted nx-versions">
+      {picked === 0 ? "書いた日時 " : "前に書いたもの "}
+      <select
+        className="nx-select"
+        value={picked}
+        onChange={(event) => onPick(Number(event.target.value))}
+      >
+        {stamps.map((stamp, index) => (
+          // eslint-disable-next-line react-x/no-array-index-key -- a version is its place in the list
+          <option key={index} value={index}>
+            {formatDateTime(stamp)}
+            {index === 0 ? "（最新）" : ""}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }
 
