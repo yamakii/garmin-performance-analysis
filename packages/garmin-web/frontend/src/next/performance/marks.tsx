@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { round, textWidth, type Scale } from "../figure/scale";
+import { lineCrosses, round, textWidth, type Scale } from "../figure/scale";
 import { columnName, dayLeft, middle, type MonthAxis } from "./axis";
 import type { Stretch } from "./series";
 
@@ -8,19 +8,30 @@ import type { Stretch } from "./series";
 /**
  * Horizontal rules with the marks on them, and each value above the left end
  * of its rule. The values are written over the dots, so none is hidden, and
- * under what is `over`: a line cut by a label reads as a missing record.
+ * under what is `over`: a line cut by a label reads as a missing record. A
+ * value that `line` would cross goes under its rule.
  */
 export function Ruled({
   rules,
   width,
   children,
   over,
+  line = [],
 }: {
   rules: { y: number; label: string }[];
   width: number;
   children?: ReactNode;
   over?: ReactNode;
+  line?: ({ x: number; y: number } | null)[];
 }) {
+  const labelY = (y: number, label: string) => {
+    const box = { left: 0, right: textWidth(label, 11) + 3 };
+    const above = { ...box, top: y - 15, bottom: y - 2 };
+    const below = { ...box, top: y + 2, bottom: y + 15 };
+    return lineCrosses(line, above) && !lineCrosses(line, below)
+      ? y + 13
+      : y - 4;
+  };
   return (
     <>
       {rules.map(({ y, label }) => (
@@ -35,7 +46,7 @@ export function Ruled({
         <text
           key={label}
           x={0}
-          y={round(y - 4)}
+          y={round(labelY(y, label))}
           className="nx-t-tick nx-halo"
         >
           {label}

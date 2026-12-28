@@ -27,6 +27,11 @@ interface FigureProps {
   latest?: number;
   /** Centre of a position, in px from the left. */
   xOf: (index: number, width: number) => number;
+  /**
+   * For positions laid out in rows, like the days of a month: how far down a
+   * position is, and how many make a row. Up and down then move by a row.
+   */
+  rows?: { yOf: (index: number, width: number) => number; across: number };
   /** "4月5日 木曜" */
   nameOf: (index: number) => string;
   /** All values of a position, read out by a screen reader. */
@@ -56,6 +61,7 @@ export default function Figure({
   count,
   latest = count - 1,
   xOf,
+  rows,
   nameOf,
   describe,
   detail,
@@ -86,10 +92,17 @@ export default function Figure({
   const current = picked != null && picked < count ? picked : null;
 
   const pickAt = (event: PointerEvent<HTMLDivElement>) => {
-    const x = event.clientX - event.currentTarget.getBoundingClientRect().left;
+    const frame = event.currentTarget.getBoundingClientRect();
+    const x = event.clientX - frame.left;
+    const y = event.clientY - frame.top;
+    const distance = (index: number) =>
+      Math.hypot(
+        xOf(index, width) - x,
+        rows == null ? 0 : rows.yOf(index, width) - y,
+      );
     let nearest = 0;
     for (let i = 1; i < count; i++) {
-      if (Math.abs(xOf(i, width) - x) < Math.abs(xOf(nearest, width) - x)) {
+      if (distance(i) < distance(nearest)) {
         nearest = i;
       }
     }
@@ -112,9 +125,9 @@ export default function Figure({
   const onKeyDown = (event: KeyboardEvent) => {
     const target = {
       ArrowLeft: at - 1,
-      ArrowDown: at - 1,
+      ArrowDown: rows == null ? at - 1 : at + rows.across,
       ArrowRight: at + 1,
-      ArrowUp: at + 1,
+      ArrowUp: rows == null ? at + 1 : at - rows.across,
       Home: 0,
       End: count - 1,
     }[event.key];

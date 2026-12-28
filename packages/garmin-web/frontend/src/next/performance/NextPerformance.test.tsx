@@ -318,6 +318,13 @@ describe("NextPerformance", () => {
     expect(line.match(/M/g)).toHaveLength(2);
   });
 
+  it("test_form_numbers_name_their_own_day", async () => {
+    open();
+    const element = await screen.findByRole("slider", { name: "走り方の推移" });
+    expect(within(element).getByText("3月20日")).toBeInTheDocument();
+    expect(within(element).getByText("3月22日")).toBeInTheDocument();
+  });
+
   it("test_form_of_several_years_names_the_years", async () => {
     open({
       overrides: {

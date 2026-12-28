@@ -11,6 +11,7 @@ const BUILT = new Set([
   "/condition",
   "/goal",
   "/performance",
+  "/plan",
 ]);
 
 export function nextPath(path: string): string {
