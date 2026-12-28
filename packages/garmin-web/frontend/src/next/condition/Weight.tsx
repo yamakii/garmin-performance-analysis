@@ -3,25 +3,43 @@ import {
   type KgReading,
 } from "../../pages/trends/bodyCompositionSeries";
 import type { BodyCompositionTrend } from "../../types";
-import { addDays, daysBetween, longDate, weekdayName } from "../dates";
+import {
+  addDays,
+  daysBetween,
+  longDate,
+  shortDate,
+  weekdayName,
+} from "../dates";
 import Figure from "../figure/Figure";
 import { BaseLine } from "../figure/marks";
 import { linear, round, textWidth } from "../figure/scale";
 import { Caption, Prose } from "../parts";
+import {
+  deltaKg,
+  hasMoved,
+  weightChange,
+  type MassChange,
+  type WeightChange,
+} from "./weightChange";
 
 const PLOT = { top: 10, height: 100 };
 /** Smallest span of the axis in kg, so a day's water does not look like a trend. */
 const MIN_SPAN = 4;
 
-/** "体重は同じ、体脂肪は0.6kg少なく、除脂肪は0.6kg多くなっています。" */
-function changeText(changes: { label: string; readings: KgReading[] }[]): string {
-  const words = changes.map(({ label, readings }) => {
-    const kg = readings[readings.length - 1].kg - readings[0].kg;
-    const size = Math.abs(kg).toFixed(1);
-    return `${label}は${size === "0.0" ? "同じ" : `${size}kg${kg < 0 ? "少なく" : "多く"}`}`;
+/** "体脂肪は1.0kg少なく、除脂肪は1.0kg多くなっています。体重はほぼ同じです。" */
+function changeText(changes: MassChange[]): string {
+  const moved = changes.filter(hasMoved).map((change) => {
+    const kg = deltaKg(change);
+    return `${change.label}は${Math.abs(kg).toFixed(1)}kg${kg < 0 ? "少なく" : "多く"}`;
   });
-  const text = words.join("、");
-  return `${text}${text.endsWith("同じ") ? "です" : "なっています"}。`;
+  const same = changes.filter((change) => !hasMoved(change));
+  return [
+    moved.length > 0 && `${moved.join("、")}なっています。`,
+    same.length > 0 &&
+      `${same.map(({ label }) => label).join("・")}はほぼ同じです。`,
+  ]
+    .filter(Boolean)
+    .join("");
 }
 
 /** The first of each month on the axis, and the first day itself. */
@@ -45,7 +63,21 @@ function Kg({ value }: { value: number }) {
   return <strong className="nx-readout-value">{value.toFixed(1)}kg</strong>;
 }
 
-function WeightFigure({ readings }: { readings: KgReading[] }) {
+function WeightFigure({
+  readings,
+  change,
+}: {
+  readings: KgReading[];
+  change: WeightChange | null;
+}) {
+  // The two weeks each mean stands on, so the sentence can be seen in the dots.
+  const means =
+    change == null
+      ? []
+      : [
+          { from: change.from, to: change.fromEnd, kg: change.weight.before },
+          { from: change.toStart, to: change.to, kg: change.weight.after },
+        ];
   const from = readings[0].date;
   const last = readings.length - 1;
   const span = Math.max(1, daysBetween(from, readings[last].date));
@@ -90,6 +122,13 @@ function WeightFigure({ readings }: { readings: KgReading[] }) {
                 </text>
               </g>
             ))}
+            {means.map((mean) => (
+              <path
+                key={mean.from}
+                d={`M${round(px(daysBetween(from, mean.from)))} ${round(y(mean.kg))}H${round(px(daysBetween(from, mean.to)))}`}
+                className="nx-s-line"
+              />
+            ))}
             {readings.map(({ date, kg }, index) => (
               <circle
                 key={date}
@@ -133,57 +172,49 @@ function WeightFigure({ readings }: { readings: KgReading[] }) {
 /** 体重: twelve weeks of weigh-ins, and what the change was made of. */
 export default function Weight({ data }: { data: BodyCompositionTrend }) {
   const weight = kgReadings(data.series, "weight_kg");
-  const parts = [
-    { label: "体脂肪", readings: kgReadings(data.series, "fat_mass") },
-    { label: "除脂肪", readings: kgReadings(data.series, "lean_mass") },
-  ].filter(({ readings }) => readings.length > 1);
   if (weight.length === 0) {
     return <Prose>体重の記録がまだありません。</Prose>;
   }
   const kg = weight.map((reading) => reading.kg);
-  const from = weight[0].date;
-  const to = weight[weight.length - 1].date;
-  // The sentence names two days, so it only takes what was measured on both.
-  const changes = [{ label: "体重", readings: weight }, ...parts].filter(
-    ({ readings }) =>
-      readings.length > 1 &&
-      readings[0].date === from &&
-      readings[readings.length - 1].date === to,
-  );
+  const change = weightChange(data.series);
   return (
     <>
-      {changes.length > 0 && (
-        <Prose>
-          {longDate(from)}と{longDate(to)}
-          を比べると、{changeText(changes)}
-          {data.change.muscle_loss_warning &&
-            "除脂肪の減りが大きめです。減量のペースを緩めてください。"}
-        </Prose>
-      )}
-      <WeightFigure readings={weight} />
-      {parts.length > 0 && (
+      <Prose>
+        {change == null
+          ? "はじめと終わりの2週間に3回ずつの測定がそろっていないので、増えたか減ったかはまだ比べられません。"
+          : `はじめの2週間と直近の2週間の平均を比べると、${changeText([change.weight, ...change.parts])}`}
+        {change?.leanLoss &&
+          "除脂肪の減りが大きめです。減量のペースを緩めてください。"}
+      </Prose>
+      <WeightFigure readings={weight} change={change} />
+      {change != null && (
         <table className="nx-table">
+          <thead>
+            <tr>
+              <th scope="col">2週間の平均</th>
+              <th scope="col">
+                {shortDate(change.from)}〜{shortDate(change.fromEnd)}
+              </th>
+              <th scope="col">
+                {shortDate(change.toStart)}〜{shortDate(change.to)}
+              </th>
+            </tr>
+          </thead>
           <tbody>
-            {parts.map(({ label, readings }) => {
-              const first = readings[0];
-              const last = readings[readings.length - 1];
-              return (
+            {[change.weight, ...change.parts].map(
+              ({ label, before, after }) => (
                 <tr key={label}>
                   <th scope="row">{label}</th>
-                  <td>
-                    {longDate(first.date)} {first.kg.toFixed(1)}kg
-                  </td>
-                  <td>
-                    {last.date !== to && `${longDate(last.date)} `}
-                    {last.kg.toFixed(1)}kg
-                  </td>
+                  <td>{before.toFixed(1)}kg</td>
+                  <td>{after.toFixed(1)}kg</td>
                 </tr>
-              );
-            })}
+              ),
+            )}
           </tbody>
         </table>
       )}
       <Caption>
+        {change != null && "横線は2週間の平均です。"}
         体重は測るたびに上下します。この間は{Math.min(...kg).toFixed(1)}から
         {Math.max(...kg).toFixed(1)}kgの間で動きました。
       </Caption>

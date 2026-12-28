@@ -213,6 +213,15 @@ html:has(.nx) body {
   text-align: left;
 }
 
+.nx-table thead th {
+  color: var(--nx-muted);
+  font-size: 13px;
+}
+
+.nx-table thead th + th {
+  text-align: right;
+}
+
 .nx-table td {
   color: var(--nx-muted);
   font-size: 13px;
