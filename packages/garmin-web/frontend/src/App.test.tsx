@@ -146,6 +146,21 @@ describe("App routing", () => {
     expect(container.querySelector(".nx")).toBeNull();
   });
 
+  it("test_each_look_links_to_the_other", async () => {
+    stubFailingApi();
+    // The same page as it stands, with the month or the search in its address.
+    const { unmount } = open("/plan?month=2026-02");
+    expect(
+      screen.getByRole("link", { name: "このページを前の画面で見る" }),
+    ).toHaveAttribute("href", "/old/plan?month=2026-02");
+    unmount();
+
+    open("/old/plan?month=2026-02");
+    expect(
+      await screen.findByRole("link", { name: "このページを新しい画面で見る" }),
+    ).toHaveAttribute("href", "/plan?month=2026-02");
+  });
+
   it.each([
     ["/next", "/"],
     ["/next/", "/"],
