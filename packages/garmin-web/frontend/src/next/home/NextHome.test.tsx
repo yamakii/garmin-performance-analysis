@@ -1,0 +1,404 @@
+import { MemoryRouter } from "react-router-dom";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  expectNoPictographs,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "../../test/utils";
+import { addDays } from "../dates";
+import NextHome from "./NextHome";
+
+/** A Wednesday; the week starts on Monday. Every number here is made up. */
+const TODAY = "2026-04-15";
+const MONDAY = "2026-04-13";
+
+const RUN = {
+  session_type: "easy",
+  title: "",
+  target_km: null,
+  target_minutes: 40,
+  hr_high: 145,
+  status: "prescribed",
+  rationale: "脚が重ければ30分で終わり",
+  revised_on: TODAY,
+};
+
+type Day = { prescriptions: object[]; activities: object[] };
+
+function week(start: string, days: Record<string, Partial<Day>>) {
+  return {
+    week_start: start,
+    week_end: addDays(start, 6),
+    in_month: true,
+    ladder_step: null,
+    review_exists: true,
+    adherence: {},
+    days: Array.from({ length: 7 }, (_, index) => {
+      const date = addDays(start, index);
+      return {
+        date,
+        in_month: true,
+        prescriptions: [],
+        activities: [],
+        ...days[date],
+      };
+    }),
+  };
+}
+
+function plan(days: Record<string, Partial<Day>>) {
+  return {
+    month: "2026-04",
+    week_start_day: 0,
+    weeks: [week(MONDAY, days), week(addDays(MONDAY, 7), days)],
+    blocks: [
+      { phase: "build", start_date: "2026-04-06", end_date: "2026-05-03" },
+    ],
+    adherence: {},
+  };
+}
+
+const baseline = (metric: string, mean: number, std: number) => ({
+  metric,
+  mean,
+  std,
+  today: mean,
+  z: 0,
+  flag: "within",
+  adverse: false,
+  n: 30,
+});
+
+const LAST_RUN = {
+  activity_id: 71,
+  activity_date: "2026-04-14",
+  activity_name: null,
+  total_distance_km: 12.3,
+  total_time_seconds: 4920,
+  avg_pace_seconds_per_km: 400,
+  avg_heart_rate: 138,
+  session_type: "easy",
+  purpose: null,
+  race_name: null,
+  location_name: null,
+  plan_label: "処方どおり",
+  flag_labels: ["接地時間が長め"],
+  story_lead: "最後まで落ち着いて走れました。",
+};
+
+let answers: Record<string, unknown>;
+
+beforeEach(() => {
+  answers = {
+    "/api/plan/month": plan({
+      [TODAY]: { prescriptions: [{ ...RUN, prescription_id: 1 }] },
+      [addDays(TODAY, 1)]: {
+        prescriptions: [
+          {
+            ...RUN,
+            prescription_id: 2,
+            session_type: "rest",
+            target_minutes: null,
+            hr_high: null,
+            rationale: "用事のため",
+          },
+        ],
+      },
+    }),
+    "/api/activities": [LAST_RUN],
+    "/api/recovery-status": {
+      date: TODAY,
+      recommendation: "moderate",
+      reasons: [],
+    },
+    "/api/daily-wellness": Array.from({ length: 14 }, (_, index) => ({
+      date: addDays(TODAY, index - 13),
+      resting_hr: index === 13 ? 58 : 51,
+      hrv_overnight_ms: 60,
+      sleep_seconds: 25200,
+      sleep_score: 80,
+      training_readiness: 70,
+      body_battery_high: 90,
+    })),
+    "/api/wellness-baseline-deviation": {
+      date: TODAY,
+      rhr: baseline("rhr", 51, 2),
+      hrv: baseline("hrv", 60, 5),
+      readiness: baseline("readiness", 65, 15),
+      overall_flag: true,
+    },
+    "/api/training-load": {
+      current: { acwr: 1.1, acute_load_7d: 30, status: "optimal" },
+      trend: { weeks: [] },
+    },
+    "/api/training-load/daily": Array.from({ length: 9 }, (_, index) => ({
+      date: addDays(TODAY, index - 8),
+      acwr: 1.1,
+      acute_load_7d: 30,
+    })),
+    "/api/weekly-reviews": [
+      {
+        week_start_date: MONDAY,
+        review_data: { recommendations: ["ロングは時間で終える。"] },
+      },
+    ],
+    "/api/race-readiness": {
+      current_vdot: 40,
+      vdot_source: "objective",
+      goal: { race_name: "春のフル", target_time_seconds: 14400 },
+      progress: { predicted_time_seconds: 14520 },
+    },
+    "/api/goal": {
+      goals: [
+        {
+          goal_id: 1,
+          race_name: "春のフル",
+          race_date: addDays(TODAY, 30),
+          priority: "A",
+          target_time_seconds: 14400,
+        },
+      ],
+    },
+    "/api/trends/narration/notice": null,
+  };
+  vi.stubGlobal(
+    "fetch",
+    vi.fn().mockImplementation((url: string) => {
+      const answer = answers[new URL(url, "http://x").pathname];
+      return Promise.resolve(
+        answer === undefined
+          ? new Response("{}", { status: 500 })
+          : new Response(JSON.stringify(answer)),
+      );
+    }),
+  );
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+function open() {
+  return render(
+    <MemoryRouter>
+      <NextHome todayIso={TODAY} />
+    </MemoryRouter>,
+  );
+}
+
+/** "40分" under 「イージー」. */
+function lead(label: string): HTMLElement {
+  return screen.getAllByText(label, { selector: "dt" })[0].parentElement!;
+}
+
+function setToday(day: Partial<Day>) {
+  answers["/api/plan/month"] = plan({ [TODAY]: day });
+}
+
+describe("NextHome", () => {
+  it("test_home_opens_with_amount_and_heart_rate_cap", async () => {
+    const { container } = open();
+    await screen.findByText("心拍の上限", { selector: "dt" });
+    expect(lead("イージー")).toHaveTextContent("40分");
+    expect(lead("心拍の上限")).toHaveTextContent("145");
+    expect(screen.getByText("脚が重ければ30分で終わり。")).toBeInTheDocument();
+    expect(screen.getByText("明日は休みです。")).toBeInTheDocument();
+
+    // The body: only the resting heart rate is out, and says so in words.
+    expect(
+      await screen.findByText(/安静時心拍が、いつもの範囲を外れています。/),
+    ).toBeInTheDocument();
+    expect(screen.getByText("58")).toHaveClass("nx-t-out");
+    expect(screen.getByText("1.10")).not.toHaveClass("nx-t-out");
+
+    // Last run, coach and race.
+    expect(
+      screen.getByText("計画どおりに走れました。接地時間が長めです。"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("最後まで落ち着いて走れました。"),
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByText("ロングは時間で終える。"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: /今週.*ビルド期の2週目/ }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "春のフルまで30日" }),
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByText(/予測は目標より2分遅いタイムです。/),
+    ).toBeInTheDocument();
+    expectNoPictographs(container);
+  });
+
+  it("test_home_rest_day_and_finished_day", async () => {
+    setToday({
+      prescriptions: [
+        { ...RUN, prescription_id: 1, session_type: "rest", rationale: "脚を休める" },
+      ],
+    });
+    const rest = open();
+    expect(await screen.findByText("今日は休み")).toBeInTheDocument();
+    expect(screen.getAllByText("脚を休める。").length).toBeGreaterThan(0);
+    rest.unmount();
+
+    setToday({
+      prescriptions: [{ ...RUN, prescription_id: 1 }],
+      activities: [{ ...LAST_RUN, activity_id: 72, avg_heart_rate: 149 }],
+    });
+    answers["/api/activities"] = [
+      { ...LAST_RUN, activity_id: 72, activity_date: TODAY },
+      LAST_RUN,
+    ];
+    open();
+    // Asked for in minutes, so answered in minutes: 12.3 km at 6:40.
+    await screen.findByText("今日走った時間");
+    expect(lead("今日走った時間")).toHaveTextContent("82分予定は40分12.3km");
+    // Over the cap it was given: red.
+    expect(screen.getByText("149", { selector: "dd" })).toHaveClass("nx-out");
+    expect(
+      screen.getByRole("link", { name: "このランを見る" }),
+    ).toHaveAttribute("href", "/activities/72");
+    expect(screen.queryByText("前回のラン")).not.toBeInTheDocument();
+  });
+
+  it("test_home_without_a_menu_and_with_a_dropped_one", async () => {
+    setToday({});
+    const none = open();
+    expect(await screen.findByText("メニューなし")).toBeInTheDocument();
+    none.unmount();
+
+    setToday({
+      prescriptions: [{ ...RUN, prescription_id: 1, status: "skipped" }],
+    });
+    open();
+    expect(
+      await screen.findByText(/今日のイージー 40分、心拍145まで\s*はやめました。/),
+    ).toBeInTheDocument();
+  });
+
+  it("test_home_asks_to_review_before_running", async () => {
+    answers["/api/recovery-status"] = {
+      date: TODAY,
+      recommendation: "rest",
+      reasons: ["準備度が低い"],
+    };
+    setToday({
+      prescriptions: [
+        { ...RUN, prescription_id: 1, revised_on: addDays(TODAY, -1) },
+      ],
+    });
+    open();
+    expect(await screen.findByText("走る前に見直し")).toBeInTheDocument();
+    const original = screen.getByRole("table", { name: "元のメニュー" });
+    expect(within(original).getByText("40分")).toBeInTheDocument();
+    expect(within(original).getByText("145まで")).toBeInTheDocument();
+    // The week does not offer it as if nothing had been asked.
+    const thisWeek = screen.getByRole("table", { name: "今週" });
+    expect(within(thisWeek).getByText("走る前に見直し。")).toBeInTheDocument();
+    expect(
+      screen.queryByText("心拍の上限", { selector: "dt" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("test_home_opens_with_the_reps_when_there_is_no_cap", async () => {
+    setToday({
+      prescriptions: [
+        {
+          ...RUN,
+          prescription_id: 1,
+          session_type: "threshold",
+          purpose: "intervals",
+          target_minutes: 12,
+          hr_high: null,
+          structure: [
+            { step_type: "warmup", duration_minutes: 10, hr_high: 145 },
+            {
+              repeat_count: 3,
+              steps: [
+                {
+                  step_type: "run",
+                  duration_minutes: 4,
+                  pace_low_s_per_km: 320,
+                  pace_high_s_per_km: 326,
+                },
+                { step_type: "recovery", duration_seconds: 60 },
+              ],
+            },
+          ],
+        },
+      ],
+    });
+    open();
+    await screen.findByText("インターバル", { selector: "dt" });
+    expect(lead("インターバル")).toHaveTextContent("25分");
+    expect(lead("本編")).toHaveTextContent("4分×3本5:20〜5:26/km");
+  });
+
+  it("test_home_figure_reads_a_pressed_day", async () => {
+    open();
+    const figure = await screen.findByRole("slider", {
+      name: "今日の前後2週間",
+    });
+    expect(figure).toHaveAttribute(
+      "aria-valuetext",
+      expect.stringContaining("4月15日 水曜 予定 イージー 40分、心拍145まで"),
+    );
+    fireEvent.keyDown(figure, { key: "ArrowLeft" });
+    expect(
+      screen.getByText(/イージー 12\.3km 6:40\/km 平均心拍138/),
+    ).toBeInTheDocument();
+    expect(screen.getByText("51")).toBeInTheDocument();
+    // A day still ahead has a plan and no readings.
+    fireEvent.keyDown(figure, { key: "End" });
+    expect(figure.getAttribute("aria-valuetext")).toBe("4月21日 火曜 ランなし");
+  });
+
+  it("test_home_says_when_last_weeks_note_is_missing", async () => {
+    answers["/api/trends/narration/notice"] = {
+      period_start: "2026-04-06",
+      period_end: "2026-04-12",
+      reason: "sync",
+    };
+    open();
+    expect(
+      await screen.findByText(
+        /4月6日から4月12日の週の解説を作れていません。データの同期ができていません。/,
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("test_home_keeps_the_rest_when_one_reading_fails", async () => {
+    delete answers["/api/daily-wellness"];
+    delete answers["/api/training-load/daily"];
+    open();
+    expect(
+      await screen.findByText(/朝の記録を読み込めませんでした/),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/負荷を読み込めませんでした/)).toBeInTheDocument();
+    expect(lead("イージー")).toHaveTextContent("40分");
+    expect(screen.getByRole("table", { name: "今週" })).toBeInTheDocument();
+  });
+
+  it("test_home_without_any_record", async () => {
+    Object.assign(answers, {
+      "/api/plan/month": { ...plan({}), weeks: [], blocks: [] },
+      "/api/activities": [],
+      "/api/daily-wellness": [],
+      "/api/recovery-status": { date: null, recommendation: "unknown", reasons: [] },
+      "/api/weekly-reviews": [],
+      "/api/goal": { goals: [] },
+    });
+    open();
+    expect(await screen.findByText("メニューなし")).toBeInTheDocument();
+    expect(screen.getByText("今週の計画はまだありません。")).toBeInTheDocument();
+    expect(
+      await screen.findByText(/目標のレースはまだありません。/),
+    ).toBeInTheDocument();
+    expect(screen.getByText("ランの記録がまだありません。")).toBeInTheDocument();
+  });
+});
