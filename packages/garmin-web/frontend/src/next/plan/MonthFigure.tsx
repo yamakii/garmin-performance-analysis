@@ -1,6 +1,7 @@
 import { longDate, shortDate, weekdayName } from "../dates";
 import Figure from "../figure/Figure";
 import { round, textWidth } from "../figure/scale";
+import { wholeKm } from "../km";
 import { NextLink } from "../parts";
 import Phrases from "./Phrases";
 import type { DayLook, MonthDay, MonthWeek } from "./monthDays";
@@ -163,7 +164,7 @@ export default function MonthFigure({
                             textAnchor="middle"
                             className="nx-t-number"
                           >
-                            {day.km < 1 ? day.km.toFixed(1) : Math.round(day.km)}
+                            {day.km < 1 ? day.km.toFixed(1) : wholeKm(day.km)}
                           </text>
                         )}
                         {name !== "" && (
@@ -210,7 +211,7 @@ export default function MonthFigure({
                       textAnchor="end"
                       className="nx-t-title"
                     >
-                      {Math.round(week.km)}
+                      {wholeKm(week.km)}
                     </text>
                   )}
                   {picked != null && Math.floor(picked / 7) === row && (

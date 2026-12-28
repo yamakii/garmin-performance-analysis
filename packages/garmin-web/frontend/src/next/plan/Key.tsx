@@ -7,6 +7,12 @@ export default function Key({ items }: { items: [look: string, label: string][] 
           <svg className="nx-swatch" viewBox="0 0 9 9" aria-hidden="true">
             {look === "nx-s-planned" ? (
               <path d="M0 4.5H9" className={look} />
+            ) : look === "nx-bar-main" ? (
+              // The filled end of an outlined bar, as the figure draws it.
+              <>
+                <rect x={1} y={1} width={7} height={7} className="nx-bar-ahead" />
+                <rect x={1} y={1} width={7} height={3} className={look} />
+              </>
             ) : (
               <rect x={1} y={1} width={7} height={7} className={look} />
             )}
