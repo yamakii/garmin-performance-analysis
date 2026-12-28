@@ -12,11 +12,13 @@ const BUILT = new Set([
   "/goal",
   "/performance",
   "/plan",
+  "/weekly-notes",
   "/weekly-reviews",
 ]);
 /** Pages with an id in their address. */
 const BUILT_DETAIL = [
   /^\/activities\/\d+$/,
+  /^\/weekly-notes\/\d{4}-\d{2}-\d{2}$/,
   /^\/weekly-reviews\/\d{4}-\d{2}-\d{2}$/,
 ];
 

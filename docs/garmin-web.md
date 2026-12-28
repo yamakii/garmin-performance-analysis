@@ -106,7 +106,8 @@ inside `/next` to a page that is not built yet opens the current one
   days, pass `rows`.
 - Red means out of range on the bad side: a morning reading outside the
   athlete's own range, this morning or for three days in a row
-  (`condition/reading.ts`), a load above its 1.3 limit, a run whose average
+  (`condition/reading.ts`), any morning of the week a coach's note is on whose
+  HRV was under that day's band (`notes/mornings.ts`), a load above its 1.3 limit, a run whose average
   heart rate went over the cap it was given, and a long run that faded by more
   than 5% (`performance/series.ts`).
 - Sentences are made from the numbers and name no cause.
@@ -121,6 +122,7 @@ inside `/next` to a page that is not built yet opens the current one
 | `/next/activities` | `/activities` | built (#1901) |
 | `/next/plan` | `/plan` | built (#1902): days to the race, long runs planned and run on one week axis up to the race, this week's table, the month as bars (`?month=`) with a link to each week's review, every training block |
 | `/next/weekly-reviews[/:weekStart]` | `/weekly-reviews[/:weekStart]` | built (#1903): distance and heart rate of the seven days over the week table with the coach's comments; an earlier version shows its own plan beside the runs |
+| `/next/weekly-notes[/:weekStart]` | `/weekly-notes[/:weekStart]` | built (#1929): a note of blocks opens with the coach's headline and keeps the coach's order; a note of text opens with the week's distance and the mornings of low HRV; the mornings stand under what was run each day |
 
 ## Pages
 

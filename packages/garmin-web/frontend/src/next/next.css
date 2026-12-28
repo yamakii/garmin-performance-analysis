@@ -225,6 +225,8 @@ html:has(.nx) body {
 
 .nx-prose {
   max-width: 38em;
+  /* Older notes hold long internal names no phone line can fit unbroken. */
+  overflow-wrap: anywhere;
   padding-top: 12px;
 }
 
@@ -264,6 +266,10 @@ html:has(.nx) body {
 
 .nx-section .nx-prose {
   padding-top: 4px;
+}
+
+.nx .nx-paragraphs > .nx-prose + .nx-prose {
+  padding-top: 12px;
 }
 
 .nx a.nx-link,
@@ -576,6 +582,7 @@ html:has(.nx) body {
 
 .nx-rules {
   max-width: 38em;
+  overflow-wrap: anywhere;
   padding: 2px 0 0 22px;
   list-style: decimal;
 }
@@ -1627,4 +1634,77 @@ html:has(.nx) body {
   .nx-review-row:hover .nx-review-dates {
     text-decoration: underline;
   }
+}
+
+/* --- the coach's note on a week ----------------------------------------- */
+
+/* The heading, two links and a picker: too much for one line of a small phone. */
+.nx-topline-wrap {
+  flex-wrap: wrap;
+  gap: 0 12px;
+}
+
+/* The coach's own headline, in place of the large numbers of other pages. */
+.nx .nx-headline {
+  max-width: 24em;
+  padding-top: 10px;
+  font-size: 26px;
+  font-weight: 500;
+  line-height: 1.4;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+
+.nx-quote {
+  max-width: 30em;
+  padding-top: 34px;
+}
+
+.nx-quote blockquote {
+  font-size: 20px;
+  line-height: 1.6;
+}
+
+.nx-quote figcaption {
+  padding-top: 4px;
+  color: var(--nx-muted);
+  font-size: 13px;
+}
+
+/* This week's run in ink, the one it is held against in grey. */
+.nx .nx-compare thead td,
+.nx .nx-compare thead th {
+  border-bottom-color: var(--nx-ink);
+}
+
+.nx-compare thead th + th {
+  padding-left: 12px;
+}
+
+.nx-compare thead svg {
+  display: inline-block;
+  margin-right: 6px;
+  vertical-align: middle;
+}
+
+.nx-compare tbody td {
+  color: var(--nx-ink);
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.nx-compare tbody td:last-child {
+  color: var(--nx-muted);
+  font-weight: 400;
+}
+
+.nx-compare tbody tr:first-child td {
+  font-size: 25px;
+  line-height: 1.4;
+}
+
+.nx-compare td small {
+  margin-left: 2px;
+  font-size: 13px;
+  font-weight: 400;
 }

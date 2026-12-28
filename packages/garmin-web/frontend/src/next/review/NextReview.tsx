@@ -13,7 +13,6 @@ import type {
   WeeklyReview,
 } from "../../types";
 import {
-  formatDateTime,
   formatDuration,
   toIsoDate,
 } from "../../utils/format";
@@ -32,6 +31,7 @@ import {
   Prose,
   Section,
   Statement,
+  Versions,
   Waiting,
   WIDE_SPACE,
   type LeadItem,
@@ -173,38 +173,6 @@ function RaceOfWeek({
   );
 }
 
-/** Which saved version is on screen; nothing to pick with only one. */
-function Versions({
-  versions,
-  picked,
-  onPick,
-}: {
-  versions: WeeklyReview[];
-  picked: number;
-  onPick: (index: number) => void;
-}) {
-  if (versions.length < 2) {
-    return null;
-  }
-  return (
-    <label className="nx-muted nx-versions">
-      {picked === 0 ? "書いた日時 " : "前に書いたもの "}
-      <select
-        className="nx-select"
-        value={picked}
-        onChange={(event) => onPick(Number(event.target.value))}
-      >
-        {versions.map((version, index) => (
-          <option key={version.review_id} value={index}>
-            {formatDateTime(version.created_at ?? version.review_date)}
-            {index === 0 ? "（最新）" : ""}
-          </option>
-        ))}
-      </select>
-    </label>
-  );
-}
-
 /** What the coach made of the week when the review was written. */
 function Coach({
   versions,
@@ -232,7 +200,11 @@ function Coach({
       ) : (
         <Prose>この版には、まとめの文が残っていません。</Prose>
       )}
-      <Versions versions={versions} picked={picked} onPick={onPick} />
+      <Versions
+        stamps={versions.map((version) => version.created_at ?? version.review_date)}
+        picked={picked}
+        onPick={onPick}
+      />
       {typeof revised === "string" && revised !== "" && (
         <Fold title="この版で直したこと" note={plain(revised)}>
           <LongText text={plain(revised)} />
