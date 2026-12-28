@@ -87,7 +87,7 @@ const PAGE_VERSION = {
         pace_s_per_km: 404.2,
         heart_rate: 142,
         temp_c: 12.2,
-        wind_kmh: 5,
+        wind_mps: 1.4,
         week_km_before: 19.9,
         laps: [
           { end_km: 1, pace_s_per_km: 383 },
@@ -101,7 +101,7 @@ const PAGE_VERSION = {
         pace_s_per_km: 417.9,
         heart_rate: 143,
         temp_c: 3.9,
-        wind_kmh: null,
+        wind_mps: null,
         week_km_before: 31,
         laps: [
           { end_km: 1, pace_s_per_km: 424 },
@@ -316,7 +316,10 @@ describe("WeeklyNote", () => {
     renderAt("/weekly-notes/2025-10-13");
 
     expect(
-      await screen.findByRole("heading", { name: "歩かずに走りきった週" }),
+      await screen.findByRole("heading", {
+        level: 1,
+        name: "歩かずに走りきった週",
+      }),
     ).toBeInTheDocument();
     expect(screen.getByText("下げる日を自分で選べました。")).toBeInTheDocument();
 
@@ -325,7 +328,7 @@ describe("WeeklyNote", () => {
     await screen.findByRole("img", { name: HRV_CHART });
     expect(
       screen
-        .getAllByRole("heading", { level: 3 })
+        .getAllByRole("heading", { level: 2 })
         .map((heading) => heading.textContent),
     ).toEqual([
       "9/21 の30kmと比べて",
@@ -344,12 +347,12 @@ describe("WeeklyNote", () => {
         .map((row) => row.textContent),
     ).toEqual([
       "10/199/21",
-      "距離30.0km30.1km",
+      "距離30.0 km30.1 km",
       "平均ペース6:58/km6:44/km",
-      "平均心拍143bpm142bpm",
-      "気温4℃12℃",
-      "風-5km/h",
-      "その週に先に走った距離31km20km",
+      "平均心拍143 bpm142 bpm",
+      "気温4°C12°C",
+      "風-1.4 m/s",
+      "その週に先に走った距離31 km20 km",
     ]);
     expect(
       charts.get(PACE_CHART)!.series.map((s) => s.data),

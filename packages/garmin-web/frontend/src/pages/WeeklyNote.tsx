@@ -1,11 +1,6 @@
 import { useState } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
-import {
-  useMornings,
-  useNarratedWeeks,
-  useTrendNarrationVersions,
-  useVolumeTrend,
-} from "../api/hooks";
+import { useNarratedWeeks, useTrendNarrationVersions } from "../api/hooks";
 import type { NarratedWeek } from "../api/trends";
 import EmptyState from "../components/EmptyState";
 import { PageError, PageLoading } from "../components/PageState";
@@ -15,8 +10,9 @@ import SectionHeading from "../components/SectionHeading";
 import VersionSelect from "../components/VersionSelect";
 import { shortDay } from "../components/timeAxis";
 import { usePageTitle } from "../hooks/usePageTitle";
-import MorningsChart from "./notes/MorningsChart";
-import WeekDistanceChart from "./notes/WeekDistanceChart";
+import NotePage from "./notes/NotePage";
+import { Prose } from "./notes/Prose";
+import { MorningsSection, WeekDistanceSection } from "./notes/WeekFigures";
 
 /** "12/21〜12/27" */
 function weekLabel(week: NarratedWeek): string {
@@ -76,8 +72,6 @@ function WeekNav({ weeks, index }: { weeks: NarratedWeek[]; index: number }) {
   );
 }
 
-const PROSE_CLASS = "max-w-[720px] text-[15px] leading-[1.8] text-ink-soft";
-
 /** A titled list of the note, or nothing when it has no such items. */
 function NoteList({ title, items }: { title: string; items: unknown }) {
   if (!Array.isArray(items) || items.length === 0) {
@@ -85,7 +79,7 @@ function NoteList({ title, items }: { title: string; items: unknown }) {
   }
   return (
     <SectionBlock title={title} stacked>
-      <ul className={`${PROSE_CLASS} list-disc space-y-2 pl-5`}>
+      <ul className="max-w-[720px] list-disc space-y-2 pl-5 text-[15px] leading-[1.8] text-ink-soft">
         {items.map((item) => (
           <li key={String(item)}>{String(item)}</li>
         ))}
@@ -94,38 +88,27 @@ function NoteList({ title, items }: { title: string; items: unknown }) {
   );
 }
 
-/** The week's own figures, drawn from the records and not by the coach. */
-function WeekFigures({ week }: { week: NarratedWeek }) {
-  const mornings = useMornings(week.period_start, week.period_end);
-  const volume = useVolumeTrend("week");
-  return (
-    <>
-      <SectionBlock title="朝の回復" stacked>
-        <QueryBoundary label="朝の回復" query={mornings}>
-          {(data) => <MorningsChart mornings={data} week={week} />}
-        </QueryBoundary>
-      </SectionBlock>
-      <SectionBlock title="週の距離" stacked>
-        <QueryBoundary label="週の距離" query={volume}>
-          {(data) => <WeekDistanceChart data={data} week={week} />}
-        </QueryBoundary>
-      </SectionBlock>
-    </>
-  );
-}
-
 function Note({ weeks, index }: { weeks: NarratedWeek[]; index: number }) {
   const week = weeks[index];
   const [selectedIndex, setSelectedIndex] = useState(0);
   const versionsQuery = useTrendNarrationVersions("week", week.period_start);
-  const note = versionsQuery.data?.[selectedIndex].analysis_data;
+  const version = versionsQuery.data?.[selectedIndex];
+  const note = version?.analysis_data;
+  const page = note?.page;
   return (
     <div className="flex flex-col gap-10">
       <div className="flex flex-col gap-4">
         <Link to="/performance" className="self-start font-mono text-[13px]">
           ← 走力へ
         </Link>
-        <SectionHeading title={`${weekLabel(week)} の解説`} />
+        {/* A page of blocks brings its own headline. */}
+        {page != null ? (
+          <p className="font-mono text-[13px] text-ink-muted">
+            {weekLabel(week)} の解説
+          </p>
+        ) : (
+          <SectionHeading title={`${weekLabel(week)} の解説`} />
+        )}
         <WeekNav weeks={weeks} index={index} />
         <VersionSelect
           id="weekly-note-version-select"
@@ -137,22 +120,29 @@ function Note({ weeks, index }: { weeks: NarratedWeek[]; index: number }) {
           onSelect={setSelectedIndex}
         />
       </div>
-      {/* The text is what the page is opened for, so the figures follow it. */}
-      <SectionBlock title="コーチの解説" stacked>
-        <QueryBoundary label="解説" query={versionsQuery}>
-          {(versions) => (
-            <p className={`${PROSE_CLASS} whitespace-pre-line`}>
-              {String(
-                versions[selectedIndex].analysis_data.narrative ??
-                  "この版に解説の文章はありません",
+      {page != null && version?.page_records != null ? (
+        <NotePage page={page} records={version.page_records} week={week} />
+      ) : (
+        <>
+          {/* The text is what the page is opened for, so the figures follow it. */}
+          <SectionBlock title="コーチの解説" stacked>
+            <QueryBoundary label="解説" query={versionsQuery}>
+              {(versions) => (
+                <Prose>
+                  {String(
+                    versions[selectedIndex].analysis_data.narrative ??
+                      "この版に解説の文章はありません",
+                  )}
+                </Prose>
               )}
-            </p>
-          )}
-        </QueryBoundary>
-      </SectionBlock>
-      <WeekFigures week={week} />
-      <NoteList title="分かったこと" items={note?.key_learnings} />
-      <NoteList title="次に向けて" items={note?.recommendations} />
+            </QueryBoundary>
+          </SectionBlock>
+          <MorningsSection week={week} />
+          <WeekDistanceSection week={week} />
+          <NoteList title="分かったこと" items={note?.key_learnings} />
+          <NoteList title="次に向けて" items={note?.recommendations} />
+        </>
+      )}
     </div>
   );
 }

@@ -17,10 +17,25 @@ description: Write the weekly coach narration (週の解説) for every finished 
 2. **書き方を読む**。このスキルと同じ場所の [writing-rules.md](writing-rules.md)
 3. **週を受け取る**。`get_weekly_narration_inputs()` を呼ぶ。`period` が null なら、書く週はもう無いので「報告」へ。
    対象の週はツールが決める。自分で日付を選ばない
-4. **書く**。`context` が writing-rules.md の CONTEXT にあたる。足りない材料を他のツールで集めない
-5. **保存する**。`save_weekly_narration(period_start=<period の値>, narrative, key_learnings, recommendations)`。
-   断られたら、返ってきた理由の文だけを書き直してもう一度保存する。3 回断られたら止める
+4. **書く**。`context` が writing-rules.md の CONTEXT にあたり、`page_materials` が部品で指せるものの一覧。
+   下の「ページの組み立て」の形にする。足りない材料を他のツールで集めない
+5. **保存する**。`save_weekly_narration(period_start=<period の値>, page)`。
+   断られたら、返ってきた理由のところだけを直してもう一度保存する。3 回断られたら止める
 6. **次の週へ**。3 に戻る。いま保存したのと同じ週が返ってきたら止める。1 回の実行は 4 週まで
+
+## ページの組み立て
+
+解説は `page = {headline, lead, blocks}` で書く。部品の種類と形は `save_weekly_narration` の `page` の説明にある。
+
+- `headline` はその週がどんな週だったかの見出し、`lead` は週全体の見方。`blocks` は、言いたいことに合う部品だけを
+  伝えたい順に並べる。合う部品が無い話は文章の部品（`text`）に書く
+- 数字・図・日付はサイトが記録から入れ、コーチの文はその横で読まれる。写しではなく、そこから何が言えるかを書く
+- ランを比べるときは、`page_materials` にある両方のランの条件（気温・風・その週に先に走った距離）と、本人が話した
+  事情を見てから、差の理由を言う。条件で決まらない理由は、決まらないと言う
+- 本人の言葉（`quote`）は `athlete_words` の `text` から一字も変えずに抜き出す。記録したときの補足が混ざって
+  いるので、本人が言った部分だけを使う
+- writing-rules.md が `narrative` / `key_learnings` / `recommendations` に書くとしている内容は、`lead` と部品の文に書く。
+  次のアクションは、次の予定の部品（`next_session`。予定が `next_week` に無ければ使えない）か文章の部品に置く
 
 ## 報告
 

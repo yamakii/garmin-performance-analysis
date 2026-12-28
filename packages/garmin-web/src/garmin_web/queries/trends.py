@@ -5,6 +5,7 @@ import json
 
 import duckdb
 from garmin_mcp.database.connection import db_path_from_connection
+from garmin_mcp.database.readers.narration_page import page_records
 from garmin_mcp.rag.queries.heat_adjustment import REF_TEMP_C, HeatAdjustmentModel
 
 _VALID_GRANULARITIES = ("week", "month")
@@ -90,13 +91,20 @@ def list_trend_narration_versions(
     Returns:
         A list of narration dicts ordered by ``created_at`` descending (newest
         first). Each ``analysis_data`` is JSON-decoded and date/timestamp values
-        are converted to ``str``. Empty when no versions exist for the period.
+        are converted to ``str``. A version made of blocks (#1889) also carries
+        ``page_records``, the records its blocks point at. Empty when no versions
+        exist for the period.
     """
     result = conn.execute(
         _SELECT_NARRATION_VERSIONS, [user_id, granularity, period_start]
     )
     columns = [desc[0] for desc in result.description]
-    return [_narration_row_to_dict(columns, row) for row in result.fetchall()]
+    versions = [_narration_row_to_dict(columns, row) for row in result.fetchall()]
+    for version in versions:
+        page = (version["analysis_data"] or {}).get("page")
+        if page:
+            version["page_records"] = page_records(conn, page, version["created_at"])
+    return versions
 
 
 def list_narrated_weeks(

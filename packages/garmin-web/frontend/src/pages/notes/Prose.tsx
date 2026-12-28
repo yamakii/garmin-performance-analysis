@@ -1,0 +1,18 @@
+import type { ReactNode } from "react";
+
+/** A paragraph the coach wrote; its line breaks are kept. */
+export function Prose({
+  children,
+  className = "",
+}: {
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <p
+      className={`max-w-[720px] text-[15px] leading-[1.8] whitespace-pre-line text-ink-soft ${className}`}
+    >
+      {children}
+    </p>
+  );
+}

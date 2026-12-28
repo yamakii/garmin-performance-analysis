@@ -231,9 +231,9 @@ def test_inputs_carry_the_conditions_of_both_runs(db: Path) -> None:
     assert list(week_runs) == [JOG, LONG]
     assert week_runs[LONG]["similar_activity_ids"] == [EARLIER_LONG]
     earlier = {run["activity_id"]: run for run in materials["earlier_runs"]}
-    conditions = ("temp_c", "wind_kmh", "week_km_before")
-    assert [week_runs[LONG][key] for key in conditions] == [4.0, 3.0, 10.0]
-    assert [earlier[EARLIER_LONG][key] for key in conditions] == [12.0, 5.0, 20.0]
+    conditions = ("temp_c", "wind_mps", "week_km_before")
+    assert [week_runs[LONG][key] for key in conditions] == [4.0, 0.8, 10.0]
+    assert [earlier[EARLIER_LONG][key] for key in conditions] == [12.0, 1.4, 20.0]
 
     assert materials["athlete_words"] == [
         {

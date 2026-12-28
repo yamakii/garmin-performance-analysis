@@ -237,7 +237,7 @@ CLI: `garmin-db analysis weekly-narration-inputs`
 
 Remote: yes (served to cloud sessions, see remote-mcp.md)
 
-Get the oldest finished week of the last 4 that has no weekly narration, with everything needed to write it. Returns {period: {period_start, period_end}, context}, or {period: null} when none is missing. A week counts as finished from the day after its last day. context holds load_trend, metric_trends (median vs the previous week), fitness_curve (last 90 days), recovery_trend, durability_trend, acwr, heat_adjusted_trend, athlete_stated (what the athlete said about the runs, and symptoms), headline_metrics and fusion_flags, all computed. Call again after save_weekly_narration for the next missing week. Run catch_up_ingest first.
+Get the oldest finished week of the last 4 that has no weekly narration, with everything needed to write it. Returns {period: {period_start, period_end}, context, page_materials}, or {period: null} when none is missing. A week counts as finished from the day after its last day. context holds load_trend, metric_trends (median vs the previous week), fitness_curve (last 90 days), recovery_trend, durability_trend, acwr, heat_adjusted_trend, athlete_stated (what the athlete said about the runs, and symptoms), headline_metrics and fusion_flags, all computed. page_materials holds what the blocks of a page can point at: runs of the week and earlier_runs of about the same distance (date, distance, pace, heart rate, temperature, wind, the distance already run that week, lap paces), athlete_words with their context_id, and next_week's planned sessions. Call again after save_weekly_narration for the next missing week. Run catch_up_ingest first.
 
 _No parameters._
 
@@ -247,14 +247,15 @@ CLI: `garmin-db analysis save-weekly-narration`
 
 Remote: yes (served to cloud sessions, see remote-mcp.md)
 
-Save the weekly narration the Web app shows. Send only the prose; headline_metrics and fusion_flags are computed and stored beside it. Saving a week again adds a new version. Returns {saved: true, period_start, period_end}, or {saved: false, error} naming what to change: an empty narrative, more than 2 recommendations, internal words or emoji in the prose, a period_start that is not a week start, or a week that is not over.
+Save the weekly narration the Web app shows, either as a page of blocks or as text (narrative, key_learnings, recommendations). Send only the prose and what it points at; headline_metrics and fusion_flags are computed and stored beside it. Saving a week again adds a new version. Returns {saved: true, period_start, period_end}, or {saved: false, error} naming what to change: both forms or neither, an empty text, more than 2 recommendations, a block naming a run, a day or words the records do not hold, internal words or emoji in the prose, a period_start that is not a week start, or a week that is not over.
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
 | `period_start` | string | **required** | period.period_start from get_weekly_narration_inputs (YYYY-MM-DD) |
-| `narrative` | string | **required** | The narration, in Japanese |
-| `key_learnings` | array[string] | **required** | What the week showed, one per item |
-| `recommendations` | array[string] | **required** | Next actions, at most 2 |
+| `page` | object | optional | The narration as blocks: {headline, lead, blocks: [...]}, shown in the order given. Each block is one of {type: 'mornings', comment} (resting HR and overnight HRV of the seven mornings), {type: 'run_compare', activity_id, other_activity_id, comment} (a run of this week beside another run), {type: 'quote', context_id, text} (text copied unchanged from athlete_words), {type: 'week_distance', comment} (this week and the eight before it), {type: 'next_session', date, comment} (a planned day after this week), {type: 'text', title, text} (anything else). The site draws the figures, tables and run dates from the records, so send no numbers for them |
+| `narrative` | string | optional | The narration as text only, in Japanese. Send this with key_learnings and recommendations, or send page |
+| `key_learnings` | array[string] | optional | With narrative: what the week showed, one per item |
+| `recommendations` | array[string] | optional | With narrative: next actions, at most 2 |
 
 ## Physiology
 

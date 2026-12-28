@@ -7,6 +7,8 @@ from pathlib import Path
 import duckdb
 import pytest
 from fastapi.testclient import TestClient
+from garmin_mcp.database.db_writer import GarminDBWriter
+from scenario_db import insert
 
 from garmin_web.api import trends as trends_api
 from garmin_web.app import create_app
@@ -239,3 +241,120 @@ def test_api_mornings_returns_the_days_asked_for(empty_recovery_db_path):
             "hrv_baseline_high": 80.0,
         },
     ]
+
+
+@pytest.fixture
+def page_db_path(tmp_path: Path) -> Path:
+    """A week told in blocks, saved between two versions of the next plan."""
+    path = tmp_path / "page.duckdb"
+    GarminDBWriter(db_path=str(path))
+    page = {
+        "headline": "見出し",
+        "lead": "ひとこと",
+        "blocks": [
+            {
+                "type": "run_compare",
+                "activity_id": 2,
+                "other_activity_id": 1,
+                "comment": "比べて。",
+            },
+            {
+                "type": "run_compare",
+                "activity_id": 2,
+                "other_activity_id": 99,
+                "comment": "もう無いラン。",
+            },
+            {"type": "quote", "context_id": 7, "text": "楽だった"},
+            {"type": "next_session", "date": "2025-10-18", "comment": "次は。"},
+        ],
+    }
+    conn = duckdb.connect(str(path))
+    try:
+        for activity_id, day, km, temp in (
+            (1, "2025-09-28", 20.0, 22.0),
+            (3, "2025-10-07", 8.0, 18.0),
+            (2, "2025-10-12", 20.4, None),
+        ):
+            insert(
+                conn,
+                "activities",
+                activity_id=activity_id,
+                activity_date=day,
+                start_time_local=f"{day} 07:00:00",
+                total_distance_km=km,
+                avg_pace_seconds_per_km=400.04,
+                avg_heart_rate=140,
+                temp_celsius=temp,
+                wind_speed_kmh=9.0,
+            )
+        for index, (km, pace) in enumerate(((1.0, 401.2), (1.0, 399.0), (0.01, 90))):
+            insert(
+                conn,
+                "splits",
+                activity_id=2,
+                split_index=index + 1,
+                distance=km,
+                pace_seconds_per_km=pace,
+            )
+        insert(conn, "activity_context", context_id=7, activity_id=2, kind="other")
+        for batch, saved, title in (
+            (1, "2025-10-13 08:00:00", "ロング18km"),
+            (2, "2025-10-15 08:00:00", "休み"),
+        ):
+            insert(
+                conn,
+                "weekly_prescriptions",
+                prescription_id=batch,
+                batch_id=batch,
+                week_start_date="2025-10-13",
+                date="2025-10-18",
+                session_type="long",
+                title=title,
+                created_at=saved,
+            )
+        insert(
+            conn,
+            "trend_analyses",
+            analysis_id=1,
+            user_id="default",
+            granularity="week",
+            period_start="2025-10-06",
+            period_end="2025-10-12",
+            analysis_data=json.dumps({"page": page}, ensure_ascii=False),
+            created_at="2025-10-13 09:30:00",
+        )
+    finally:
+        conn.close()
+    return path
+
+
+@pytest.mark.integration
+def test_api_versions_carry_the_records_the_blocks_name(page_db_path: Path) -> None:
+    client = TestClient(create_app(db_path=page_db_path))
+
+    response = client.get(
+        "/api/trends/narration/versions", params={"period_start": "2025-10-06"}
+    )
+
+    assert response.status_code == 200
+    records = response.json()[0]["page_records"]
+    assert records["runs"].keys() == {"1", "2"}
+    assert records["runs"]["2"] == {
+        "activity_id": 2,
+        "activity_date": "2025-10-12",
+        "name": None,
+        "distance_km": 20.4,
+        "pace_s_per_km": 400.0,
+        "heart_rate": 140,
+        "temp_c": None,
+        "wind_mps": 2.5,
+        "week_km_before": 8.0,
+        # The ten metres after the last full lap are not a lap.
+        "laps": [
+            {"end_km": 1.0, "pace_s_per_km": 401},
+            {"end_km": 2.0, "pace_s_per_km": 399},
+        ],
+    }
+    assert records["quotes"]["7"]["activity_date"] == "2025-10-12"
+    # The plan the coach wrote about, not the one it became two days later.
+    assert records["sessions"] == {"2025-10-18": {"title": "ロング18km"}}
