@@ -18,6 +18,12 @@
   --nx-rule: #e1e4e7;
   --nx-past: #aeb6bf;
   --nx-dot: #8b939b;
+  /* Five zones, easy to hard: the two easy ones light, as in the month bars. */
+  --nx-zone-a: #dfe7f2;
+  --nx-zone-b: #b9c8de;
+  --nx-zone-c: #7490bf;
+  --nx-zone-d: #24508f;
+  --nx-zone-e: #122a4d;
 
   min-height: 100vh;
   background: var(--nx-ground);
@@ -90,6 +96,28 @@ html:has(.nx) body {
 .nx-date {
   padding-top: 26px;
   color: var(--nx-muted);
+}
+
+/* The heading with the page's one switch at its right end. */
+.nx-topline {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.nx-periods {
+  display: flex;
+  gap: 4px;
+  margin-right: -8px;
+}
+
+.nx-periods .nx-button {
+  padding: 8px;
+}
+
+.nx-periods .nx-button[aria-pressed="true"] {
+  color: var(--nx-ink);
+  font-weight: 700;
 }
 
 .nx h1 {
@@ -238,6 +266,48 @@ html:has(.nx) body {
   color: var(--nx-ink);
   font-size: 15px;
   font-weight: 500;
+}
+
+.nx-details {
+  margin-top: 4px;
+}
+
+.nx-detail {
+  border-bottom: 1px solid var(--nx-rule);
+}
+
+.nx-detail h3 .nx-button {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 0;
+  font-size: 15px;
+  text-align: left;
+}
+
+.nx-detail h3 span {
+  color: var(--nx-muted);
+  font-size: 13px;
+}
+
+.nx-detail > div {
+  padding-bottom: 20px;
+}
+
+.nx-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  padding-top: 10px;
+  color: var(--nx-muted);
+  font-size: 13px;
+}
+
+.nx-key svg {
+  display: inline-block;
+  margin-right: 5px;
+  vertical-align: -1px;
 }
 
 .nx-table th small {
@@ -491,6 +561,60 @@ html:has(.nx) body {
 
 .nx-f-dot {
   fill: var(--nx-dot);
+}
+
+.nx-f-zone-a {
+  fill: var(--nx-zone-a);
+}
+
+.nx-f-zone-b {
+  fill: var(--nx-zone-b);
+}
+
+.nx-f-zone-c {
+  fill: var(--nx-zone-c);
+}
+
+.nx-f-zone-d {
+  fill: var(--nx-zone-d);
+}
+
+.nx-f-zone-e {
+  fill: var(--nx-zone-e);
+}
+
+/* What was run, as a line; the watch's own estimate stands behind it. */
+.nx-s-run,
+.nx-s-past {
+  fill: none;
+  stroke: var(--nx-run);
+  stroke-width: 2.2px;
+  stroke-linejoin: round;
+}
+
+.nx-s-past {
+  stroke: var(--nx-dot);
+  stroke-width: 1.3px;
+}
+
+.nx-s-limit,
+.nx-s-zero {
+  fill: none;
+  stroke: var(--nx-ink);
+  stroke-width: 0.9px;
+  stroke-dasharray: 2 3;
+}
+
+.nx-s-zero {
+  stroke: var(--nx-dot);
+  stroke-dasharray: none;
+}
+
+/* A reading that is only a reference: drawn, but empty. */
+.nx-s-ring {
+  fill: var(--nx-ground);
+  stroke: var(--nx-muted);
+  stroke-width: 1.2px;
 }
 
 .nx-s-base,
@@ -782,8 +906,8 @@ html:has(.nx) body {
   margin-top: 12px;
 }
 
-.nx-s-run,
-.nx-s-past,
+.nx-s-lap,
+.nx-s-before,
 .nx-s-over,
 .nx-s-goal,
 .nx-s-mean {
@@ -793,7 +917,7 @@ html:has(.nx) body {
   vector-effect: non-scaling-stroke;
 }
 
-.nx-s-past {
+.nx-s-before {
   stroke: var(--nx-past);
   stroke-width: 1.3px;
 }

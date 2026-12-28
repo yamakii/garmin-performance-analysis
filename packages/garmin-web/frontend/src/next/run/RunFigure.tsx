@@ -427,7 +427,7 @@ export default function RunFigure({
                       ? stepPath(earlier.steps, x, paceY)
                       : curve(within(paceReadings, paceDomain), x, paceY)
                   }
-                  className="nx-s-past"
+                  className="nx-s-before"
                 />
                 {goalPace != null && (
                   <path
@@ -460,7 +460,7 @@ export default function RunFigure({
                 ) : (
                   <path
                     d={stepPath(stretches, x, paceY)}
-                    className="nx-s-run"
+                    className="nx-s-lap"
                   />
                 )}
               </>

@@ -44,7 +44,7 @@ function PaceLine({ laps }: { laps: Lap[] }) {
       aria-hidden="true"
     >
       <path d={`M${x(mean)} 0V${height}`} className="nx-s-mean" />
-      <path d={line} className="nx-s-run" />
+      <path d={line} className="nx-s-lap" />
     </svg>
   );
 }
