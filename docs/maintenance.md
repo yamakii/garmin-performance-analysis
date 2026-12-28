@@ -215,6 +215,15 @@ Restore: stop the MCP server and the web app, move any
 replayed onto the restored file), copy the snapshot over the database file, and
 start them again.
 
+Separately, the server copies the database right before it applies a pending
+migration, next to the database as `garmin_performance_backup_YYYYMMDD_HHMMSS.duckdb`.
+It includes writes a crashed server left in the `.wal`, and is always one file.
+It keeps two of these, the new one included. A copy you name yourself
+(`garmin_performance_backup_pre830.duckdb`) is not counted and never deleted.
+Restore one the same way, but put the code back to a version without that
+migration (or with it fixed) before starting the server, which would otherwise
+apply it again.
+
 ## Sandbox freeze
 
 The Docker sandbox (`docker/**`, `managed-settings.json`, the hooks that touch
