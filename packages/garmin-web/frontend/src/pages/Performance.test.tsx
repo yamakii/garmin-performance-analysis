@@ -126,7 +126,6 @@ const PAYLOADS: Record<string, unknown> = {
     note: "",
   },
   "/api/trends/narration/notice": null,
-  "/api/trends/narration/versions": [NARRATION],
   "/api/trends/narration": NARRATION,
 };
 
@@ -204,12 +203,6 @@ describe("Performance", () => {
     expect(await screen.findByText("速くなっている。")).toBeInTheDocument();
     expect(
       await screen.findByText("VDOTも、同じ心拍でのペースも上昇。"),
-    ).toBeInTheDocument();
-    expect(
-      await screen.findByText(/今週は距離を維持しながらHRを抑えられています/),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText("10/13〜10/19 のコーチ解説"),
     ).toBeInTheDocument();
 
     const headings = await screen.findAllByRole("heading", { level: 2 });
@@ -372,7 +365,7 @@ describe("Performance", () => {
 
     // The verdict still stands on its numbers; only the prose is missing.
     expect(await screen.findByText("速くなっている。")).toBeInTheDocument();
-    expect(screen.queryByText(/のコーチ解説$/)).toBeNull();
+    expect(screen.queryByText(/のコーチ解説/)).toBeNull();
   });
 
   it("test_performance_opens_with_the_two_measures", async () => {
@@ -384,8 +377,17 @@ describe("Performance", () => {
         "4週で、実走からのVDOTは 34.5 から 35.2 になりました。心拍140のペースは1kmあたり40秒速くなりました。",
       ),
     ).toBeInTheDocument();
-    const writeUp = await screen.findByText(/のコーチ解説$/);
-    expect(writeUp.closest("details")).not.toHaveAttribute("open");
+  });
+
+  it("test_performance_links_to_the_week_note", async () => {
+    stubFetch();
+    renderPerformance();
+
+    expect(
+      await screen.findByRole("link", { name: "10/13〜10/19 のコーチ解説 →" }),
+    ).toHaveAttribute("href", "/weekly-notes/2025-10-13");
+    // The text itself is read on that page.
+    expect(screen.queryByText(/今週は距離を維持しながら/)).toBeNull();
   });
 
   it("says so when the period holds no long run", async () => {

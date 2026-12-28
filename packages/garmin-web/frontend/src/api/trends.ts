@@ -113,6 +113,18 @@ export interface TrendNarration {
   created_at: string | null;
 }
 
+/** A week that has a saved narration. */
+export type NarratedWeek = Pick<TrendNarration, "period_start" | "period_end">;
+
+/** One morning's readings, with the HRV band the athlete had that day. */
+export interface Morning {
+  date: string;
+  resting_hr: number | null;
+  hrv_overnight_ms: number | null;
+  hrv_baseline_low: number | null;
+  hrv_baseline_high: number | null;
+}
+
 /** Last week, when its narration should exist by now and does not (#1880). */
 export interface NarrationNotice {
   period_start: string;
@@ -178,6 +190,14 @@ export function fetchTrendNarrationVersions(
     `/api/trends/narration/versions?granularity=${granularity}` +
       `&period_start=${encodeURIComponent(periodStart)}`,
   );
+}
+
+export function fetchNarratedWeeks(): Promise<NarratedWeek[]> {
+  return fetchJson("/api/trends/narration/weeks");
+}
+
+export function fetchMornings(from: string, to: string): Promise<Morning[]> {
+  return fetchJson(`/api/trends/mornings?start_date=${from}&end_date=${to}`);
 }
 
 export function fetchNarrationNotice(): Promise<NarrationNotice | null> {

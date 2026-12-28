@@ -163,3 +163,79 @@ def test_api_trend_narration_notice(narration_db_path, monkeypatch, now, expecte
 
     assert response.status_code == 200
     assert response.json() == expected
+
+
+@pytest.mark.integration
+def test_api_narration_weeks_lists_each_week_once(narration_db_path):
+    conn = duckdb.connect(str(narration_db_path))
+    try:
+        _seed(
+            conn,
+            analysis_id=3,
+            period_start="2025-10-20",
+            period_end="2025-10-26",
+            created_at="2025-10-27 10:00:00",
+            marker="later week",
+        )
+    finally:
+        conn.close()
+    client = TestClient(create_app(db_path=narration_db_path))
+
+    response = client.get("/api/trends/narration/weeks")
+
+    assert response.status_code == 200
+    assert response.json() == [
+        {"period_start": "2025-10-20", "period_end": "2025-10-26"},
+        {"period_start": "2025-10-06", "period_end": "2025-10-12"},
+    ]
+
+
+@pytest.mark.integration
+def test_api_narration_weeks_empty(empty_narration_db_path):
+    client = TestClient(create_app(db_path=empty_narration_db_path))
+
+    response = client.get("/api/trends/narration/weeks")
+
+    assert (response.status_code, response.json()) == (200, [])
+
+
+@pytest.mark.integration
+def test_api_mornings_returns_the_days_asked_for(empty_recovery_db_path):
+    conn = duckdb.connect(str(empty_recovery_db_path))
+    try:
+        conn.executemany(
+            "INSERT INTO daily_wellness (wellness_id, date, resting_hr,"
+            " hrv_overnight_ms, hrv_baseline_low, hrv_baseline_high)"
+            " VALUES (?, ?, ?, ?, ?, ?)",
+            [
+                (1, "2025-10-05", 50, 60.0, 55.0, 80.0),
+                (2, "2025-10-12", 48, None, 55.0, 80.0),
+                (3, "2025-10-06", 49, 52.0, 54.0, 79.0),
+                (4, "2025-10-13", 51, 61.0, 55.0, 80.0),
+            ],
+        )
+    finally:
+        conn.close()
+    client = TestClient(create_app(db_path=empty_recovery_db_path))
+
+    response = client.get(
+        "/api/trends/mornings?start_date=2025-10-06&end_date=2025-10-12"
+    )
+
+    assert response.status_code == 200
+    assert response.json() == [
+        {
+            "date": "2025-10-06",
+            "resting_hr": 49,
+            "hrv_overnight_ms": 52.0,
+            "hrv_baseline_low": 54.0,
+            "hrv_baseline_high": 79.0,
+        },
+        {
+            "date": "2025-10-12",
+            "resting_hr": 48,
+            "hrv_overnight_ms": None,
+            "hrv_baseline_low": 55.0,
+            "hrv_baseline_high": 80.0,
+        },
+    ]

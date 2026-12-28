@@ -1,4 +1,5 @@
 import { useMemo, useState, type ReactNode } from "react";
+import { Link } from "react-router-dom";
 import {
   useDurabilityTrend,
   useEasyPaceTrend,
@@ -15,7 +16,6 @@ import SectionBlock from "../components/SectionBlock";
 import Segment, { type SegmentOption } from "../components/Segment";
 import SectionNav from "../components/SectionNav";
 import NarrationNotice from "../components/NarrationNotice";
-import TrendNarrationCard from "../components/TrendNarrationCard";
 import VerdictLine from "../components/VerdictLine";
 import VitalsRow, { type VitalItem } from "../components/VitalsRow";
 import { dayTime, shortDay } from "../components/timeAxis";
@@ -302,7 +302,15 @@ export default function Performance() {
           rest={verdict.rest}
           lead={lead !== "" ? lead : undefined}
         />
-        <TrendNarrationCard granularity="week" />
+        {narration != null && (
+          <Link
+            to={`/weekly-notes/${narration.period_start}`}
+            className="flex min-h-11 items-center self-start font-mono text-[13px] hover:underline md:min-h-0"
+          >
+            {shortDay(narration.period_start)}〜{shortDay(narration.period_end)}{" "}
+            のコーチ解説 →
+          </Link>
+        )}
         <NarrationNotice />
       </div>
 
