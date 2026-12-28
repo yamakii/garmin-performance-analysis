@@ -58,7 +58,8 @@ export function easyPace(
   );
 }
 
-function kmOf(target: string, pace: number | null): number {
+/** A planned amount in km; a time becomes the distance it takes at `pace`. */
+export function kmOf(target: string, pace: number | null): number {
   const amount = parseAmount(target);
   if (amount == null) {
     return 0;

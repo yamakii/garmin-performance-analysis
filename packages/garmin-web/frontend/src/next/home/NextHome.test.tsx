@@ -162,6 +162,7 @@ beforeEach(() => {
       ],
     },
     "/api/trends/narration/notice": null,
+    "/api/activities/71/report": { plan: null, moments: [] },
   };
   vi.stubGlobal(
     "fetch",
@@ -337,6 +338,76 @@ describe("NextHome", () => {
     await screen.findByText("インターバル", { selector: "dt" });
     expect(lead("インターバル")).toHaveTextContent("25分");
     expect(lead("本編")).toHaveTextContent("4分×3本5:20〜5:26/km");
+  });
+
+  it("test_home_says_what_was_off_the_plan", async () => {
+    const check = (axis: string, target: string, actual: string, status: string) => ({
+      axis,
+      target,
+      actual,
+      status,
+      on_plan: status === "on_plan",
+    });
+    answers["/api/activities"] = [
+      {
+        ...LAST_RUN,
+        plan_label: "ずれあり",
+        flag_labels: ["接地時間が長め", "本編 1–2 km"],
+      },
+    ];
+    answers["/api/activities/71/report"] = {
+      plan: {
+        checks: [
+          check("intensity", "イージー", "イージー", "on_plan"),
+          check("volume", "10.0km", "12.3km（123%）", "off_plan"),
+          check("hr_ceiling", "140 bpm 以下", "超過 3:20（5%）", "off_plan"),
+          check("strides", "4本", "-", "insufficient"),
+        ],
+      },
+      moments: [{ label_ja: "本編 1–2 km" }],
+    };
+    open();
+    const facts = await screen.findByText(/^計画と違ったのは/);
+    expect(facts).toHaveTextContent(
+      /^計画と違ったのは、量（10\.0kmの予定で12\.3km）と心拍上限（3分20秒超えた）です。接地時間が長めです。$/,
+    );
+  });
+
+  it("test_home_says_the_time_over_the_cap_of_an_older_plan", async () => {
+    answers["/api/activities"] = [
+      { ...LAST_RUN, plan_label: "ずれあり", flag_labels: [] },
+    ];
+    // Its check holds the average heart rate, under the cap here.
+    answers["/api/activities/71/report"] = {
+      plan: {
+        checks: [
+          {
+            axis: "hr_ceiling",
+            target: "140 bpm 以下",
+            actual: "138 bpm",
+            status: "off_plan",
+          },
+        ],
+        hr_ceiling: { bpm: 140, seconds_over: 600, pct_over: 20 },
+      },
+      moments: [],
+    };
+    open();
+    expect(
+      await screen.findByText("計画と違ったのは、心拍上限（10分超えた）です。"),
+    ).toBeInTheDocument();
+  });
+
+  it("test_home_keeps_the_plan_sentence_without_a_report", async () => {
+    delete answers["/api/activities/71/report"];
+    answers["/api/activities"] = [
+      { ...LAST_RUN, plan_label: "ずれあり", flag_labels: ["本編 1–2 km"] },
+    ];
+    open();
+    expect(
+      await screen.findByText("計画とはずれがありました。"),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/本編/)).toBeNull();
   });
 
   it("test_home_figure_reads_a_pressed_day", async () => {

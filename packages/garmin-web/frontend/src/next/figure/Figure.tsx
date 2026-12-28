@@ -27,12 +27,22 @@ interface FigureProps {
   latest?: number;
   /** Centre of a position, in px from the left. */
   xOf: (index: number, width: number) => number;
+  /**
+   * For positions laid out in rows, like the days of a month: how far down a
+   * position is, and how many make a row. Up and down then move by a row.
+   */
+  rows?: { yOf: (index: number, width: number) => number; across: number };
   /** "4月5日 木曜" */
   nameOf: (index: number) => string;
   /** All values of a position, read out by a screen reader. */
   describe: (index: number) => string;
   /** Shown beside the name of the picked position, above the figure. */
   detail?: (index: number) => ReactNode;
+  /**
+   * A mouse press holds its position until the next one, so that a link in
+   * `detail` can be reached; without it the position goes when the mouse does.
+   */
+  pressHolds?: boolean;
   /** Text above the figure while nothing is picked. */
   hint: ReactNode;
   /** The button that lets go of the picked position. */
@@ -53,9 +63,11 @@ export default function Figure({
   count,
   latest = count - 1,
   xOf,
+  rows,
   nameOf,
   describe,
   detail,
+  pressHolds = false,
   hint,
   backLabel = "最新に戻す",
   children,
@@ -63,6 +75,7 @@ export default function Figure({
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(FALLBACK_WIDTH);
   const [picked, setPicked] = useState<number | null>(null);
+  const [held, setHeld] = useState(false);
 
   useEffect(() => {
     const element = box.current;
@@ -82,10 +95,17 @@ export default function Figure({
   const current = picked != null && picked < count ? picked : null;
 
   const pickAt = (event: PointerEvent<HTMLDivElement>) => {
-    const x = event.clientX - event.currentTarget.getBoundingClientRect().left;
+    const frame = event.currentTarget.getBoundingClientRect();
+    const x = event.clientX - frame.left;
+    const y = event.clientY - frame.top;
+    const distance = (index: number) =>
+      Math.hypot(
+        xOf(index, width) - x,
+        rows == null ? 0 : rows.yOf(index, width) - y,
+      );
     let nearest = 0;
     for (let i = 1; i < count; i++) {
-      if (Math.abs(xOf(i, width) - x) < Math.abs(xOf(nearest, width) - x)) {
+      if (distance(i) < distance(nearest)) {
         nearest = i;
       }
     }
@@ -99,19 +119,23 @@ export default function Figure({
       setPicked(Math.min(count - 1, Math.max(0, index)));
     }
   };
+  const clear = () => {
+    setHeld(false);
+    setPicked(null);
+  };
   const step = (by: number) => moveTo(at + by);
 
   const onKeyDown = (event: KeyboardEvent) => {
     const target = {
       ArrowLeft: at - 1,
-      ArrowDown: at - 1,
+      ArrowDown: rows == null ? at - 1 : at + rows.across,
       ArrowRight: at + 1,
-      ArrowUp: at + 1,
+      ArrowUp: rows == null ? at + 1 : at - rows.across,
       Home: 0,
       End: count - 1,
     }[event.key];
     if (event.key === "Escape") {
-      setPicked(null);
+      clear();
     } else if (target != null) {
       event.preventDefault();
       moveTo(target);
@@ -154,7 +178,7 @@ export default function Figure({
               <button
                 type="button"
                 className="nx-button"
-                onClick={() => setPicked(null)}
+                onClick={clear}
               >
                 {backLabel}
               </button>
@@ -172,15 +196,21 @@ export default function Figure({
         aria-valuemax={Math.max(0, count - 1)}
         aria-valuenow={at}
         aria-valuetext={count > 0 ? `${nameOf(at)} ${describe(at)}` : undefined}
-        onPointerDown={pickAt}
+        onPointerDown={(event) => {
+          setHeld(pressHolds);
+          pickAt(event);
+        }}
         onPointerMove={(event) => {
           // A mouse reads by hovering; a finger has to be down.
-          if (event.pointerType === "mouse" || event.buttons > 0) {
+          if (
+            (event.pointerType === "mouse" && !held) ||
+            event.buttons > 0
+          ) {
             pickAt(event);
           }
         }}
         onPointerLeave={(event) => {
-          if (event.pointerType === "mouse") {
+          if (event.pointerType === "mouse" && !held) {
             setPicked(null);
           }
         }}
