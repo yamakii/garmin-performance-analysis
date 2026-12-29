@@ -81,6 +81,18 @@ def _has_content(cache_file: Path) -> bool:
         return bool(json.load(f))
 
 
+def _refuse_empty(api_name: str, data: Any, cache_file: Path) -> None:
+    """Raise when an empty response would overwrite stored content.
+
+    Callers treat it like a failed fetch: the file stays as it is and the API is
+    reported as ``failed``. An empty gear list is a real answer (no shoe).
+    """
+    if api_name == "gear" and data == []:
+        return
+    if not data and _has_content(cache_file):
+        raise ValueError(f"empty {api_name} response, keeping stored data")
+
+
 SUPPORTED_API_FILES = {
     "activity",
     "activity_details",
@@ -362,6 +374,7 @@ def _collect_activity_basic(
                 stored = json.load(f)
         try:
             activity_basic = call_with_retry(client.get_activity, str(activity_id))
+            _refuse_empty("activity", activity_basic, activity_basic_file)
             raw_data["activity_basic"] = activity_basic
             with open(activity_basic_file, "w", encoding="utf-8") as f:
                 json.dump(activity_basic, f, ensure_ascii=False, indent=2)
@@ -411,6 +424,7 @@ def _collect_activity_details(
             activity_data = call_with_retry(
                 client.get_activity_details, activity_id, maxchart=maxchart
             )
+            _refuse_empty("activity_details", activity_data, activity_file)
             raw_data["activity"] = activity_data
             with open(activity_file, "w", encoding="utf-8") as f:
                 json.dump(activity_data, f, ensure_ascii=False, indent=2)
@@ -457,10 +471,7 @@ def _collect_standard_apis(
         elif data_key not in raw_data or api_name in force_refetch_set:
             try:
                 data = call_with_retry(fetch_func, activity_id)
-                # No shoe is a real answer; for the rest an empty response must
-                # not wipe what is stored.
-                if not data and api_name != "gear" and _has_content(cache_file):
-                    raise ValueError(f"empty {api_name} response, keeping stored data")
+                _refuse_empty(api_name, data, cache_file)
                 raw_data[data_key] = data
                 with open(cache_file, "w", encoding="utf-8") as f:
                     json.dump(data, f, ensure_ascii=False, indent=2)

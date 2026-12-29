@@ -273,6 +273,69 @@ def test_empty_response_does_not_wipe_stored_data(
 
 
 @pytest.mark.integration
+@pytest.mark.parametrize("empty", [{}, None])
+@pytest.mark.parametrize(
+    ("name", "method"),
+    [
+        ("activity", "get_activity"),
+        ("activity_details", "get_activity_details"),
+        ("splits", "get_activity_splits"),
+        ("weather", "get_activity_weather"),
+        ("gear", "get_activity_gear"),
+        ("hr_zones", "get_activity_hr_in_timezones"),
+        ("vo2_max", "get_max_metrics"),
+    ],
+)
+def test_empty_response_keeps_each_stored_file(
+    call: Any,
+    client: MagicMock,
+    activity_dir: Path,
+    initialized_db_path: Path,
+    name: str,
+    method: str,
+    empty: dict[str, Any] | None,
+) -> None:
+    (activity_dir / "vo2_max.json").write_text('{"vo2MaxValue": 49.0}')
+    (activity_dir / "hr_zones.json").write_text(json.dumps(NEW_FILES["hr_zones.json"]))
+    before = _files(activity_dir)
+    getattr(client, method).return_value = empty
+
+    result = call("ingest_activity", {"date": DATE, "refetch": [name]})
+
+    assert getattr(client, method).called
+    assert _files(activity_dir) == before
+    assert result["success"] is False
+    assert f"refetch=['{name}']" in result["error"]
+    assert _name_and_temp(initialized_db_path) == ("Old name", 10.0)
+    assert _shoe(call) == "Shoe A"
+
+
+@pytest.mark.integration
+def test_empty_summary_does_not_stop_the_rest_of_a_full_refetch(
+    call: Any, client: MagicMock, activity_dir: Path
+) -> None:
+    client.get_activity.return_value = {}
+
+    result = call("ingest_activity", {"date": DATE, "refetch": ["all"]})
+
+    assert result["success"] is False
+    assert "refetch=['activity']" in result["error"]
+    assert _files(activity_dir) == NEW_FILES | {"activity.json": _activity("Old name")}
+
+
+@pytest.mark.integration
+def test_refetch_accepts_that_the_shoe_was_removed(
+    call: Any, client: MagicMock, activity_dir: Path
+) -> None:
+    client.get_activity_gear.return_value = []
+
+    result = call("ingest_activity", {"date": DATE, "refetch": ["gear"]})
+
+    assert result["success"] is True
+    assert _files(activity_dir)["gear.json"] == []
+
+
+@pytest.mark.integration
 def test_refetch_does_not_ask_for_body_weight(
     call: Any, client: MagicMock, monkeypatch: pytest.MonkeyPatch
 ) -> None:
