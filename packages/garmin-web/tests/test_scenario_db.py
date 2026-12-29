@@ -10,6 +10,7 @@ from garmin_web.app import create_app
 
 LIST_ENDPOINTS = (
     "/api/activities",
+    "/api/energy-balance",
     "/api/goal",
     "/api/plan/blocks",
     "/api/plan/month",
@@ -18,6 +19,7 @@ LIST_ENDPOINTS = (
     "/api/training-load",
     "/api/trends/easy-pace",
     "/api/trends/heat-adjusted",
+    "/api/trends/narration/weeks",
     "/api/trends/objective-fitness",
     "/api/weekly-reviews",
 )
@@ -36,6 +38,21 @@ def test_scenario_db_opens_every_run(tmp_path: Path) -> None:
             assert response.status_code == 200, f"{name}{part}: {response.text}"
     for endpoint in LIST_ENDPOINTS:
         assert client.get(endpoint).status_code == 200, endpoint
+
+    weeks = client.get("/api/trends/narration/weeks").json()
+    notes = [
+        client.get(
+            "/api/trends/narration/versions",
+            params={"granularity": "week", "period_start": week["period_start"]},
+        ).json()
+        for week in weeks
+    ]
+    assert [len(versions) for versions in notes] == [2, 1]
+    assert notes[0][0]["page_records"]["sessions"]
+    assert "page" not in notes[1][0]["analysis_data"]
+    used = [d["used"] for d in client.get("/api/energy-balance").json()["days"]]
+    assert True in used
+    assert False in used
 
     def gct_status(name: str) -> str:
         report = client.get(f"/api/activities/{runs[name]}/report").json()

@@ -95,6 +95,7 @@ def add_run(
     name: str = "戸田市 ランニング",
     gps: bool = True,
     form: bool = True,
+    pod: bool = False,
     form_off_pct: float = 0.0,
     details: bool = True,
     hour: int = 6,
@@ -119,6 +120,8 @@ def add_run(
         temp_celsius=12.0 if gps else None,
         relative_humidity_percent=55.0 if gps else None,
         wind_speed_kmh=9.0 if gps else None,
+        # Two sensors that read differently; the pages keep them apart.
+        dynamics_source=("pod" if pod else "wrist") if form else None,
     )
     if not details:
         return
@@ -230,6 +233,78 @@ def add_note(conn: duckdb.DuckDBPyConnection, activity_id: int, day: date) -> No
     )
 
 
+def add_narrations(
+    conn: duckdb.DuckDBPyConnection, monday: date, next_run: date
+) -> None:
+    """Two weekly narrations: last week's made of every block, the older text only."""
+    last = monday - timedelta(days=7)
+    run, day = conn.execute(
+        "SELECT activity_id, activity_date FROM activities "
+        "WHERE activity_date BETWEEN ? AND ? ORDER BY total_distance_km DESC LIMIT 1",
+        [last, last + timedelta(days=6)],
+    ).fetchall()[0]
+    other = conn.execute(
+        "SELECT activity_id FROM activities WHERE activity_date < ? "
+        "ORDER BY total_distance_km DESC LIMIT 1",
+        [last],
+    ).fetchall()[0][0]
+    words = "最後の坂で脚が重くなったけれど、止まらずに行けた"
+    insert(
+        conn,
+        "activity_context",
+        context_id=1,
+        activity_id=run,
+        kind="other",
+        note=words,
+    )
+    comment = "前の週より落ち着いて入れました。" * 4
+    page = {
+        "headline": "長い距離のあとも、朝の数字は戻っています",
+        "lead": comment,
+        "blocks": [
+            {"type": "mornings", "comment": comment},
+            {
+                "type": "run_compare",
+                "activity_id": run,
+                "other_activity_id": other,
+                "comment": comment,
+            },
+            {"type": "quote", "context_id": 1, "text": words},
+            {"type": "week_distance", "comment": comment},
+            {"type": "text", "title": "補給", "text": comment},
+            {"type": "next_session", "date": str(next_run), "comment": comment},
+            # Records that are gone since the note was written.
+            {
+                "type": "run_compare",
+                "activity_id": run,
+                "other_activity_id": 1,
+                "comment": comment,
+            },
+        ],
+    }
+    text = {
+        "narrative": f"{comment}\n\n{comment}",
+        "key_learnings": ["ロングの翌々日には戻る", comment],
+        "recommendations": ["次の週は量を増やさない"],
+    }
+    for analysis_id, (start, data) in enumerate(
+        ((last - timedelta(days=7), text), (last, text), (last, {"page": page})),
+        start=1,
+    ):
+        insert(
+            conn,
+            "trend_analyses",
+            analysis_id=analysis_id,
+            user_id="default",
+            granularity="week",
+            period_start=start,
+            period_end=start + timedelta(days=6),
+            analysis_data=json.dumps(data, ensure_ascii=False),
+            created_at=datetime.now() + timedelta(seconds=analysis_id),
+            agent_name="weekly-narration",
+        )
+
+
 def build_full(
     conn: duckdb.DuckDBPyConnection, today: date, history_days: int = 180
 ) -> dict[str, int]:
@@ -270,7 +345,8 @@ def build_full(
             add_run(conn, activity_id, day, 8.0, 385 + back % 9)
             prescribe(day, activity_id, purpose="easy", target_minutes=50, hr_high=145)
         elif weekday == 2:
-            add_run(conn, activity_id, day, 10.0, 330, 158)
+            # The recent ones stay on the wrist, whose usual range needs them.
+            add_run(conn, activity_id, day, 10.0, 330, 158, pod=back > 30)
             prescribe(
                 day,
                 activity_id,
@@ -313,7 +389,7 @@ def build_full(
     scenario(
         "long_name", 7, 8.0, name="とても長い名前のランニング大会前の調整走と流し" * 2
     )
-    race = scenario("race_full", 6, 21.3, pace=318, hr=168, name="レース")
+    race = scenario("race_full", 6, 21.3, pace=318, hr=168, name="レース", pod=True)
     prescribe(
         today - ago(6),
         race,
@@ -425,7 +501,34 @@ def build_full(
         target_date=today + ago(120),
         weekly_change_kg=0.25,
     )
+    # Food against expenditure: close to nothing, large both ways, a day nobody
+    # logged, a day the watch was off, and today still running.
+    day_seconds = 24 * 3600
+    for back, eaten, burned in (
+        (0, 600, 1100),
+        (1, 2395, 2400),
+        (2, None, 2300),
+        (3, 1500, 4900),
+        (4, 3300, 2350),
+        (5, 2100, None),
+        *((back, 2200 + back * 10, 2400) for back in range(6, 28)),
+    ):
+        insert(
+            conn,
+            "daily_energy",
+            date=today - ago(back),
+            consumed_kcal=eaten,
+            includes_consumed=eaten is not None,
+            total_kcal=burned,
+            bmr_kcal=1500,
+            coverage_seconds=day_seconds if back else day_seconds // 3,
+            awake_seconds=57600 if burned else 3600,
+            asleep_seconds=25200 if burned else 0,
+            fetched_at=datetime.now(),
+            consumed_changed_at=datetime.now() - ago(max(0, back - 1)),
+        )
     monday = today - ago(today.weekday())
+    add_narrations(conn, monday, today + ago(1))
     for review_id, weeks in enumerate((3, 2, 0), start=1):
         week = monday - ago(7 * weeks)
         insert(
