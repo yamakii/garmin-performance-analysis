@@ -36,6 +36,11 @@ Report these, each with the file and line that shows it:
   linked Issue says the behaviour was meant to change.
 - **The change does not do what its Issue says.** Compare against the Design
   and Test Plan of the linked Issue; a Test Plan name with no test is a finding.
+- **Something disappears that the Issue does not mention.** Go through the
+  removed lines (`-`) of every file: an existing test or assertion, error
+  handling, log, behaviour or instruction that is gone, neither moved nor
+  replaced by an equivalent, is a finding unless the linked Issue asks for it.
+  Report it even when CI passes and the code looks right.
 
 ## What not to report
 
