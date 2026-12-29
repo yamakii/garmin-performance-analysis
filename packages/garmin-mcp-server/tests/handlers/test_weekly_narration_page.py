@@ -119,6 +119,17 @@ def _save(db: Path, **args: Any) -> dict[str, Any]:
     return _call(db, "save_weekly_narration", {"period_start": WEEK, **args})
 
 
+def _inputs(db: Path) -> dict[str, Any]:
+    """What the writer of the week of ``WEEK`` is handed."""
+    data = _call(db, "get_weekly_narration_inputs")["data"]
+    while data["period"]["period_start"] != WEEK:  # earlier weeks are due first
+        start = data["period"]["period_start"]
+        _call(db, "save_weekly_narration", {"period_start": start, **TEXT_FORM})
+        data = _call(db, "get_weekly_narration_inputs")["data"]
+    result: dict[str, Any] = data
+    return result
+
+
 def _count(db: Path) -> int:
     with get_connection(str(db)) as conn:
         row = conn.execute("SELECT count(*) FROM trend_analyses").fetchone()
@@ -227,12 +238,7 @@ def test_page_prose_passes_the_same_gate(db: Path) -> None:
 @pytest.mark.integration
 def test_inputs_carry_the_conditions_of_both_runs(db: Path) -> None:
     """A colder run cannot be explained by heat when both temperatures are given."""
-    data = _call(db, "get_weekly_narration_inputs")["data"]
-    while data["period"]["period_start"] != WEEK:  # earlier weeks are due first
-        start = data["period"]["period_start"]
-        _call(db, "save_weekly_narration", {"period_start": start, **TEXT_FORM})
-        data = _call(db, "get_weekly_narration_inputs")["data"]
-    materials = data["page_materials"]
+    materials = _inputs(db)["page_materials"]
 
     week_runs = {run["activity_id"]: run for run in materials["runs"]}
     assert list(week_runs) == [JOG, LONG]
@@ -257,3 +263,58 @@ def test_inputs_carry_the_conditions_of_both_runs(db: Path) -> None:
     assert [(s["date"], s["title"]) for s in materials["next_week"]] == [
         (NEXT_DAY, "ロング18km")
     ]
+
+
+@pytest.mark.integration
+def test_a_guess_is_not_handed_over_as_the_athletes_words(db: Path) -> None:
+    """What was read from the conversation comes apart from what was said."""
+    context = _inputs(db)["context"]
+
+    def runs(note: str) -> list[dict[str, Any]]:
+        return [
+            {
+                "activity_id": LONG,
+                "activity_date": "2026-12-27",
+                "facts": [{"kind": "other", "note": note}],
+            }
+        ]
+
+    assert context["athlete_stated"]["runs"] == runs(WORDS)
+    assert context["inferred_not_said"] == runs(GUESS)
+
+
+@pytest.mark.integration
+def test_no_guess_leaves_the_athletes_words_as_they_were(db: Path) -> None:
+    with get_write_connection(str(db)) as conn:
+        conn.execute("DELETE FROM activity_context WHERE source = 'inferred'")
+
+    context = _inputs(db)["context"]
+
+    assert [f["note"] for f in context["athlete_stated"]["runs"][0]["facts"]] == [WORDS]
+    assert context["inferred_not_said"] == []
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("guessed_last", [True, False])
+def test_a_guess_does_not_hide_what_was_said(db: Path, guessed_last: bool) -> None:
+    """One load per run is kept, but a guess cannot take the place of a word."""
+    said, guessed = ("athlete_stated", 5.0), ("inferred", 3.0)
+    rows = [said, guessed] if guessed_last else [guessed, said]
+    with get_write_connection(str(db)) as conn:
+        for hour, (source, load_kg) in enumerate(rows):
+            conn.execute(
+                "INSERT INTO activity_context "
+                "(context_id, activity_id, kind, source, load_kg, created_at) "
+                "VALUES (?, ?, 'load', ?, ?, CAST(? AS TIMESTAMP))",
+                [10 + hour, JOG, source, load_kg, f"2026-12-23 2{hour}:00:00"],
+            )
+
+    context = _inputs(db)["context"]
+
+    def loads(runs: list[dict[str, Any]]) -> list[float]:
+        return [f["load_kg"] for r in runs for f in r["facts"] if f["kind"] == "load"]
+
+    assert 5.0 in loads(context["athlete_stated"]["runs"])
+    assert 3.0 not in loads(context["athlete_stated"]["runs"])
+    # A guess the athlete has since answered is no longer worth passing on.
+    assert loads(context["inferred_not_said"]) == ([3.0] if guessed_last else [])

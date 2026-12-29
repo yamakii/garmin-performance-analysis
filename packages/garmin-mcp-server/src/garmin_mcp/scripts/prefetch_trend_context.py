@@ -36,12 +36,16 @@ Output (JSON to stdout, one line):
         "runs": [{"activity_id": 123, "activity_date": "...",
                   "facts": [{"kind": "...", "value": "...", "note": "..."}]}],
         "symptoms": [{"date": "...", "body_region": "...", "severity": 0, ...}]
-      }
+      },
+      "inferred_not_said": [{"activity_id": 123, "activity_date": "...",
+                             "facts": [...]}]
     }
 
 ``athlete_stated`` is what the athlete said about the runs the narration can
 talk about: the period's own and those of the trailing ``durability_trend``
 (a heart rate the athlete called unreliable must not be read as a trend).
+``inferred_not_said`` holds the facts on the same runs that were only read from
+the conversation: guesses, never to be told as the athlete's words (#1943).
 
 All bundle keys are additive (Issue #235): each trend reader is called
 independently and any per-reader failure yields ``null`` for that key rather
@@ -135,19 +139,19 @@ def _proven_long_run(reader: Any, load_trend: Any) -> dict[str, Any] | None:
     return proven if isinstance(proven, dict) else None
 
 
-def _athlete_stated(
-    db_path: str,
-    activity_ids: list[int],
-    period_start: str,
-    period_end: str,
-    user_id: str,
-) -> dict[str, Any]:
-    """The athlete's own words on ``activity_ids`` and the period's symptoms."""
+def _run_facts(
+    db_path: str, activity_ids: list[int], user_id: str, *, said: bool
+) -> list[dict[str, Any]]:
+    """The recorded facts on ``activity_ids``, by run: what the athlete said, or
+    (``said=False``) what was only inferred from the conversation."""
     from garmin_mcp.database.readers.athlete import AthleteReader
 
-    athlete = AthleteReader(db_path=db_path)
     runs: dict[int, dict[str, Any]] = {}
-    for row in athlete.get_activity_context(activity_ids, user_id=user_id):
+    for row in AthleteReader(db_path=db_path).get_activity_context(
+        activity_ids, user_id=user_id, said_only=said
+    ):
+        if (row["source"] == "athlete_stated") is not said:
+            continue
         run = runs.setdefault(
             row["activity_id"],
             {
@@ -163,15 +167,30 @@ def _athlete_stated(
                 if row[key] is not None
             }
         )
+    return list(runs.values())
+
+
+def _athlete_stated(
+    db_path: str,
+    activity_ids: list[int],
+    period_start: str,
+    period_end: str,
+    user_id: str,
+) -> dict[str, Any]:
+    """The athlete's own words on ``activity_ids`` and the period's symptoms."""
+    from garmin_mcp.database.readers.athlete import AthleteReader
+
     return {
-        "runs": list(runs.values()),
+        "runs": _run_facts(db_path, activity_ids, user_id, said=True),
         "symptoms": [
             {
                 key: row[key]
                 for key in ("date", "body_region", "side", "severity", "phase", "note")
                 if row[key] is not None
             }
-            for row in athlete.get_symptoms(period_start, period_end, user_id=user_id)
+            for row in AthleteReader(db_path=db_path).get_symptoms(
+                period_start, period_end, user_id=user_id
+            )
         ],
     }
 
@@ -369,14 +388,14 @@ def prefetch_trend_context(
         for a in (durability_trend or {}).get("activities", [])
         if a.get("activity_id") is not None
     }
+    told_ids = sorted({*activity_ids, *trailing_ids})
     athlete_stated = _safe(
         lambda: _athlete_stated(
-            db_path_str,
-            sorted({*activity_ids, *trailing_ids}),
-            period_start,
-            period_end,
-            user_id,
+            db_path_str, told_ids, period_start, period_end, user_id
         )
+    )
+    inferred_not_said = _safe(
+        lambda: _run_facts(db_path_str, told_ids, user_id, said=False)
     )
 
     bundle: dict[str, Any] = {
@@ -394,6 +413,7 @@ def prefetch_trend_context(
         "acwr": acwr,
         "heat_adjusted_trend": heat_adjusted_trend,
         "athlete_stated": athlete_stated,
+        "inferred_not_said": inferred_not_said,
     }
 
     # Proven long run (Issue #1568): measured before the streak's first counted
