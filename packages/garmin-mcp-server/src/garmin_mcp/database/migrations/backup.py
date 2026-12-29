@@ -27,6 +27,9 @@ logger = logging.getLogger(__name__)
 
 _KEEP_GENERATIONS = 2
 
+# Every WAL name DuckDB itself uses (checked against the 2.0.1 binary).
+_WAL_SUFFIXES = (".wal", ".wal.checkpoint", ".wal.recovery")
+
 
 def _read_current_version(db_path: str | Path) -> int:
     """Read max(version) from schema_version via a read-only connection.
@@ -50,11 +53,12 @@ def _wal_files(db_path: Path) -> list[Path]:
     """DuckDB's write-ahead log files next to ``db_path``.
 
     Normally at most ``<db>.wal``; a process that died during a checkpoint also
-    leaves ``<db>.wal.checkpoint`` or ``<db>.wal.recovery``.
+    leaves ``<db>.wal.checkpoint`` or ``<db>.wal.recovery``. Any other name, such
+    as a ``<db>.wal.old`` set aside by hand, is not DuckDB's: it would never fold
+    into the copy.
     """
-    return sorted(
-        p for p in db_path.parent.iterdir() if p.name.startswith(f"{db_path.name}.wal")
-    )
+    names = [db_path.with_name(db_path.name + suffix) for suffix in _WAL_SUFFIXES]
+    return [wal for wal in names if wal.exists()]
 
 
 def _copy_database(src: Path, dst: Path) -> None:

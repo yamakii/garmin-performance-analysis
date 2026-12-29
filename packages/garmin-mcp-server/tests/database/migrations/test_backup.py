@@ -263,6 +263,37 @@ def test_backup_includes_writes_left_by_a_crash(
 
 
 @pytest.mark.integration
+@pytest.mark.parametrize("crashed", [False, True])
+def test_startup_migration_ignores_a_wal_set_aside_by_hand(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, crashed: bool
+) -> None:
+    """An old WAL renamed next to the DB is neither copied, deleted nor in the way."""
+    db_path = _production_db(tmp_path, monkeypatch)
+    _seed_db(db_path, version=_MAX_VERSION)
+    if crashed:
+        _crash_after_writing(db_path)
+    set_aside = [
+        db_path.with_name(f"{db_path.name}.wal{suffix}")
+        for suffix in (".old", "_20200101", ".checkpoint.old")
+    ]
+    for old in set_aside:
+        old.write_bytes(b"old wal")
+    migrations = [(_MAX_VERSION + 1, "noop", lambda conn: None)]
+    for module in ("registry", "backup"):
+        monkeypatch.setattr(
+            f"garmin_mcp.database.migrations.{module}.MIGRATIONS", migrations
+        )
+
+    assert ensure_schema_current(db_path) == ["noop"]
+
+    assert [old.read_bytes() for old in set_aside] == [b"old wal"] * 3
+    [backup] = db_path.parent.glob("*_backup_*")
+    with duckdb.connect(str(backup), read_only=True) as conn:
+        rows = conn.execute("SELECT activity_id FROM activities").fetchall()
+    assert rows == ([(2,)] if crashed else [])
+
+
+@pytest.mark.integration
 def test_backup_leaves_nothing_when_the_wal_cannot_be_folded(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
