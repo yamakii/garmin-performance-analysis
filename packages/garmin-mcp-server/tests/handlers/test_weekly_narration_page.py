@@ -292,3 +292,29 @@ def test_no_guess_leaves_the_athletes_words_as_they_were(db: Path) -> None:
 
     assert [f["note"] for f in context["athlete_stated"]["runs"][0]["facts"]] == [WORDS]
     assert context["inferred_not_said"] == []
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("guessed_last", [True, False])
+def test_a_guess_does_not_hide_what_was_said(db: Path, guessed_last: bool) -> None:
+    """One load per run is kept, but a guess cannot take the place of a word."""
+    said, guessed = ("athlete_stated", 5.0), ("inferred", 3.0)
+    rows = [said, guessed] if guessed_last else [guessed, said]
+    with get_write_connection(str(db)) as conn:
+        for hour, (source, load_kg) in enumerate(rows):
+            conn.execute(
+                "INSERT INTO activity_context "
+                "(context_id, activity_id, kind, source, load_kg, created_at) "
+                "VALUES (?, ?, 'load', ?, ?, CAST(? AS TIMESTAMP))",
+                [10 + hour, JOG, source, load_kg, f"2026-12-23 2{hour}:00:00"],
+            )
+
+    context = _inputs(db)["context"]
+
+    def loads(runs: list[dict[str, Any]]) -> list[float]:
+        return [f["load_kg"] for r in runs for f in r["facts"] if f["kind"] == "load"]
+
+    assert 5.0 in loads(context["athlete_stated"]["runs"])
+    assert 3.0 not in loads(context["athlete_stated"]["runs"])
+    # A guess the athlete has since answered is no longer worth passing on.
+    assert loads(context["inferred_not_said"]) == ([3.0] if guessed_last else [])

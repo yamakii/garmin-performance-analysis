@@ -148,7 +148,7 @@ def _run_facts(
 
     runs: dict[int, dict[str, Any]] = {}
     for row in AthleteReader(db_path=db_path).get_activity_context(
-        activity_ids, user_id=user_id
+        activity_ids, user_id=user_id, said_only=said
     ):
         if (row["source"] == "athlete_stated") is not said:
             continue

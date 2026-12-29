@@ -327,6 +327,7 @@ class AthleteReader(BaseDBReader):
         start_date: str | None = None,
         end_date: str | None = None,
         user_id: str = "default",
+        said_only: bool = False,
     ) -> list[dict[str, Any]]:
         """List the athlete-stated facts about activities.
 
@@ -344,6 +345,8 @@ class AthleteReader(BaseDBReader):
             start_date: Optional range start on ``activity_date``, inclusive.
             end_date: Optional range end on ``activity_date``, inclusive.
             user_id: Profile owner identifier (defaults to ``"default"``).
+            said_only: Leave inferred rows out before the newest row is picked,
+                so that a later guess does not hide what the athlete said.
 
         Returns:
             Row dicts ordered by ``activity_date``, ``activity_id``, ``kind``
@@ -367,6 +370,8 @@ class AthleteReader(BaseDBReader):
         if end_date is not None:
             where += " AND a.activity_date <= CAST(? AS DATE)"
             params.append(end_date)
+        if said_only:
+            where += " AND c.source = 'athlete_stated'"
 
         singles = sorted(SINGLE_VALUED_KINDS)
         single_placeholders = ", ".join("?" for _ in singles)
