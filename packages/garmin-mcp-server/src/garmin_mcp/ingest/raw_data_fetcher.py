@@ -581,6 +581,22 @@ def _collect_vo2_max(
             fetch_status["vo2_max"] = "failed"
 
 
+def _lactate_sections(payload: Any) -> set[str]:
+    """Return the lactate threshold sections that hold a value.
+
+    Garmin's "nothing" is not an empty payload but the full shape with every
+    value None, so truthiness cannot tell the two apart.
+    """
+    if not isinstance(payload, dict):
+        return set()
+    return {
+        name
+        for name in ("speed_and_heart_rate", "power")
+        if isinstance(payload.get(name), dict)
+        and any(value is not None for value in payload[name].values())
+    }
+
+
 def _collect_lactate_threshold(
     client: Any,
     activity_dir: Path,
@@ -605,10 +621,17 @@ def _collect_lactate_threshold(
     elif (
         "lactate_threshold" not in raw_data or "lactate_threshold" in force_refetch_set
     ):
+        stored = None
+        if lactate_file.exists():
+            with open(lactate_file, encoding="utf-8") as f:
+                stored = json.load(f)
         try:
             lactate_threshold_data = call_with_retry(
                 client.get_lactate_threshold, latest=True
             )
+            lost = _lactate_sections(stored) - _lactate_sections(lactate_threshold_data)
+            if lost:
+                raise ValueError(f"no {sorted(lost)} in response, keeping stored data")
             raw_data["lactate_threshold"] = lactate_threshold_data
             with open(lactate_file, "w", encoding="utf-8") as f:
                 json.dump(lactate_threshold_data, f, ensure_ascii=False, indent=2)
@@ -616,6 +639,10 @@ def _collect_lactate_threshold(
             fetch_status["lactate_threshold"] = "fetched"
         except Exception as e:
             logger.warning(f"Failed to fetch lactate threshold data: {e}")
+            fetch_status["lactate_threshold"] = "failed"
+            if _lactate_sections(stored):
+                raw_data["lactate_threshold"] = stored
+                return
             default_lactate = {
                 "speed_and_heart_rate": None,
                 "power": None,
@@ -623,7 +650,6 @@ def _collect_lactate_threshold(
             raw_data["lactate_threshold"] = default_lactate
             with open(lactate_file, "w", encoding="utf-8") as f:
                 json.dump(default_lactate, f, ensure_ascii=False, indent=2)
-            fetch_status["lactate_threshold"] = "failed"
 
 
 def collect_body_composition_data(
