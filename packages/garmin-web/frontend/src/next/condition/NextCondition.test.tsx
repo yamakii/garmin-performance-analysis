@@ -183,6 +183,20 @@ describe("NextCondition", () => {
     ]);
   });
 
+  it("test_highest_load_stays_inside_the_figure", async () => {
+    const load = payloads(null)["/api/training-load"] as {
+      trend: { weeks: { acwr: number }[] };
+    };
+    load.trend.weeks[7].acwr = 1.72;
+    open(wellness(), [], { "/api/training-load": load });
+    const figure = await screen.findByRole("slider", { name: "体調の8週間" });
+    // Last week, two days from the right edge: no room on that side.
+    expect(await within(figure).findByText("1.72")).toHaveAttribute(
+      "text-anchor",
+      "end",
+    );
+  });
+
   it("test_week_in_progress_is_stated_in_the_header", async () => {
     open(wellness());
     const figure = await screen.findByRole("slider", { name: "体調の8週間" });

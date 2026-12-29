@@ -6,6 +6,7 @@ import {
   useActivities,
   useActivityDetail,
   useGoal,
+  useMonthPlan,
   useRunReport,
   useSections,
   useSectionVersions,
@@ -27,7 +28,9 @@ import { splitLead } from "../../utils/leadSentence";
 import { earlierAtDistance, raceOf } from "../../utils/raceDay";
 import { rawPoints } from "../../utils/runFlowSeries";
 import { ownName, runTitle } from "../../utils/runHeader";
+import { isRun } from "../../utils/planDay";
 import { flaggedSplitMetrics } from "../../utils/splits";
+import { prescriptionOn } from "../../utils/verdict";
 import { longDate, weekdayName } from "../dates";
 import {
   Caption,
@@ -299,6 +302,11 @@ function Run({
     report?.next_session != null && report.next_session.source !== "same_type"
       ? report.next_session
       : null;
+  // The plan knows what the session is for, which the report leaves out.
+  const planned = next?.source === "prescription" ? next.date : null;
+  const month = useMonthPlan(planned?.slice(0, 7), planned != null);
+  const session =
+    planned == null ? null : prescriptionOn(month.data?.weeks ?? [], planned);
   const conditions =
     report?.conditions == null ? "" : conditionsText(report.conditions);
   const distance = activity.total_distance_km;
@@ -561,7 +569,13 @@ function Run({
           title="このランの次の予定"
           link={<NextLink to="/plan">計画</NextLink>}
         >
-          <Prose>{nextText(next)}</Prose>
+          {month.isLoading ? (
+            <Waiting />
+          ) : (
+            <Prose>
+              {nextText(next, session != null && isRun(session) ? session : null)}
+            </Prose>
+          )}
         </Section>
       )}
 

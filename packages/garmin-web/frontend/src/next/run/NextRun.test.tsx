@@ -231,7 +231,53 @@ const lapRows = async () =>
     .getAllByRole("row")
     .slice(1);
 
+const RACE_NEXT = {
+  date: "2026-04-05",
+  days_ahead: 7,
+  session_type: "tempo",
+  session_label_ja: "テンポ",
+  title: "見本ハーフ",
+  target_km: 21.1,
+  target_minutes: null,
+  hr_low: null,
+  hr_high: null,
+  source: "prescription",
+} as const;
+
 describe("NextRun", () => {
+  it("test_next_session_is_named_as_the_plan_names_it", async () => {
+    open({
+      "/api/activities/7/report": reportOf(laps, { next_session: RACE_NEXT }),
+      "/api/plan/month": {
+        weeks: [
+          {
+            days: [
+              {
+                date: RACE_NEXT.date,
+                prescriptions: [
+                  { ...RACE_NEXT, purpose: "race", status: "prescribed" },
+                ],
+                activities: [],
+              },
+            ],
+          },
+        ],
+      },
+    });
+    expect(
+      await screen.findByText("4月5日 日曜、レース 21.1km。"),
+    ).toBeInTheDocument();
+  });
+
+  it("test_next_session_falls_back_to_the_report", async () => {
+    open({
+      "/api/activities/7/report": reportOf(laps, { next_session: RACE_NEXT }),
+    });
+    expect(
+      await screen.findByText("4月5日 日曜、テンポ21.1km。"),
+    ).toBeInTheDocument();
+  });
+
   it("test_lap_table_keeps_every_lap", async () => {
     open();
     const rows = await lapRows();

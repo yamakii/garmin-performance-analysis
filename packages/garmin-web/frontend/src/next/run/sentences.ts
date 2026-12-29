@@ -1,5 +1,6 @@
 import type {
   NextSession,
+  Prescription,
   RunConditions,
   RunFlowStep,
   RunNote,
@@ -9,6 +10,7 @@ import type {
 import { splitLead } from "../../utils/leadSentence";
 import { similarRunParts } from "../../utils/runHeader";
 import { longDate, weekdayName } from "../dates";
+import { sessionText } from "../week/sessions";
 import { kmText, paceText, wholeText } from "./words";
 
 /** The run page's own sentences, made from the numbers. They name no cause. */
@@ -94,12 +96,21 @@ export function setText(reps: RunFlowStep[]): string {
   ].join("");
 }
 
-/** "3月30日 月曜、イージー5km。心拍は140まで。" */
-export function nextText(next: NextSession): string {
+/**
+ * "3月30日 月曜、イージー 5km、心拍140まで。" in the words of the plan's own row,
+ * or "イージー5km。心拍は140まで。" from the report when there is no row.
+ */
+export function nextText(
+  next: NextSession,
+  planned: Prescription | null = null,
+): string {
   const day =
     next.date == null
       ? ""
       : `${longDate(next.date)} ${weekdayName(next.date)}曜、`;
+  if (planned != null) {
+    return `${day}${sessionText(planned)}。`;
+  }
   const amount =
     next.target_km != null
       ? `${kmText(next.target_km)}km`

@@ -39,6 +39,17 @@ const findings = [];
 let unopened = 0;
 const browser = await chromium.launch();
 
+/** The page of every week that has a coach's note. */
+async function notePages() {
+  const response = await fetch(`${base}/api/trends/narration/weeks`);
+  if (!response.ok) return []; // the page itself reports the API error
+  const weeks = await response.json();
+  return weeks.map(({ period_start: start }, index) => [
+    `note-${index + 1}`,
+    `/weekly-notes/${start}`,
+  ]);
+}
+
 /** Every review page the list links to. */
 async function reviewPages() {
   const page = await browser.newPage();
@@ -76,6 +87,10 @@ async function open([name, path], width) {
     await page
       .locator("details:not([open])")
       .evaluateAll((nodes) => nodes.forEach((node) => (node.open = true)));
+    // The same, for the parts that a button opens and only then loads.
+    const closed = page.locator('main button[aria-expanded="false"]');
+    for (let left = await closed.count(); left > 0; left -= 1) await closed.first().click();
+    await page.waitForLoadState("networkidle");
     await page.waitForTimeout(400);
     const seen = await page.evaluate(() => {
       const text = document.body.innerText;
@@ -95,7 +110,7 @@ async function open([name, path], width) {
   await page.close();
 }
 
-const jobs = [...pages, ...(await reviewPages())].flatMap((entry) =>
+const jobs = [...pages, ...(await reviewPages()), ...(await notePages())].flatMap((entry) =>
   [390, 1280].map((width) => [entry, width]),
 );
 await Promise.all(

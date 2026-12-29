@@ -206,6 +206,10 @@ export default function ConditionFigure({
         );
         const ratios = weeks.map((w) => w.acwr);
         const highest = extremeAt(ratios, "max");
+        const highestText = ratios[highest]?.toFixed(2) ?? "";
+        const highestX = highest < 0 ? 0 : x(weeks[highest].last);
+        // Early in a week the highest can sit against the right edge.
+        const highestLeft = highestX + 6 + textWidth(highestText, 11) > width;
         const loadY = linear(
           [0.3, Math.max(1.85, ...ratios.map((value) => value ?? 0))],
           LOAD.top,
@@ -321,11 +325,12 @@ export default function ConditionFigure({
                   highest < weeks.length - 1 &&
                   loadOut(ratios[highest]) && (
                     <text
-                      x={round(x(weeks[highest].last) + 6)}
+                      x={round(highestX + (highestLeft ? -6 : 6))}
                       y={round(loadY(ratios[highest] ?? 0) - 3)}
-                      className="nx-t-tick"
+                      textAnchor={highestLeft ? "end" : "start"}
+                      className="nx-t-tick nx-halo"
                     >
-                      {ratios[highest]?.toFixed(2)}
+                      {highestText}
                     </text>
                   )}
               </>
