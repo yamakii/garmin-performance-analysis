@@ -351,6 +351,41 @@ def test_refetch_does_not_ask_for_body_weight(
 
 
 @pytest.mark.integration
+@pytest.mark.parametrize("refetch", [["all"], ["gear"]])
+def test_first_ingest_with_refetch_stores_body_weight(
+    initialized_db_path: Path,
+    activity_dir: Path,
+    client: MagicMock,
+    refetch: list[str],
+) -> None:
+    """A run not in the DB yet gets its weight, whatever refetch says."""
+    client.get_activities_fordate.return_value = {
+        "ActivitiesForDay": {"payload": [{"activityId": ACTIVITY_ID}]}
+    }
+    client.get_daily_weigh_ins.side_effect = lambda day: (
+        {"dateWeightList": [{"date": day, "weight": 65000.0}]} if day == DATE else {}
+    )
+    reader = GarminDBReader(db_path=str(initialized_db_path))
+
+    resp = handle(
+        {
+            "op": "call",
+            "tool": "ingest_activity",
+            "args": {"date": DATE, "refetch": refetch},
+        },
+        reader,
+        "remote",
+    )
+
+    assert resp["data"]["success"] is True, resp
+    with duckdb.connect(str(initialized_db_path), read_only=True) as conn:
+        assert conn.execute(
+            "SELECT base_weight_kg FROM activities WHERE activity_id = ?",
+            [ACTIVITY_ID],
+        ).fetchall() == [(65.0,)]
+
+
+@pytest.mark.integration
 def test_refetch_refuses_a_day_with_several_runs(
     call: Any, client: MagicMock, initialized_db_path: Path
 ) -> None:

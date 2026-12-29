@@ -310,8 +310,10 @@ class GarminIngestWorker:
         fetch_status: dict[str, str] = raw_data.get("fetch_status") or {}
 
         # Step 2: Calculate 7-day median weight for W/kg
-        # A refetch reads only what was asked for, so it leaves the weights alone.
-        median_weight_data = self._calculate_median_weight(date, sync=not force_refetch)
+        # A refetch of a stored run reads only what was asked for, so it leaves the
+        # weights alone. A run not in the DB yet needs them like any first ingest.
+        sync_weight = not force_refetch or self.get_activity_date(activity_id) is None
+        median_weight_data = self._calculate_median_weight(date, sync=sync_weight)
         weight_kg = median_weight_data["weight_kg"] if median_weight_data else None
 
         # Step 3: Save data and insert into DuckDB
