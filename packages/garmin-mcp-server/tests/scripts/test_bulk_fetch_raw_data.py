@@ -75,8 +75,19 @@ def _force_fetch(client: MagicMock) -> None:
         _threshold(None, None, None),
         _threshold(None, None, 310),
         _threshold(168, 0.34, None),
+        _threshold(None, 0.34, 310),
+        _threshold(168, None, 310),
     ],
-    ids=["error", "none", "empty", "all-null", "no-heart-rate", "no-power"],
+    ids=[
+        "error",
+        "none",
+        "empty",
+        "all-null",
+        "only-power",
+        "no-power",
+        "no-heart-rate",
+        "no-speed",
+    ],
 )
 def test_force_keeps_stored_lactate_threshold(
     client: MagicMock, lactate_file: Path, answer: Any
@@ -98,6 +109,19 @@ def test_force_replaces_lactate_threshold_with_a_real_answer(
     _force_fetch(client)
 
     assert json.loads(lactate_file.read_text(encoding="utf-8")) == new
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("broken", ["", "{bad"])
+def test_force_repairs_an_unreadable_file(
+    client: MagicMock, lactate_file: Path, broken: str
+) -> None:
+    lactate_file.write_text(broken, encoding="utf-8")
+    client.get_lactate_threshold.return_value = STORED
+
+    _force_fetch(client)
+
+    assert json.loads(lactate_file.read_text(encoding="utf-8")) == STORED
 
 
 @pytest.mark.integration
