@@ -1,7 +1,9 @@
 """API tests for GET /api/durability-trend (Issue #364)."""
 
+import duckdb
 import pytest
 from fastapi.testclient import TestClient
+from garmin_mcp.database.db_reader import GarminDBReader
 
 from garmin_web.app import create_app
 
@@ -118,3 +120,28 @@ def test_durability_trend_empty(durability_empty_db_path):
     assert payload["activities"] == []
     assert payload["trend"]["direction"] == "insufficient_data"
     assert payload["trend"]["data_points"] == 0
+
+
+@pytest.mark.integration
+def test_durability_trend_keeps_the_file_open(durability_db_path, monkeypatch):
+    """Loading the file again for every run made the page wait (#1951)."""
+    window = {"start_date": "2025-10-01", "end_date": "2025-10-31"}
+    expected = GarminDBReader(str(durability_db_path)).get_durability_trend(**window)
+
+    opened = []
+    connect = duckdb.connect
+
+    def tracking(*args, **kwargs):
+        if opened:
+            # Raises when the request has let go of its first connection.
+            opened[0].execute("SELECT 1")
+        conn = connect(*args, **kwargs)
+        opened.append(conn)
+        return conn
+
+    client = TestClient(create_app(db_path=durability_db_path))
+    monkeypatch.setattr(duckdb, "connect", tracking)
+    response = client.get("/api/durability-trend", params=window)
+
+    assert response.json() == expected
+    assert len(expected["activities"]) == 2

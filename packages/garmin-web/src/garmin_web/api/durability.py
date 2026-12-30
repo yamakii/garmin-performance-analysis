@@ -8,6 +8,7 @@ never re-implements the durability logic.
 from typing import Any, cast
 
 from fastapi import APIRouter, Request
+from garmin_mcp.database.connection import get_connection
 from garmin_mcp.database.db_reader import GarminDBReader
 
 router = APIRouter(prefix="/api")
@@ -27,8 +28,12 @@ def get_durability_trend_endpoint(
     ``YYYY-MM-DD``); the frontend passes a default window of the trailing N days.
     """
     db_path = getattr(request.app.state, "db_path", None)
-    reader = GarminDBReader(db_path=str(db_path) if db_path is not None else None)
-    return cast(
-        "dict[str, Any]",
-        reader.get_durability_trend(start_date, end_date, min_distance_km),
-    )
+    # The reader opens a connection for each run. Holding this one keeps the file
+    # open in between; loading it again every time took most of the request.
+    with get_connection(db_path) as conn:
+        return cast(
+            "dict[str, Any]",
+            GarminDBReader.from_connection(conn).get_durability_trend(
+                start_date, end_date, min_distance_km
+            ),
+        )
