@@ -1,7 +1,7 @@
 import { useRunReport } from "../../api/hooks";
 import { axisLabel } from "../../components/run/PlanCheck";
 import type { ActivitySummary, PlanCheckRow, RunPlan, RunReport } from "../../types";
-import { Prose } from "../parts";
+import { Prose, Waiting } from "../parts";
 import { sentence } from "../week/sessions";
 
 /** The report's plan label, as a sentence that stands on its own. */
@@ -69,7 +69,7 @@ function offSentence(report: RunReport | undefined): string | null {
 export default function RunNote({ run }: { run: ActivitySummary }) {
   const { plan_label: plan, flag_labels: flags, story_lead: story } = run;
   const isOff = plan != null && OFF_LABELS.has(plan);
-  const { data: report } = useRunReport(
+  const { data: report, isLoading } = useRunReport(
     isOff || flags.length > 0 ? run.activity_id : undefined,
   );
   // The list also names scenes ("本編 1–2 km"), which say nothing by
@@ -86,6 +86,8 @@ export default function RunNote({ run }: { run: ActivitySummary }) {
   ].join("");
   return (
     <>
+      {/* The report makes the sentence longer, so what is below waits for it. */}
+      {isLoading && <Waiting />}
       {facts !== "" && <Prose>{facts}</Prose>}
       {story != null && story !== "" && <Prose>{sentence(story)}</Prose>}
     </>

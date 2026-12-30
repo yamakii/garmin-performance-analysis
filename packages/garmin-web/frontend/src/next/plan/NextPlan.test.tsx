@@ -193,7 +193,15 @@ function monthPlan(month: string): MonthPlan {
 function open({
   path = "/plan",
   changes = {},
-}: { path?: string; changes?: Record<string, unknown> } = {}) {
+  today = TODAY,
+  heldMonth,
+}: {
+  path?: string;
+  changes?: Record<string, unknown>;
+  today?: string;
+  /** A month whose plan never comes. */
+  heldMonth?: string;
+} = {}) {
   const served: Record<string, unknown> = {
     "/api/goal": {
       profile: {},
@@ -223,6 +231,9 @@ function open({
   };
   const fetchMock = vi.fn().mockImplementation((input: RequestInfo | URL) => {
     const url = new URL(String(input), "http://test");
+    if (heldMonth != null && url.searchParams.get("month") === heldMonth) {
+      return new Promise(() => {});
+    }
     const body =
       url.pathname in served
         ? served[url.pathname]
@@ -239,7 +250,7 @@ function open({
   vi.stubGlobal("fetch", fetchMock);
   const view = render(
     <MemoryRouter initialEntries={[path]}>
-      <NextPlan today={TODAY} />
+      <NextPlan today={today} />
     </MemoryRouter>,
   );
   return { ...view, fetchMock };
@@ -270,6 +281,17 @@ describe("NextPlan", () => {
     expect(
       await screen.findByText("土曜のロングは前半を抑える。"),
     ).toBeInTheDocument();
+  });
+
+  it("test_plan_keeps_the_place_of_a_long_run_in_the_next_month", async () => {
+    open({ today: "2026-04-29", heldMonth: "2026-05" });
+    const below = await screen.findByRole("heading", { name: /^長期計画/ });
+    const line = await screen.findByRole("status");
+    await waitFor(() => expect(screen.getAllByRole("status")).toHaveLength(1));
+    expect(
+      line.compareDocumentPosition(below) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(line).toBeInTheDocument();
   });
 
   it("test_long_runs_planned_and_done", async () => {

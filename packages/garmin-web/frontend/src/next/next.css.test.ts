@@ -54,6 +54,17 @@ describe("next.css", () => {
     expect(unknown).toEqual([]);
   });
 
+  it("test_next_hides_what_is_below_the_first_waiting_line", () => {
+    const rule = /([^{}]*)\{\s*display: none;\s*\}/g;
+    const hidden = [...CSS.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(rule)]
+      .flatMap((match) => match[1].split(",").map((part) => part.trim()));
+    expect(hidden).toContain('.nx-arriving .nx-wait[role="status"] ~ *');
+    expect(hidden).toContain('.nx-arriving :has(.nx-wait[role="status"]) ~ *');
+    // The line it looks for is the one the pages show.
+    const parts = readFileSync(join(NEXT_DIR, "parts.tsx"), "utf8");
+    expect(parts).toContain('<p role="status" className="nx-wait">');
+  });
+
   it("test_next_text_colours_are_readable_on_white", () => {
     const luminance = (name: string) => {
       const hex = new RegExp(`--nx-${name}: #([0-9a-f]{6});`).exec(CSS)?.[1];

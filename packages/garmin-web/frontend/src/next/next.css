@@ -874,6 +874,13 @@
   color: var(--nx-muted);
 }
 
+/* While a page arrives, nothing is shown below its first waiting line
+   (arrival.ts). A part that failed is not waited for. */
+.nx-arriving .nx-wait[role="status"] ~ *,
+.nx-arriving :has(.nx-wait[role="status"]) ~ * {
+  display: none;
+}
+
 /* --- figures ----------------------------------------------------------- */
 
 .nx-figure {
