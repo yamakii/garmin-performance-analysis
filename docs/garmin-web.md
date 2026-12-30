@@ -70,6 +70,10 @@ where the pages were tried out, sends on to the everyday address.
   a press, a slide or the arrow keys read one position; the values change in
   place instead of in a tooltip. Positions laid out in rows, like a month's
   days, pass `rows`.
+- A page arrives from the top (`arrival.ts`, #1949): until nothing waits any more,
+  nothing below the first 「読み込んでいます」 is shown, so what is on screen does
+  not move. A failed part is not waited for, and after 2 seconds without anything
+  new the rest is shown anyway. What waits later (a fold, another month) hides nothing.
 - Red means out of range on the bad side: a morning reading outside the
   athlete's own range, this morning or for three days in a row
   (`condition/reading.ts`), any morning of the week a coach's note is on whose

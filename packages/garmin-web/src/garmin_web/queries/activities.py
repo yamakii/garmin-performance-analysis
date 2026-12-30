@@ -11,13 +11,6 @@ from garmin_web.queries.run_report import get_run_headline
 
 logger = logging.getLogger(__name__)
 
-# How many of the newest activities get their run-report headline attached.
-# The headline is assembled on read over a 90-day window, so computing one per
-# list row would turn a single request into hundreds of queries. Home shows the
-# newest run and the list's first screen shows roughly this many, so older rows
-# return ``None`` / ``[]`` instead (#1254).
-RECENT_REPORT_ROWS = 10
-
 # Each activity carries the opening sentence of its coach review, so the list
 # can show what the run was without a second request. The LEFT JOINs keep
 # activities that were never analysed; QUALIFY picks the newest run per
@@ -154,8 +147,8 @@ def list_activities(
         story_lead (str | None, the first sentence of the coach review) and
         what the run was: session_type, purpose, race_name and a race's
         official_* result (see ``attach_run_kinds``, #1845, #1852).
-        ``plan_label`` / ``flag_labels`` are only filled in for the newest
-        ``RECENT_REPORT_ROWS`` activities (#1254).
+        ``plan_label`` / ``flag_labels`` are only filled in for the runs of
+        the newest day in the list (#1949).
     """
     sql = _SELECT_ACTIVITIES
     conditions: list[str] = []
@@ -179,8 +172,9 @@ def list_activities(
     columns = [desc[0] for desc in result.description]
     rows = result.fetchall()
 
+    newest_day = str(rows[0][columns.index("activity_date")]) if rows else None
     activities = []
-    for index, row in enumerate(rows):
+    for row in rows:
         record = dict(zip(columns, row, strict=True))
         # DuckDB returns datetime.date; convert for JSON serialization
         record["activity_date"] = str(record["activity_date"])
@@ -189,7 +183,10 @@ def list_activities(
         )
         plan_label: str | None = None
         flag_labels: list[str] = []
-        if index < RECENT_REPORT_ROWS:
+        # The headline is assembled on read over a 90-day window and is most of
+        # this request's time, and only home reads it: for the last run, or for
+        # the main one of the day, which need not be the last (#1254, #1949).
+        if record["activity_date"] == newest_day:
             plan_label, flag_labels = _headline_fields(conn, int(record["activity_id"]))
         record["plan_label"] = plan_label
         record["flag_labels"] = flag_labels

@@ -8,7 +8,6 @@ import pytest
 from fastapi.testclient import TestClient
 
 from garmin_web.app import create_app
-from garmin_web.queries.activities import RECENT_REPORT_ROWS
 
 _CREATE_ACTIVITIES = """
     CREATE TABLE activities (
@@ -46,8 +45,7 @@ def _analysed_db(tmp_path: Path, name: str, sections: list[tuple]) -> Path:
     """12 dated activities plus the given section rows.
 
     ``sections`` items are ``(analysis_id, activity_id, section_type, data,
-    run_id)``. Twelve runs is two more than ``RECENT_REPORT_ROWS``, so the
-    same fixture pins both the headline cutoff and the story fallbacks.
+    run_id)``.
     """
     db_path = tmp_path / name
     conn = duckdb.connect(str(db_path))
@@ -160,17 +158,30 @@ def test_story_lead_falls_back_to_legacy_summary(analysed_list_db_path):
 
 
 @pytest.mark.integration
-def test_headline_only_for_recent_rows(analysed_list_db_path):
-    """Only the newest rows pay for a run report; older ones stay empty."""
+def test_headline_only_for_newest_day(analysed_list_db_path):
+    """Both runs of the newest day get a headline; older days stay empty.
+
+    Home shows the day's main run, which need not be the last one (#1949).
+    """
+    conn = duckdb.connect(str(analysed_list_db_path))
+    try:
+        conn.execute(
+            "INSERT INTO activities (activity_id, activity_date, activity_name,"
+            " total_distance_km, total_time_seconds)"
+            " VALUES (9000000412, '2026-03-12', 'ジョグ', 3.0, 1200)"
+        )
+    finally:
+        conn.close()
     client = TestClient(create_app(db_path=analysed_list_db_path))
     response = client.get("/api/activities")
 
     assert response.status_code == 200
     payload = response.json()
-    assert len(payload) == 12
-    for item in payload[:RECENT_REPORT_ROWS]:
+    assert len(payload) == 13
+    for item in payload[:2]:
+        assert item["activity_date"] == "2026-03-12"
         assert item["plan_label"] == "処方なし"
-    for item in payload[RECENT_REPORT_ROWS:]:
+    for item in payload[2:]:
         assert item["plan_label"] is None
         assert item["flag_labels"] == []
 

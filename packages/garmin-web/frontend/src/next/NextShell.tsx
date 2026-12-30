@@ -1,5 +1,6 @@
-import type { ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 import { createPath, Link, useLocation } from "react-router-dom";
+import { ArrivalContext, useArrival } from "./arrival";
 
 /** `also`: pages reached from this one that have no name of their own here. */
 const PAGES = [
@@ -15,6 +16,8 @@ const PAGES = [
 export default function NextShell({ children }: { children: ReactNode }) {
   const location = useLocation();
   const current = location.pathname;
+  const { arriving, wait } = useArrival(current);
+  const arrival = useMemo(() => ({ arriving, wait }), [arriving, wait]);
   const isAt = (path: string | undefined) =>
     path != null && (path === current || current.startsWith(`${path}/`));
   return (
@@ -22,7 +25,7 @@ export default function NextShell({ children }: { children: ReactNode }) {
       <a href="#main" className="nx-skip">
         本文へスキップ
       </a>
-      <div className="nx-column">
+      <div className={arriving ? "nx-column nx-arriving" : "nx-column"}>
         <nav aria-label="メインナビゲーション" className="nx-nav">
           {PAGES.map(({ path, label, also }) => (
             <Link
@@ -37,7 +40,7 @@ export default function NextShell({ children }: { children: ReactNode }) {
           ))}
         </nav>
         <main id="main" tabIndex={-1}>
-          {children}
+          <ArrivalContext value={arrival}>{children}</ArrivalContext>
         </main>
         <footer className="nx-foot">
           {/* Another router serves the old look, so this is a full load. */}

@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import type { QueryLike } from "../components/QueryBoundary";
 import { formatDateTime } from "../utils/format";
+import { useWaiting } from "./arrival";
 import { cutText } from "./text";
 
 /** Parts two halves of one line, where a comma would join them. */
@@ -229,7 +230,9 @@ export function Section({
   );
 }
 
+/** The place of a part that has not come; see `useArrival` for what is below. */
 export function Waiting() {
+  useWaiting();
   return (
     <p role="status" className="nx-wait">
       読み込んでいます

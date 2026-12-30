@@ -23,6 +23,7 @@ import {
 } from "../../pages/trends/performanceSeries";
 import { usePageTitle } from "../../hooks/usePageTitle";
 import { formatPaceValue, toIsoDate } from "../../utils/format";
+import { useIsArriving } from "../arrival";
 import { daysBetween, longDate } from "../dates";
 import {
   Caption,
@@ -168,6 +169,7 @@ export default function NextPerformance({
   usePageTitle("走力");
   const [period, setPeriod] = useState<Period>("year");
   const { hash } = useLocation();
+  const isArriving = useIsArriving();
 
   const weeks = useVolumeTrend("week");
   const months = useVolumeTrend("month");
@@ -188,8 +190,9 @@ export default function NextPerformance({
     onAxis(axis, run.activity_date.slice(0, 10)),
   );
 
-  // A link to the form section lands before the page has its height.
-  const hasForm = form.data !== undefined;
+  // A link to the form section lands before the page has its height, and
+  // the section is not shown while the parts above it are still coming.
+  const hasForm = form.data !== undefined && !isArriving;
   useEffect(() => {
     if (hasForm && hash === "#form") {
       document.getElementById("form")?.scrollIntoView?.();
