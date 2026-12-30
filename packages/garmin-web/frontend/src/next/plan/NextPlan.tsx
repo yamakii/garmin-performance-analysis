@@ -469,6 +469,7 @@ export default function NextPlan({
       <Loaded label="目標のレース" query={goal}>
         {(data) => <Countdown goals={data.goals} today={today} />}
       </Loaded>
+      {(now.isPending || (needsNext && next.isPending)) && <Waiting />}
       {nextLong != null && (
         <Statement>
           次のロングは{longDate(nextLong.date)}の{nextLong.target}

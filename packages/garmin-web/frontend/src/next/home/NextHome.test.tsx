@@ -373,6 +373,20 @@ describe("NextHome", () => {
     );
   });
 
+  it("test_home_keeps_the_place_of_what_was_off_the_plan", async () => {
+    answers["/api/activities"] = [{ ...LAST_RUN, plan_label: "ずれあり" }];
+    const served = globalThis.fetch;
+    vi.stubGlobal("fetch", (input: RequestInfo | URL) =>
+      String(input).includes("/report")
+        ? new Promise(() => {})
+        : served(input),
+    );
+    open();
+    // The sentence is there for a report that never comes, below the line.
+    const facts = await screen.findByText("計画とはずれがありました。");
+    expect(facts.previousElementSibling).toHaveTextContent("読み込んでいます");
+  });
+
   it("test_home_says_the_time_over_the_cap_of_an_older_plan", async () => {
     answers["/api/activities"] = [
       { ...LAST_RUN, plan_label: "ずれあり", flag_labels: [] },
