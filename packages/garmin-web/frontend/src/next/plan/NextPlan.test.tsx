@@ -367,6 +367,30 @@ describe("NextPlan", () => {
     );
   });
 
+  it("test_month_keeps_the_kind_of_a_run_on_a_rest_day", () => {
+    const plan = monthPlan("2026-04");
+    const weeks = plan.weeks.map((entry) => ({
+      ...entry,
+      days: entry.days.map((day) =>
+        day.date === "2026-04-07"
+          ? {
+              ...day,
+              prescriptions: [
+                row({ session_type: "rest", target_km: null, status: "replaced" }),
+              ],
+            }
+          : day,
+      ),
+    }));
+    const day = monthWeeks({ ...plan, weeks }, TODAY, RUNS, 400)
+      .flatMap(({ days }) => days)
+      .find(({ date }) => date === "2026-04-07");
+    // Nothing was changed about a session: there was none.
+    expect(day?.look).toBe("easy");
+    expect(day?.parts).toHaveLength(1);
+    expect(day?.parts[0].notes).toContain("予定は休み");
+  });
+
   it("test_blocks_are_shown", async () => {
     open();
     await screen.findByRole("slider", { name: "週ごとのロング" });

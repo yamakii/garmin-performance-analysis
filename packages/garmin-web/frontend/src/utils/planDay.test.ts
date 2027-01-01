@@ -59,6 +59,53 @@ describe("dayEntries", () => {
   });
 });
 
+describe("a run on a rest day", () => {
+  const rest = row({
+    session_type: "rest",
+    target_km: null,
+    hr_high: null,
+    rationale: "用事のため",
+  });
+
+  it("test_run_on_a_rest_day_is_one_entry", () => {
+    // The status is settled by the next morning's sync, the run is a fact now.
+    for (const status of ["prescribed", "done", "replaced"] as const) {
+      const entries = dayEntries(
+        day({ prescriptions: [{ ...rest, status }], activities: [run()] }),
+        TODAY,
+      );
+      expect(entries).toHaveLength(1);
+      expect(entries[0]).toMatchObject({
+        name: "ラン",
+        kind: "easy",
+        rest: false,
+        changedFrom: "休み",
+        reason: null,
+      });
+    }
+    // Not run: still a rest day.
+    expect(dayEntries(day({ prescriptions: [rest] }), TODAY)).toMatchObject([
+      { rest: true, activity: null, reason: "用事のため" },
+    ]);
+  });
+
+  it("test_second_run_on_a_rest_day", () => {
+    const entries = dayEntries(
+      day({
+        prescriptions: [rest],
+        activities: [run({ activity_id: 1 }), run({ activity_id: 2 })],
+      }),
+      TODAY,
+    );
+    expect(
+      entries.map((entry) => [entry.activity?.activity_id, entry.changedFrom]),
+    ).toEqual([
+      [1, "休み"],
+      [2, "休み"],
+    ]);
+  });
+});
+
 describe("a day with two runs", () => {
   const warmUp = run({ activity_id: 1, total_distance_km: 2 });
   const race = run({ activity_id: 2, total_distance_km: 10.1 });

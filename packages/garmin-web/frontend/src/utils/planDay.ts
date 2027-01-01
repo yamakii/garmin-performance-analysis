@@ -136,7 +136,7 @@ export interface DayEntry {
   /** "30km" — what was asked, stated only while nothing was run. */
   target: string;
   hrCeiling: number | null;
-  /** "MPロング 17km" — the original session of a replaced one. */
+  /** What the plan had instead: "MPロング 17km", or "休み" for a rest day. */
   changedFrom: string | null;
   skipped: boolean;
   /** True for a run still to come; false once its day is behind the reader. */
@@ -221,20 +221,30 @@ export function dayEntries(
 
   // Recorded without a prescription, or beside one that was written off.
   const shown = new Set(entries.map((entry) => entry.activity?.activity_id));
-  for (const activity of day.activities) {
-    if (!shown.has(activity.activity_id)) {
-      entries.push({
-        ...BLANK,
-        key: `a${activity.activity_id}`,
-        kind: "easy",
-        name: "ラン",
-        activity,
-      });
-    }
+  const unasked = day.activities.filter(
+    (activity) => !shown.has(activity.activity_id),
+  );
+  // A rest day that was run on was no rest: the run says so, in one entry
+  // (#1956). Why it was to be a rest would read as a remark on the run.
+  const ranOnRest =
+    unasked.length > 0 &&
+    day.prescriptions.some((row) => row.session_type === "rest");
+  for (const activity of unasked) {
+    entries.push({
+      ...BLANK,
+      key: `a${activity.activity_id}`,
+      kind: "easy",
+      name: "ラン",
+      activity,
+      changedFrom: ranOnRest ? "休み" : null,
+    });
   }
 
   for (const prescription of day.prescriptions.filter((row) => !isRun(row))) {
     const rest = prescription.session_type === "rest";
+    if (rest && ranOnRest) {
+      continue;
+    }
     entries.push({
       ...BLANK,
       key: `p${prescription.prescription_id}`,

@@ -141,6 +141,27 @@ describe("WeekTable", () => {
     expect(rows[1].note).toContain("予定になかったラン");
   });
 
+  it("test_week_table_gives_a_run_on_a_rest_day_one_line", () => {
+    const rest = (id: number) =>
+      planned(id, { ...REST, rationale: "用事のため" });
+    const days = [
+      day("2026-04-26", [rest(1)]),
+      day("2026-04-27", [rest(2)], [ran(11)]),
+      day("2026-04-28", [rest(3)]),
+    ];
+    const rows = weekRows(days, TODAY);
+    expect(rows.map((row) => [row.day, row.name])).toEqual([
+      ["26 日", "休み"],
+      ["27 月", "ラン"],
+      ["28 火", "休み"],
+    ]);
+    expect(rows[1].activityId).toBe(11);
+    expect(rows[1].note).toContain("予定は休み");
+    expect(rows[1].note).not.toContain("予定になかったラン");
+    // "No time to run" under a run would contradict it.
+    expect(rows[1].comment).toBe("");
+  });
+
   it("test_session_bar_fills_what_the_session_is_for", () => {
     expect(mainSteps(STRUCTURE)).toEqual([false, true]);
     const reps = [

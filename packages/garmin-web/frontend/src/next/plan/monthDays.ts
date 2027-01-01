@@ -68,7 +68,8 @@ function runOf(
   entry: DayEntry,
   runs: Runs,
 ): { name: string; look: DayLook } {
-  if (entry.changedFrom != null) {
+  const unasked = entry.key.startsWith("a");
+  if (entry.changedFrom != null && !unasked) {
     return { name: "変更", look: "changed" };
   }
   const known =
@@ -76,7 +77,7 @@ function runOf(
   if (known?.race_name != null) {
     return { name: "レース", look: "race" };
   }
-  return entry.key.startsWith("a") && known != null
+  return unasked && known != null
     ? { name: runLabel(known), look: LOOKS[runKind(known)] }
     : { name: entry.name, look: LOOKS[entry.kind] };
 }

@@ -152,7 +152,11 @@ function entryRow(
             : "";
     return {
       ...blank,
-      name: entry.changedFrom != null ? "別の内容で走った" : entry.name,
+      // A run on a rest day changed no session, so it stays a run.
+      name:
+        entry.changedFrom != null && prescription != null
+          ? "別の内容で走った"
+          : entry.name,
       activityId: activity.activity_id,
       hr: hr != null ? `平均${Math.round(hr)}` : "",
       hrOut: overCap(hr, entry.hrCeiling),
