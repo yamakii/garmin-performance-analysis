@@ -104,18 +104,23 @@ repeats (`workflow-orchestration.md`).
 
 | Job | Baseline, seconds | Slowdown from |
 |-----|-------------------|---------------|
-| lint | 20 | 25 |
-| test (database) | 55 | 66 |
-| test (rest) | 58 | 70 |
-| web-frontend | 35 | 42 |
-| web-backend | 36 | 43 |
+| lint | 21 | 26 |
+| test (database) | 49 | 59 |
+| test (rest) | 64 | 77 |
+| web-frontend | 34 | 41 |
+| web-backend | 37 | 44 |
 | meta-checks | 21 | 26 |
 | docs-guard | 19 | 24 |
 | docker-build | 108 | 130 |
 
-The first five are provisional: medians of the 6 runs of #1864, which split `lint-and-test` into `lint`
-and the two `test` jobs on 2026-12-24. Replace them with the median of the first 20 successful runs
-after it. The other three are the medians of 2026-12-14 to 12-20 (10 to 84 runs a job).
+The first five are the medians of the first 20 successful runs after #1864 (2026-12-24 to 12-28), which
+split `lint-and-test` into `lint` and the two `test` jobs. The other three are the medians of 2026-12-14
+to 12-20 (10 to 84 runs a job).
+
+web-frontend is over its line for a known reason: on 2027-01-01 its median was 43, because since
+2026-12-28 the repository holds the old and the new look of the Web app side by side. The baseline stays
+at the value from before, and the job is measured again once the old look is removed (#1894, item 11).
+If it is still over the line then, look for another cause; if the old look stays, raise the baseline.
 
 - **Why a fixed baseline**: against the previous run, a job that gets 10 % slower each time is never
   reported. Against a fixed value the small steps add up. Only a PR changes the table.
